@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Teams · {{ event.name }}{% endblock %}
+{% block subtitle %}{{ org.name }}{% endblock %}
+{% block nav %}{% include "org/_event_nav.html" %}{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">{{ event.name }} · {{ {'draft':'Setting up','quote_requested':'Waiting for a price','quoted':'Price ready','ready':'Open for teams',
+                                           'live':'Running','judging':'Judging','results':'Results out','closed':'Closed'}[event.status] }}</div>
+  <h1>Teams</h1>
+  <p class="lede">{{ rows|length }} teams. Join code <b>{{ event.join_code }}</b> · link <span class="small">/e/{{ event.slug }}</span>
+    {% if event.status == 'judging' and not ready %}<br>Arbiter is reading and testing: {{ progress.reviewed }} of {{ rows|length }} done{% if progress.failed %}, {{ progress.failed }} step{{ 's' if progress.failed > 1 }} needed a fallback{% endif %}.{% endif %}</p>
+  <p style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap">
+    <a class="btn quiet" href="/org/{{ org.slug }}/e/{{ event.slug }}/export.csv">Download as a spreadsheet</a>
+    {% if event.status in ('ready', 'live') %}
+    <form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/start-judging" class="inline" onsubmit="return confirm('Stop submissions now and start judging?')">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirm" value="yes">
+      <button class="btn quiet" type="submit">Start judging now</button></form>
+    {% endif %}
+  </p>
+</div>
+{% if rows %}
+<div class="panel table-wrap" style="padding:8px 10px">
+<table class="plain">
+  <thead><tr><th>Team</th><th>People</th><th>Rounds</th><th>Commits</th>{% if event.status in ('judging','results','closed') %}<th>Arbiter</th><th>Judges</th>{% endif %}<th></th></tr></thead>
+  <tbody>{% for t in rows %}
+  <tr>
+    <td><b>{{ t.project_name or t.name }}</b>{% if t.shortlist %} <span class="pill ok">#{{ t.shortlist.rank }}</span>{% endif %}<br>
+      <span class="small muted">{{ t.name }}{% if not t.repo_url %} · <span style="color:var(--fail)">no repository</span>{% endif %}
+      {% for f in t.flags %} · <span style="color:var(--fail)">{{ f.kind|replace('_', ' ') }}</span>{% endfor %}</span></td>
+    <td class="small">{{ t.members }}</td>
+    <td class="small">{{ t.submitted }}{% if t.late %} <span class="muted">({{ t.late }} late)</span>{% endif %}</td>
+    <td class="small">{{ t.commits }}{% if t.last_commit %}<br><span class="muted">last {{ t.last_commit[5:16].replace('T', ' ') }} UTC</span>{% endif %}</td>
+    {% if event.status in ('judging','results','closed') %}
+    <td><b>{{ t.score if t.score is not none else '—' }}</b>{% if t.deep %} <span class="small muted">deep</span>{% endif %}</td>
+    <td class="small">{% if t.judges %}{{ t.judges.average }} <span class="muted">({{ t.judges.count }})</span>{% else %}—{% endif %}</td>
+    {% endif %}
+    <td><a class="btn link" href="/org/{{ org.slug }}/e/{{ event.slug }}/t/{{ t.slug }}">Open</a></td>
+  </tr>{% endfor %}</tbody>
+</table>
+</div>
+{% else %}
+<div class="panel empty"><h3>No teams yet</h3><p>Share the join code <b>{{ event.join_code }}</b> with your participants.</p></div>
+{% endif %}
+<form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/announce" class="panel" style="max-width:640px">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>Tell every team</h2>
+  <div class="field"><label for="atitle">Title</label><input id="atitle" name="title" type="text" maxlength="160" required></div>
+  <div class="field"><label for="abody">Message</label><textarea id="abody" name="body" maxlength="4000"></textarea></div>
+  <label style="font-weight:400; display:flex; gap:8px; margin-bottom:14px"><input type="checkbox" name="email" value="1"> Also email every team member</label>
+  <button class="btn quiet" type="submit">Post</button>
+</form>
+{% endblock %}

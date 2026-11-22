@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% set t = v.team %}
+{% block title %}{{ t.project_name or t.name }} · {{ event.name }}{% endblock %}
+{% block subtitle %}{{ org.name }}{% endblock %}
+{% block nav %}{% include "org/_event_nav.html" %}{% endblock %}
+{% block content %}
+<a class="small muted" href="/org/{{ org.slug }}/e/{{ event.slug }}/teams" style="text-decoration:none">← All teams</a>
+<div class="hero" style="min-height:0">
+  <div class="over">{{ t.name }}{% if v.track %} · {{ v.track.name }}{% endif %}{% if v.problem %} · {{ v.problem.code }}{% endif %}</div>
+  <h1>{{ t.project_name or t.name }}</h1>
+  <div class="muted">{% for m in v.members %}{{ m.name or m.email }} ({{ m.email }}{% if m.github_username %}, @{{ m.github_username }}{% endif %}){{ ' · ' if not loop.last }}{% endfor %}</div>
+  <div class="tbar">{% if v.report %}<b>{{ v.report.score }}</b><small>Arbiter's score</small>{% endif %}
+    {% if jv %}<b style="color:var(--ink)">{{ jv.average }}</b><small>judges' average ({{ jv.count }})</small>{% endif %}</div>
+</div>
+{% if scores %}
+<div class="panel"><h2>The judges' scores</h2>
+  <table class="plain"><thead><tr><th>Judge</th><th>Criterion</th><th>Score</th><th>Note</th></tr></thead><tbody>
+  {% set cname = {} %}{% for c in criteria %}{% set _ = cname.update({c.id: c.name}) %}{% endfor %}
+  {% for s in scores %}<tr><td class="small">{{ s.judge_email }}</td><td class="small">{{ cname.get(s.criterion_id, '') }}</td><td><b>{{ s.score }}</b></td><td class="small muted">{{ s.note }}</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endif %}
+{% include "report/_report.html" %}
+{% endblock %}

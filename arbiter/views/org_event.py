@@ -1,0 +1,169 @@
+"""Organizer pages for a running hackathon: teams and live progress, each team's report beside the judges' scores,
+announcements, starting judging, results with awards, and a CSV export."""
+from __future__ import annotations
+
+import csv
+import io
+import json
+
+from flask import Response, abort, flash, g, redirect, render_template, request
+
+from .. import engine, mail, people, reports, teams as tm
+from ..auth import login_required
+from ..db import new_id, now
+
+
+def judges_view(db, event: dict) -> dict:
+    """Per team: each judge's weighted 0-100 and the average. Weighted by the organizer's criteria."""
+    crit = {c["id"]: c for c in db.all("SELECT * FROM criteria WHERE event_id = ?", (event["id"],))}
+    by_team: dict[str, dict[str, list]] = {}
+    for s in db.all("SELECT * FROM judge_scores WHERE event_id = ?", (event["id"],)):
+        if s["criterion_id"] in crit:
+            by_team.setdefault(s["team_id"], {}).setdefault(s["judge_email"], []).append(s)
+    out = {}
+    for team_id, judges in by_team.items():
+        per_judge = {}
+        for email, scores in judges.items():
+            w = sum(crit[s["criterion_id"]]["weight"] for s in scores)
+            if w:
+                per_judge[email] = round(100 * sum(crit[s["criterion_id"]]["weight"] * s["score"] / 10 for s in scores) / w)
+        if per_judge:
+            out[team_id] = {"judges": per_judge, "average": round(sum(per_judge.values()) / len(per_judge)), "count": len(per_judge)}
+    return out
+
+
+def register(app):
+    def mine(slug, event_slug):
+        org = people.org_for_member(g.db, g.user["id"], slug)
+        if not org or org["status"] != "approved":
+            abort(404)
+        event = g.db.one("SELECT * FROM events WHERE slug = ? AND org_id = ?", (event_slug, org["id"]))
+        if not event:
+            abort(404)
+        return org, event
+
+    def team_rows(event):
+        jv = judges_view(g.db, event)
+        rows = []
+        for t in g.db.all("SELECT * FROM teams WHERE event_id = ? ORDER BY created_at", (event["id"],)):
+            rep = engine.latest_report(g.db, t["id"])
+            data = (rep or {}).get("data") or {}
+            last = g.db.one("SELECT committed_at FROM commits WHERE team_id = ? ORDER BY committed_at DESC LIMIT 1", (t["id"],))
+            rows.append({**t, "members": len(tm.members(g.db, t["id"])),
+                         "submitted": g.db.value("SELECT COUNT(*) AS n FROM submissions WHERE team_id = ? AND status = 'submitted'", (t["id"],), 0),
+                         "late": g.db.value("SELECT COUNT(*) AS n FROM submissions WHERE team_id = ? AND late = 1", (t["id"],), 0),
+                         "commits": g.db.value("SELECT COUNT(*) AS n FROM commits WHERE team_id = ?", (t["id"],), 0),
+                         "last_commit": (last or {}).get("committed_at", ""), "score": (rep or {}).get("score"),
+                         "deep": (rep or {}).get("kind") == "deep", "summary": data.get("plain_summary", ""),
+                         "flags": [f for f in data.get("flags") or [] if f.get("severity") == "warn"],
+                         "judges": jv.get(t["id"]),
+                         "shortlist": g.db.one("SELECT rank FROM shortlist WHERE event_id = ? AND team_id = ?", (event["id"], t["id"]))})
+        return rows
+
+    @app.get("/org/<slug>/e/<event_slug>/teams")
+    @login_required
+    def org_teams(slug, event_slug):
+        org, event = mine(slug, event_slug)
+        rows = team_rows(event)
+        if event["status"] in ("judging", "results", "closed"):
+            rows.sort(key=lambda r: -(r["score"] if r["score"] is not None else -1))
+        progress = {"jobs": g.db.value("SELECT COUNT(*) AS n FROM jobs WHERE event_id = ? AND status IN ('queued', 'running')", (event["id"],), 0),
+                    "failed": g.db.value("SELECT COUNT(*) AS n FROM jobs WHERE event_id = ? AND status = 'failed'", (event["id"],), 0),
+                    "reviewed": sum(1 for r in rows if r["score"] is not None)}
+        return render_template("org/teams.html", org=org, event=event, rows=rows, progress=progress, tab="teams",
+                               ready=bool(json.loads(event["settings"] or "{}").get("reports_ready")))
+
+    @app.get("/org/<slug>/e/<event_slug>/t/<team_slug>")
+    @login_required
+    def org_team(slug, event_slug, team_slug):
+        org, event = mine(slug, event_slug)
+        team = g.db.one("SELECT * FROM teams WHERE event_id = ? AND slug = ?", (event["id"], team_slug))
+        if not team:
+            abort(404)
+        crit = g.db.all("SELECT * FROM criteria WHERE event_id = ? ORDER BY position", (event["id"],))
+        scores = g.db.all("SELECT * FROM judge_scores WHERE event_id = ? AND team_id = ? ORDER BY judge_email", (event["id"], team["id"]))
+        return render_template("org/team.html", org=org, event=event, v=reports.team_view(g.db, event, team), tab="teams",
+                               criteria=crit, scores=scores, jv=judges_view(g.db, event).get(team["id"]))
+
+    @app.post("/org/<slug>/e/<event_slug>/announce")
+    @login_required
+    def org_announce(slug, event_slug):
+        org, event = mine(slug, event_slug)
+        title, body = request.form.get("title", "").strip()[:160], request.form.get("body", "").strip()[:4000]
+        if not title:
+            flash("An announcement needs a title.")
+            return redirect(f"/org/{slug}/e/{event_slug}/teams")
+        g.db.insert("announcements", {"id": new_id(), "event_id": event["id"], "title": title, "body": body,
+                                      "created_by": g.user["id"], "created_at": now()})
+        if request.form.get("email") == "1":
+            emails = {r["email"] for r in g.db.all("SELECT u.email FROM team_members m JOIN users u ON u.id = m.user_id "
+                                                   "JOIN teams t ON t.id = m.team_id WHERE t.event_id = ?", (event["id"],))}
+            for e in sorted(emails):
+                mail.send(g.db, e, f"{event['name']}: {title}", f"{body}\n\n{mail.base_url()}/e/{event['slug']}/team",
+                          kind="announcement", org_id=org["id"], event_id=event["id"])
+        flash("Announcement posted." + (" Emailed to every team member." if request.form.get("email") == "1" else ""))
+        return redirect(f"/org/{slug}/e/{event_slug}/teams")
+
+    @app.post("/org/<slug>/e/<event_slug>/start-judging")
+    @login_required
+    def org_start_judging(slug, event_slug):
+        org, event = mine(slug, event_slug)
+        if event["status"] not in ("ready", "live"):
+            abort(400, "Judging can only start while the hackathon is open or running.")
+        if request.form.get("confirm") != "yes":
+            abort(400, "Please confirm.")
+        engine.start_judging(g.db, event)
+        flash("Judging has started. Arbiter is reading and testing every team now.")
+        return redirect(f"/org/{slug}/e/{event_slug}/teams")
+
+    @app.get("/org/<slug>/e/<event_slug>/results")
+    @login_required
+    def org_results(slug, event_slug):
+        org, event = mine(slug, event_slug)
+        rows = [r for r in team_rows(event)]
+        rows.sort(key=lambda r: (-(r["judges"]["average"] if r["judges"] else -1), -(r["score"] if r["score"] is not None else -1)))
+        prizes = g.db.all("SELECT * FROM prizes WHERE event_id = ? ORDER BY position", (event["id"],))
+        awards = {}
+        for a in g.db.all("SELECT * FROM awards WHERE event_id = ?", (event["id"],)):
+            awards.setdefault(a["team_id"], []).append(a)
+        return render_template("org/results.html", org=org, event=event, rows=rows, prizes=prizes, awards=awards, tab="results")
+
+    @app.post("/org/<slug>/e/<event_slug>/results")
+    @login_required
+    def org_results_save(slug, event_slug):
+        org, event = mine(slug, event_slug)
+        if event["status"] not in ("judging", "results"):
+            abort(400, "Results can be given once judging has started.")
+        prizes = {p["id"]: p for p in g.db.all("SELECT * FROM prizes WHERE event_id = ?", (event["id"],))}
+        teams = {t["id"] for t in g.db.all("SELECT id FROM teams WHERE event_id = ?", (event["id"],))}
+        g.db.run("DELETE FROM awards WHERE event_id = ?", (event["id"],))
+        for key in request.form:
+            if key.startswith("award_"):
+                team_id = key[6:]
+                for prize_id in request.form.getlist(key):
+                    if team_id in teams and prize_id in prizes:
+                        g.db.insert("awards", {"event_id": event["id"], "team_id": team_id, "prize_id": prize_id,
+                                               "label": prizes[prize_id]["name"], "created_at": now()})
+        if request.form.get("do") == "publish":
+            g.db.update("events", {"id": event["id"]}, {"status": "results", "updated_at": now()})
+            g.db.audit("results_published", g.user["email"], org_id=org["id"], event_id=event["id"])
+            flash("Results are published. Every project now has its permanent page, with its awards.")
+        else:
+            flash("Saved.")
+        return redirect(f"/org/{slug}/e/{event_slug}/results")
+
+    @app.get("/org/<slug>/e/<event_slug>/export.csv")
+    @login_required
+    def org_export(slug, event_slug):
+        org, event = mine(slug, event_slug)
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["Team", "Project", "Members", "Repository", "Live site", "Rounds submitted", "Late", "Commits",
+                    "Arbiter score", "Deep review", "Shortlist rank", "Judges' average", "Judges", "Flags", "Summary"])
+        for r in team_rows(event):
+            w.writerow([r["name"], r["project_name"], r["members"], r["repo_url"], r["live_url"], r["submitted"], r["late"], r["commits"],
+                        "" if r["score"] is None else r["score"], "yes" if r["deep"] else "", (r["shortlist"] or {}).get("rank", ""),
+                        (r["judges"] or {}).get("average", ""), (r["judges"] or {}).get("count", ""),
+                        " | ".join(f["detail"] for f in r["flags"]), r["summary"]])
+        return Response(buf.getvalue().encode("utf-8-sig"), mimetype="text/csv",
+                        headers={"Content-Disposition": f'attachment; filename="{event["slug"]}-teams.csv"'})
