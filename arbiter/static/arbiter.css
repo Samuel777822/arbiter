@@ -131,3 +131,66 @@ table.plain td{padding:12px 14px; border-bottom:1px solid var(--hair); vertical-
   .panel{padding:20px 18px} .grid2{grid-template-columns:1fr} .corner{display:none} .frame{inset:5px}
   .table-wrap{overflow-x:auto}
 }
+
+/* ---------- reports (judging room and organizer views) ---------- */
+.picks{list-style:none; margin:0; padding:0; background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden}
+.picks li + li{border-top:1px solid var(--hair)}
+.picks a{display:grid; grid-template-columns:54px 1fr auto 22px; gap:18px; align-items:center; padding:18px 24px; text-decoration:none; transition:background .2s}
+.picks a:hover{background:rgba(255,255,255,.7)}
+.picks a:hover .go{transform:translateX(3px); color:var(--wine)}
+.num{font-family:var(--serif); font-weight:600; font-size:22px; color:var(--wine); text-align:center}
+.pname{font-family:var(--serif); font-weight:600; font-size:22px; line-height:1.15}
+.pmeta{font-size:13px; color:var(--muted)}
+.why{display:block; font-size:13.5px; color:var(--ink-2); margin-top:3px}
+.score{text-align:right}
+.score b{display:block; font-size:18px; font-weight:600}
+.score small{font-size:12px; color:var(--muted)}
+.score small.done{color:var(--pass)}
+.go{color:var(--faint); transition:.2s; font-size:18px}
+.tbar{display:flex; align-items:center; gap:14px; margin-top:22px; flex-wrap:wrap}
+.tbar b{font-family:var(--serif); font-size:40px; font-weight:600; line-height:1; color:var(--wine)}
+.tbar small{font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--muted); margin-right:12px}
+.ask{list-style:none; margin:0; padding:0; counter-reset:q}
+.ask li{counter-increment:q; display:grid; grid-template-columns:40px 1fr; padding:12px 0; font-size:16px; line-height:1.55}
+.ask li + li{border-top:1px solid var(--hair)}
+.ask li::before{content:counter(q, upper-roman) "."; font-family:var(--serif); font-weight:700; color:var(--wine); font-size:19px; line-height:1.3}
+.checks{list-style:none; margin:0; padding:0}
+.checks li{display:grid; grid-template-columns:110px 1fr; gap:16px; padding:11px 0; align-items:baseline}
+.checks li + li{border-top:1px solid var(--hair)}
+.state{font-size:12.5px; font-weight:600; display:flex; align-items:center; gap:7px}
+.state::before{content:""; width:7px; height:7px; border-radius:50%; background:currentColor}
+.state.pass,.state.confirmed,.state.ok{color:var(--pass)} .state.partial,.state.partly,.state.unknown,.state.na{color:var(--partial)}
+.state.fail,.state.not_found,.state.contradicted,.state.concern{color:var(--fail)}
+.ev{display:block; font-size:13px; color:var(--muted)}
+code{font-family:var(--mono); font-size:12px; color:var(--ink-2); background:rgba(233,225,213,.55); padding:1px 5px; border-radius:4px}
+.claim{padding:14px 0} .claim + .claim{border-top:1px solid var(--hair)}
+.claim q{font-family:var(--serif); font-style:italic; font-size:19px}
+.claim p{margin:4px 0 0; color:var(--ink-2); font-size:14.5px}
+.brief{font-family:var(--serif); font-size:19px; line-height:1.55; color:var(--ink)}
+.brief p{margin:0 0 12px}
+details.more{border:1px solid var(--line); border-radius:var(--radius); padding:0 30px; margin-bottom:20px}
+details.more summary{cursor:pointer; list-style:none; padding:18px 0; display:flex; justify-content:space-between; align-items:center; font-family:var(--serif); font-size:22px; font-weight:600}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary span{font-family:var(--sans); font-size:13px; font-weight:400; color:var(--muted)}
+.more-body{padding:0 0 24px; display:grid; gap:26px}
+.more-body h3{font-family:var(--sans); font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--muted); margin:0 0 10px; font-weight:600}
+.chips{display:flex; flex-wrap:wrap; gap:8px}
+.chip{font-size:13px; padding:4px 11px; border-radius:20px; background:rgba(255,255,255,.6); border:1px solid var(--line)}
+.arch svg{width:100%; height:auto; display:block}
+.bars{display:flex; align-items:flex-end; gap:3px; height:64px; max-width:620px}
+.bars i{flex:1; background:var(--wine); border-radius:3px 3px 0 0; min-height:2px}
+.ppl{display:grid; gap:8px; max-width:560px}
+.ppl div{display:grid; grid-template-columns:150px 1fr 44px; gap:12px; align-items:center; font-size:13.5px}
+.ppl i{display:block; height:5px; border-radius:3px; background:var(--paper-deep); overflow:hidden}
+.ppl i::after{content:""; display:block; height:100%; width:var(--w); background:var(--ink-2); opacity:.45}
+.ppl em{font-style:normal; color:var(--muted); text-align:right}
+.shots{display:grid; grid-template-columns:3fr 1fr; gap:14px; align-items:start}
+.shots img{width:100%; border:1px solid var(--line); border-radius:10px; box-shadow:var(--shadow)}
+.flagline{display:flex; gap:10px; padding:10px 0; border-top:1px solid var(--hair)}
+.flagline:first-child{border-top:0}
+.scoregrid{display:grid; grid-template-columns:1.2fr 110px 2fr; gap:10px 16px; align-items:center}
+@media (max-width:900px){
+  .picks a{grid-template-columns:36px 1fr auto; padding:15px 16px; gap:12px} .go{display:none}
+  details.more{padding:0 18px} .checks li{grid-template-columns:1fr; gap:2px} .shots{grid-template-columns:1fr}
+  .scoregrid{grid-template-columns:1fr 1fr} .scoregrid .note{grid-column:1 / -1}
+}

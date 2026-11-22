@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% set t = v.team %}
+{% block title %}{{ t.project_name or t.name }} · {{ event.name }}{% endblock %}
+{% block subtitle %}the judging room{% endblock %}
+{% block nav %}{% include "judge/_nav.html" %}{% endblock %}
+{% block content %}
+<a class="small muted" href="/judge/{{ event.slug }}" style="text-decoration:none">← Recommended for you</a>
+<div class="hero" style="min-height:280px">
+  <img class="art guardian" src="{{ url_for('static', filename='art/guardian.webp') }}" alt="" aria-hidden="true">
+  <div class="over">{% if v.shortlist %}Recommended #{{ v.shortlist.rank }}{% else %}Team{% endif %}{% if v.track %} · {{ v.track.name }}{% endif %}{% if v.problem %} · {{ v.problem.code }}{% endif %}</div>
+  <h1>{{ t.project_name or t.name }}</h1>
+  <div class="muted">{{ t.name }} · {% for m in v.members %}{{ m.name or m.email.split('@')[0] }}{{ ', ' if not loop.last }}{% endfor %}</div>
+  {% if t.tagline %}<p class="accent" style="font-size:20px; margin:10px 0 0; color:var(--ink-2)">{{ t.tagline }}</p>{% endif %}
+  <div class="tbar">{% if v.report %}<b>{{ v.report.score }}</b><small>Arbiter's score</small>{% endif %}
+    <a class="btn" href="#score">{{ 'Change your scores' if scored else 'Score this team' }}</a></div>
+</div>
+{% include "report/_report.html" %}
+<form method="post" action="/judge/{{ event.slug }}/t/{{ t.slug }}/score" class="panel" id="score">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>Your scores</h2>
+  <p class="hint">0 to 10 for each criterion. Only you and the organizers see them. Arbiter's view is a recommendation; yours decides.</p>
+  <div class="scoregrid">
+    {% for c in criteria %}{% set m = mine.get(c.id) %}
+    <div><b>{{ c.name }}</b><br><span class="small muted">{{ c.description }} · weight {{ c.weight }}</span></div>
+    <select name="s_{{ c.id }}" aria-label="Score for {{ c.name }}"><option value="">—</option>{% for n in range(11) %}<option value="{{ n }}" {{ 'selected' if m and m.score == n }}>{{ n }}</option>{% endfor %}</select>
+    <input class="note" name="n_{{ c.id }}" type="text" maxlength="1000" placeholder="A note (optional)" value="{{ m.note if m else '' }}">
+    {% endfor %}
+  </div>
+  {% if event.status not in ('results', 'closed') %}<button class="btn" type="submit" style="margin-top:18px">Save my scores</button>{% endif %}
+</form>
+{% endblock %}

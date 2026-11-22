@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Judging room · {{ event.name }}{% endblock %}
+{% block subtitle %}the judging room{% endblock %}
+{% block nav %}{% include "judge/_nav.html" %}{% endblock %}
+{% block content %}
+<div class="hero">
+  <img class="art angel" src="{{ url_for('static', filename='art/angel-relief.webp') }}" alt="" aria-hidden="true">
+  <div class="over">{{ event.name }}</div>
+  <h1>Welcome,<br>{{ (me.name or me.email).split(' ')[0] }}.</h1>
+  {% if o.ready %}
+  <p class="lede">Arbiter has read all {{ o.teams }} submissions and tested every working app. Here are the {{ o.picks|length }} it recommends
+    you see first <span class="accent">— the choice is yours.</span></p>
+  <div class="figures">
+    <div><b>{{ o.reviewed }}</b><span>teams read</span></div>
+    <div><b>{{ scored|length }} of {{ o.picks|length }}</b><span>scored by you</span></div>
+    <div><b style="color:var(--fail)">{{ o.flagged }}</b><span>flags to look at</span></div>
+  </div>
+  {% else %}
+  <p class="lede">{% if event.status in ('ready', 'live') %}The hackathon is still running. When the deadline passes, Arbiter reads every
+    submission and tests every app; the teams it recommends will appear here.{% else %}Arbiter is reading and testing the submissions:
+    {{ o.reviewed }} of {{ o.teams }} teams done. This page fills in as it goes.{% endif %} <span class="accent">The choice is always yours.</span></p>
+  {% endif %}
+</div>
+<div class="rule" aria-hidden="true"><svg><use href="#diamond"/></svg></div>
+{% if o.picks %}
+<div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px"><h2>Recommended for you</h2>
+  <span class="accent" style="font-size:18px">in order of Arbiter's score</span></div>
+<ol class="picks">{% for p in o.picks %}
+  {% set roman = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX'] %}
+  <li><a href="/judge/{{ event.slug }}/t/{{ p.slug }}">
+    <span class="num">{{ roman[loop.index0] if loop.index0 < 20 else loop.index }}</span>
+    <span><span class="pname">{{ p.project_name or p.name }}</span> <span class="pmeta">· {{ p.name }}</span>
+      <span class="why">{{ p.reason or p.summary }}</span></span>
+    <span class="score"><b>{{ p.score if p.score is not none else '—' }}</b><small class="{{ 'done' if p.team_id in scored }}">{{ 'Scored' if p.team_id in scored else 'To score' }}</small></span>
+    <span class="go" aria-hidden="true">›</span></a></li>{% endfor %}
+</ol>
+<p class="quiet muted small" style="text-align:center; margin-top:18px">Want to see everyone? <a href="/judge/{{ event.slug }}/teams">All {{ o.teams }} teams</a> each have their own report.</p>
+{% else %}
+<div class="panel empty"><h3>Nothing to judge yet</h3><p>The recommended teams appear here once Arbiter has read them all.</p></div>
+{% endif %}
+{% endblock %}

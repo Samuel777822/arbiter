@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · {{ event.name }}{% endblock %}
+{% block subtitle %}the judging room{% endblock %}
+{% block nav %}{% include "judge/_nav.html" %}{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">{{ event.name }}</div>
+  <h1>{{ title }}</h1>
+  <p class="lede">{% if flags_only %}Teams where Arbiter noticed something worth knowing: code written before the event, claims it couldn't
+    find, a site that didn't load, keys committed by mistake. Facts, not accusations.{% else %}Every team, best score first. Each has its own report.{% endif %}</p>
+</div>
+{% if not flags_only %}
+<form method="get" style="margin-bottom:18px; max-width:420px"><input type="text" name="q" value="{{ q }}" placeholder="Search by team or project" aria-label="Search"></form>
+{% endif %}
+{% if rows %}
+<ul class="list">{% for t in rows %}
+  <li><a class="row" href="/judge/{{ event.slug }}/t/{{ t.slug }}"><span><b>{{ t.project_name or t.name }}</b> <span class="meta">· {{ t.name }}</span><br>
+    <span class="meta">{% if flags_only %}{% for f in t.flags %}{{ f.detail }}{{ ' · ' if not loop.last }}{% endfor %}{% else %}{{ t.summary }}{% endif %}</span></span>
+    <span class="score"><b>{{ t.score if t.score is not none else '—' }}</b><small class="{{ 'done' if t.id in scored }}">{{ 'Scored' if t.id in scored else ('Deep review' if t.kind == 'deep' else '') }}</small></span></a></li>
+{% endfor %}</ul>
+{% else %}
+<div class="panel empty"><h3>{{ 'No flags' if flags_only else 'No teams yet' }}</h3></div>
+{% endif %}
+{% endblock %}
