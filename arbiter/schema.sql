@@ -418,3 +418,33 @@ CREATE TABLE IF NOT EXISTS audit_log (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_audit_time ON audit_log(created_at);
+
+-- ---------------------------------------------------------------- the engine
+-- Background work, done by the worker. dedupe stops the same job being queued twice (e.g. 'freeze:<phase>:<team>').
+CREATE TABLE IF NOT EXISTS jobs (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,                          -- watch | freeze | facts | build | review | shortlist | deep | finish
+  event_id TEXT NOT NULL DEFAULT '',
+  team_id TEXT NOT NULL DEFAULT '',
+  payload TEXT NOT NULL DEFAULT '{}',
+  dedupe TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'queued',       -- queued | running | done | failed
+  attempts INTEGER NOT NULL DEFAULT 0,
+  run_at TEXT NOT NULL,
+  lease_until TEXT NOT NULL DEFAULT '',
+  last_error TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  finished_at TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_jobs_due ON jobs(status, run_at);
+CREATE INDEX IF NOT EXISTS idx_jobs_dedupe ON jobs(dedupe);
+
+-- What the engine learned about a team, by kind: repo (stack, files, AI APIs), commits (timeline, contributors),
+-- build (install/build/test results), browser (screenshots, errors, what Haiku saw), watch (running notes).
+CREATE TABLE IF NOT EXISTS facts (
+  team_id TEXT NOT NULL REFERENCES teams(id),
+  kind TEXT NOT NULL,
+  data TEXT NOT NULL DEFAULT '{}',
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (team_id, kind)
+);

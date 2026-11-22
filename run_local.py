@@ -14,5 +14,10 @@ os.environ.setdefault("ARBITER_DB_PATH", str(Path(__file__).with_name("arbiter.d
 from arbiter import create_app  # noqa: E402
 from arbiter.db import init_db  # noqa: E402
 
+os.environ.setdefault("ARBITER_AI_DEMO", "1")         # no AI key on the laptop: reports come from the facts, for free
+
 init_db()
+if os.getenv("ARBITER_INLINE_WORKER", "1") == "1":
+    import worker
+    worker.start_in_background()
 create_app().run(host="127.0.0.1", port=int(os.getenv("PORT", "8800")))
