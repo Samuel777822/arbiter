@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Hackathons · Arbiter{% endblock %}
+{% block subtitle %}founders' console{% endblock %}
+{% block nav %}{% set ftab = "events" %}{% include "founders/_nav.html" %}{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">Founders' console</div>
+  <h1>Hackathons</h1>
+  <p class="lede">Every hackathon, its AI spending against the budget it was priced at, and whether the engine is keeping up.</p>
+</div>
+{% if rows %}
+<div class="panel table-wrap" style="padding:8px 10px">
+<table class="plain">
+  <thead><tr><th>Hackathon</th><th>Status</th><th>Teams</th><th>AI spent / budget</th><th>Engine</th><th></th></tr></thead>
+  <tbody>{% for e in rows %}{% set pct = (100 * e.ai_spent_paise / e.ai_budget_paise)|round|int if e.ai_budget_paise else 0 %}
+  <tr>
+    <td><b>{{ e.name }}</b><br><span class="small muted">{{ e.org_name }}</span></td>
+    <td class="small">{{ e.status|replace('_', ' ')|capitalize }}</td>
+    <td class="small">{{ e.teams }}</td>
+    <td class="small">{{ (e.ai_spent_paise / 100)|rupees }} / {{ (e.ai_budget_paise / 100)|rupees if e.ai_budget_paise else '—' }}
+      {% if e.ai_budget_paise %}<div style="height:4px; background:var(--paper-deep); border-radius:2px; margin-top:4px; max-width:140px">
+        <div style="height:100%; width:{{ [pct, 100]|min }}%; background:{{ 'var(--fail)' if pct >= 100 else 'var(--wine)' }}; border-radius:2px"></div></div>{% endif %}</td>
+    <td class="small">{% if e.waiting %}{{ e.waiting }} working{% endif %}{% if e.failed %} <span style="color:var(--fail)">{{ e.failed }} failed</span>{% endif %}{% if not e.waiting and not e.failed %}—{% endif %}</td>
+    <td><details><summary class="small muted" style="cursor:pointer">Delete on request</summary>
+      <form method="post" action="/founders/delete" style="margin-top:8px">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="event"><input type="hidden" name="id" value="{{ e.id }}">
+        <input type="text" name="confirm" placeholder="Type “{{ e.name }}”" style="margin-bottom:6px">
+        <button class="btn quiet" type="submit" style="color:var(--fail)">Delete everything</button></form></details></td>
+  </tr>{% endfor %}</tbody>
+</table>
+</div>
+{% else %}<div class="panel empty"><h3>No hackathons yet</h3></div>{% endif %}
+{% if by_model %}
+<div class="panel"><h2>Where the AI money goes</h2>
+  <table class="plain"><thead><tr><th>Model</th><th>Step</th><th>Calls</th><th>Spent</th></tr></thead><tbody>
+  {% for m in by_model %}<tr><td class="small">{{ m.model }}</td><td class="small">{{ m.step }}</td><td class="small">{{ m.calls }}</td><td class="small">{{ ((m.paise or 0) / 100)|rupees }}</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endif %}
+{% endblock %}

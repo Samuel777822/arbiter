@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Emails · Arbiter{% endblock %}
 {% block subtitle %}founders' console{% endblock %}
-{% block nav %}<a href="/founders">Organizations</a><a href="/founders/outbox" class="on">Emails sent</a>{% endblock %}
+{% block nav %}{% set ftab = "outbox" %}{% include "founders/_nav.html" %}{% endblock %}
 {% block content %}
 <div class="hero" style="min-height:0">
   <div class="over">Founders' console</div>

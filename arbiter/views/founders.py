@@ -88,3 +88,63 @@ def register(app):
     def founders_outbox():
         mails = g.db.all("SELECT * FROM outbox ORDER BY created_at DESC LIMIT 200")
         return render_template("founders/outbox.html", mails=mails)
+
+    @app.get("/founders/events")
+    @founders_only
+    def founders_events():
+        rows = g.db.all("SELECT e.*, o.name AS org_name, (SELECT COUNT(*) FROM teams t WHERE t.event_id = e.id) AS teams, "
+                        "(SELECT COUNT(*) FROM jobs j WHERE j.event_id = e.id AND j.status IN ('queued', 'running')) AS waiting, "
+                        "(SELECT COUNT(*) FROM jobs j WHERE j.event_id = e.id AND j.status = 'failed') AS failed "
+                        "FROM events e JOIN organizations o ON o.id = e.org_id ORDER BY e.created_at DESC")
+        by_model = g.db.all("SELECT model, step, COUNT(*) AS calls, SUM(cost_paise) AS paise FROM agent_runs WHERE status = 'ok' "
+                            "GROUP BY model, step ORDER BY paise DESC")
+        return render_template("founders/events.html", rows=rows, by_model=by_model)
+
+    @app.get("/founders/health")
+    @founders_only
+    def founders_health():
+        from .. import clock
+        stamp = clock.utcnow().isoformat(timespec="seconds")
+        failed = g.db.all("SELECT j.*, e.name AS event_name, t.name AS team_name FROM jobs j LEFT JOIN events e ON e.id = j.event_id "
+                          "LEFT JOIN teams t ON t.id = j.team_id WHERE j.status = 'failed' ORDER BY j.created_at DESC LIMIT 100")
+        stuck = g.db.all("SELECT j.*, e.name AS event_name FROM jobs j LEFT JOIN events e ON e.id = j.event_id "
+                         "WHERE j.status = 'running' AND j.lease_until != '' AND j.lease_until < ?", (stamp,))
+        counts = g.db.all("SELECT kind, status, COUNT(*) AS n FROM jobs GROUP BY kind, status ORDER BY kind")
+        return render_template("founders/health.html", failed=failed, stuck=stuck, counts=counts)
+
+    @app.post("/founders/jobs/<job_id>/retry")
+    @founders_only
+    def founders_retry(job_id):
+        from .. import clock
+        job = g.db.one("SELECT * FROM jobs WHERE id = ? AND status IN ('failed', 'running')", (job_id,))
+        if not job:
+            abort(404)
+        g.db.update("jobs", {"id": job_id}, {"status": "queued", "attempts": 0, "run_at": clock.utcnow().isoformat(timespec="seconds")})
+        g.db.audit("job_retried", g.user["email"], event_id=job["event_id"], kind=job["kind"])
+        flash("Queued again.")
+        return redirect("/founders/health")
+
+    @app.post("/founders/delete")
+    @founders_only
+    def founders_delete():
+        """Delete on a formal request. The exact name must be typed; everything is removed, files too. Only an audit note stays."""
+        kind, target_id, typed = request.form.get("kind"), request.form.get("id", ""), request.form.get("confirm", "").strip()
+        if kind == "event":
+            row = g.db.one("SELECT * FROM events WHERE id = ?", (target_id,))
+        elif kind == "org":
+            row = g.db.one("SELECT * FROM organizations WHERE id = ?", (target_id,))
+        else:
+            abort(400)
+        if not row:
+            abort(404)
+        if typed != row["name"]:
+            flash(f"Nothing was deleted: type the exact name “{row['name']}” to confirm.")
+            return redirect("/founders/events" if kind == "event" else "/founders")
+        from .. import erase
+        if kind == "event":
+            erase.event(g.db, row["id"])
+        else:
+            erase.organization(g.db, row["id"])
+        g.db.audit(f"{kind}_deleted_on_request", g.user["email"], name=row["name"])
+        flash(f"“{row['name']}” and everything in it was deleted.")
+        return redirect("/founders")

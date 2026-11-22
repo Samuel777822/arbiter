@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ c.project_name or c.name }} · {{ event.name }}{% endblock %}
+{% block subtitle %}{{ event.org_name }}{% endblock %}
+{% block nav %}<a href="/g/{{ event.slug }}">← All projects</a>{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:280px">
+  <img class="art guardian" src="{{ url_for('static', filename='art/guardian.webp') }}" alt="" aria-hidden="true">
+  <div class="over">Built at {{ event.name }} · {{ event.org_name }} · {{ event.starts_at[:10] }}</div>
+  <h1>{{ c.project_name or c.name }}</h1>
+  {% if c.tagline %}<p class="accent" style="font-size:21px; color:var(--ink-2); margin:4px 0 0">{{ c.tagline }}</p>{% endif %}
+  <p class="muted" style="margin-top:12px">{{ c.name }} · {% for m in members %}{% if m.github %}<a href="https://github.com/{{ m.github }}" rel="noopener" target="_blank">{{ m.name }}</a>{% else %}{{ m.name }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}</p>
+  {% for a in c.awards %}<span class="award" style="font-size:13px">{{ a }}</span>{% endfor %}
+  <p style="margin-top:20px; display:flex; gap:10px; flex-wrap:wrap">
+    {% if c.live_url %}<a class="btn" href="{{ c.live_url }}" rel="noopener" target="_blank">Open the app</a>{% endif %}
+    {% for a in answers if a.type == 'video_url' %}<a class="btn quiet" href="{{ a.value }}" rel="noopener" target="_blank">Watch the demo</a>{% endfor %}
+  </p>
+</div>
+{% if c.has_shot %}<img src="/g/{{ event.slug }}/shot/{{ c.id }}.png" alt="The live app" style="width:100%; border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); margin-bottom:24px">{% endif %}
+{% if c.stack %}<div class="chips" style="margin-bottom:22px">{% for s in c.stack %}<span class="chip">{{ s }}</span>{% endfor %}</div>{% endif %}
+{% for a in answers if a.type != 'video_url' and a.type != 'url' %}
+<div class="panel"><h3>{{ a.label }}</h3><p style="white-space:pre-wrap; margin:0">{{ a.value }}</p></div>
+{% endfor %}
+<p class="small muted" style="text-align:center; margin-top:30px">A permanent page by Arbiter. Share it: {{ request.url_root.rstrip('/') }}/p/{{ event.slug }}/{{ c.slug }}</p>
+{% endblock %}

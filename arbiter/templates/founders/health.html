@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Engine health · Arbiter{% endblock %}
+{% block subtitle %}founders' console{% endblock %}
+{% block nav %}{% set ftab = "health" %}{% include "founders/_nav.html" %}{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">Founders' console</div>
+  <h1>Engine health</h1>
+  <p class="lede">{% if not failed and not stuck %}All quiet: nothing failed and nothing is stuck.{% else %}{{ failed|length }} failed step{{ 's' if failed|length != 1 }},
+    {{ stuck|length }} stuck. A failed step never blocks the judges (the team gets a fallback report), but you can try it again.{% endif %}</p>
+</div>
+{% for title, rows in (('Stuck', stuck), ('Failed', failed)) if rows %}
+<div class="panel"><h2>{{ title }}</h2>
+  {% for j in rows %}<div style="padding:12px 0; border-top:1px solid var(--hair); display:flex; justify-content:space-between; gap:14px">
+    <span><b>{{ j.kind }}</b> <span class="small muted">· {{ j.event_name or '' }}{% if j.team_name %} · {{ j.team_name }}{% endif %} · try {{ j.attempts }}</span>
+      <br><code style="white-space:pre-wrap; display:block; margin-top:4px">{{ j.last_error.split('\n')[0] }}</code></span>
+    <form method="post" action="/founders/jobs/{{ j.id }}/retry"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn quiet" type="submit">Try again</button></form>
+  </div>{% endfor %}</div>
+{% endfor %}
+{% if counts %}
+<div class="panel"><h2>All steps</h2><table class="plain"><thead><tr><th>Step</th><th>State</th><th>Count</th></tr></thead><tbody>
+  {% for c in counts %}<tr><td class="small">{{ c.kind }}</td><td class="small">{{ c.status }}</td><td class="small">{{ c.n }}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+{% endblock %}

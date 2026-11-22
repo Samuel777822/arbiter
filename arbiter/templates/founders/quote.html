@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Price · {{ event.name }}{% endblock %}
 {% block subtitle %}founders' console{% endblock %}
-{% block nav %}<a href="/founders">← Organizations</a><a href="/founders/outbox">Emails sent</a>{% endblock %}
+{% block nav %}{% set ftab = "orgs" %}{% include "founders/_nav.html" %}{% endblock %}
 {% block content %}
 <div class="hero" style="min-height:0">
   <div class="over">{{ event.org_name }} · {{ event.status|replace('_', ' ')|capitalize }}</div>

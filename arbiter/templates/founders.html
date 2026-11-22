@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Founders · Arbiter{% endblock %}
 {% block subtitle %}founders' console{% endblock %}
-{% block nav %}<a href="/founders" class="on">Organizations <small>{{ totals.orgs }}</small></a><a href="/founders/outbox">Emails sent</a>{% endblock %}
+{% block nav %}{% set ftab = "orgs" %}{% include "founders/_nav.html" %}{% endblock %}
 {% block content %}
 <div class="hero" style="min-height:0">
   <div class="over">Founders' console</div>
@@ -42,6 +42,11 @@
         {% if o.status != 'approved' %}<button class="btn" name="status" value="approved" type="submit">Approve</button>
         {% else %}<button class="btn quiet" name="status" value="suspended" type="submit">Suspend</button>{% endif %}
       </form>
+      <details style="margin-top:6px"><summary class="small muted" style="cursor:pointer">Delete on request</summary>
+        <form method="post" action="/founders/delete" style="margin-top:8px">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="org"><input type="hidden" name="id" value="{{ o.id }}">
+          <input type="text" name="confirm" placeholder="Type “{{ o.name }}”" style="margin-bottom:6px">
+          <button class="btn quiet" type="submit" style="color:var(--fail)">Delete everything</button></form></details>
     </td>
   </tr>
   {% endfor %}
