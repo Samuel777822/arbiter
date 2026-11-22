@@ -448,3 +448,13 @@ CREATE TABLE IF NOT EXISTS facts (
   updated_at TEXT NOT NULL,
   PRIMARY KEY (team_id, kind)
 );
+
+-- Awards the organizer gives when publishing results (shown on the public project pages).
+CREATE TABLE IF NOT EXISTS awards (
+  event_id TEXT NOT NULL REFERENCES events(id),
+  team_id TEXT NOT NULL REFERENCES teams(id),
+  prize_id TEXT NOT NULL,
+  label TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (event_id, team_id, prize_id)
+);

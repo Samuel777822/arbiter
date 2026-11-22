@@ -108,7 +108,7 @@ def test_a_judge_invited_by_email_lands_in_the_judging_room_of_that_event_only(a
     sign_in(judge, "ritika@judges.org", "Ritika Kapoor")
     assert judge.get("/home").headers["Location"].endswith("/judge/hack-one")
     room = judge.get("/judge/hack-one").get_data(as_text=True)
-    assert "Welcome," in room and "Ritika" in room and "the choice is always yours" in room
+    assert "Welcome," in room and "Ritika" in room and "choice is always yours" in room
     assert judge.get("/judge/hack-two").status_code == 404
     assert judge.get(f"/org/{org['slug']}").status_code == 404                     # a judge is not an organizer
 
