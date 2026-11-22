@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ team.name }} · {{ team.event_name }}{% endblock %}
+{% block subtitle %}{{ team.event_name }}{% endblock %}
+{% block nav %}<a href="/e/{{ team.event_slug }}/team" class="on">My project</a>{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">{{ team.event_name }}</div>
+  <h1>Welcome aboard, {{ team.name }}.</h1>
+  <p class="lede">Your project, submissions and deadlines will live here.</p>
+</div>
+{% endblock %}

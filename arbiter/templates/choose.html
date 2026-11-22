@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Where to? · Arbiter{% endblock %}
+{% block nav %}<a href="/choose" class="on">Your places</a>{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">Signed in</div>
+  <h1>Where to today?</h1>
+  <p class="lede">You have more than one role. Pick where you would like to go.</p>
+</div>
+<ul class="list">
+  {% for r in roles.items %}
+  <li><a class="row" href="{{ r.url }}"><span><b>{{ r.label }}</b><br><span class="meta">{{ r.detail }}</span></span>
+    <span class="pill {{ 'wait' if r.pending else 'ok' }}">{{ {'founder':'Founder','organizer':'Organizer','judge':'Judge','student':'Team'}[r.kind] }}</span></a></li>
+  {% endfor %}
+</ul>
+{% endblock %}

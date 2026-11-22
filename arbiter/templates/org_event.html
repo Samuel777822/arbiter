@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ event.name }} · Arbiter{% endblock %}
+{% block subtitle %}{{ org.name }}{% endblock %}
+{% block nav %}<a href="/org/{{ org.slug }}">Hackathons</a><a href="/org/{{ org.slug }}/e/{{ event.slug }}" class="on">{{ event.name }}</a>{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">{{ org.name }} · {{ event.status|capitalize }}</div>
+  <h1>{{ event.name }}</h1>
+  <p class="lede">Teams join with the code <b>{{ event.join_code }}</b>. The full setup (kind of hackathon, rounds, problem
+    statements, prizes, judging criteria and your own questions) comes in the next build step.</p>
+</div>
+<div class="grid2">
+  <div class="panel">
+    <h2>Judges</h2>
+    <p class="hint">Add a judge's email. When they sign in with Google, they land straight in the judging room.</p>
+    {% if judges %}<ul style="list-style:none; padding:0; margin:0 0 16px">{% for j in judges %}
+      <li style="padding:6px 0; border-bottom:1px solid var(--hair)">{{ j.name or j.email }} <span class="small muted">{{ j.email }}{% if not j.user_id %} · not signed in yet{% endif %}</span></li>{% endfor %}</ul>{% endif %}
+    <form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/judges">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="field"><label for="jemail">Judge's email</label><input id="jemail" name="email" type="email" required></div>
+      <div class="field"><label for="jname">Name</label><input id="jname" name="name" type="text" maxlength="120"></div>
+      <button class="btn quiet" type="submit">Add judge</button>
+    </form>
+  </div>
+  <div class="panel empty"><h3>No teams yet</h3><p>Teams appear here as they join with your code.</p></div>
+</div>
+{% endblock %}

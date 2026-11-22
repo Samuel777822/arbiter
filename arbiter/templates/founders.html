@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Founders · Arbiter{% endblock %}
+{% block subtitle %}founders' console{% endblock %}
+{% block nav %}<a href="/founders" class="on">Organizations <small>{{ totals.orgs }}</small></a>{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">Founders' console</div>
+  <h1>Everything, at a glance.</h1>
+  <div class="figures">
+    <div><b>{{ totals.orgs }}</b><span>organizations</span></div>
+    <div><b>{{ totals.pending }}</b><span>waiting for you</span></div>
+    <div><b>{{ totals.events }}</b><span>hackathons</span></div>
+    <div><b>{{ totals.teams }}</b><span>teams</span></div>
+    <div><b>₹{{ '%.0f' % (totals.spent / 100) }}</b><span>spent on AI</span></div>
+  </div>
+</div>
+<div class="rule" aria-hidden="true"><svg><use href="#diamond"/></svg></div>
+<h2>Organizations</h2>
+{% if orgs %}
+<div class="panel table-wrap" style="padding:8px 10px">
+<table class="plain">
+  <thead><tr><th>Organization</th><th>Contact</th><th>Hackathons</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for o in orgs %}
+  <tr>
+    <td><b>{{ o.name }}</b><br><span class="small muted">{{ o.kind|capitalize }}{% if o.city %} · {{ o.city }}{% endif %}</span></td>
+    <td class="small">{{ o.contact_name }}<br><span class="muted">{{ o.contact_email }}{% if o.contact_phone %} · {{ o.contact_phone }}{% endif %}</span></td>
+    <td class="small">{{ o.events }} events · {{ o.teams }} teams</td>
+    <td><span class="pill {{ {'approved':'ok','pending':'wait','suspended':'off'}[o.status] }}">{{ o.status|capitalize }}</span></td>
+    <td>
+      <form method="post" action="/founders/org/{{ o.id }}/status" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% if o.status != 'approved' %}<button class="btn" name="status" value="approved" type="submit">Approve</button>
+        {% else %}<button class="btn quiet" name="status" value="suspended" type="submit">Suspend</button>{% endif %}
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="panel empty"><h3>No organizations yet</h3><p>When an organizer asks to join, they appear here for you to approve.</p></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Judging room · {{ event.name }}{% endblock %}
+{% block subtitle %}the judging room{% endblock %}
+{% block nav %}<a href="/judge/{{ event.slug }}" class="on">Recommended</a>{% endblock %}
+{% block content %}
+<div class="hero">
+  <img class="art angel" src="{{ url_for('static', filename='art/angel-relief.webp') }}" alt="" aria-hidden="true">
+  <div class="over">{{ event.name }}</div>
+  <h1>Welcome,<br>{{ (me.name or me.email).split(' ')[0] }}.</h1>
+  <p class="lede">When the event's deadline passes, Arbiter reads every submission and tests every app. The teams it recommends
+    you see first will appear here <span class="accent">— the choice is always yours.</span></p>
+</div>
+<div class="rule" aria-hidden="true"><svg><use href="#diamond"/></svg></div>
+<div class="panel empty"><h3>Nothing to judge yet</h3><p>Reports appear here after the deadline.</p></div>
+{% endblock %}

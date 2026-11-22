@@ -1,0 +1,50 @@
+import re
+
+import pytest
+
+from arbiter import create_app
+from arbiter.db import DB, init_db
+
+
+@pytest.fixture()
+def app(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARBITER_DB_PATH", str(tmp_path / "test.db"))
+    monkeypatch.setenv("ARBITER_DEV_LOGIN", "1")
+    monkeypatch.setenv("FOUNDER_EMAILS", "founder@arbiter.test")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
+    init_db()
+    return create_app({"TESTING": True})
+
+
+@pytest.fixture()
+def client(app):
+    return app.test_client()
+
+
+def csrf_of(client, path="/login"):
+    page = client.get(path).get_data(as_text=True)
+    m = re.search(r'name="csrf" value="([^"]+)"', page)
+    assert m, "no csrf field on " + path
+    return m.group(1)
+
+
+def sign_in(client, email, name=""):
+    """Sign in with the localhost-only test sign-in. Returns a fresh csrf token for the new session."""
+    token = csrf_of(client)
+    resp = client.post("/dev-login", data={"csrf": token, "email": email, "name": name, "next": "/home"})
+    assert resp.status_code == 302
+    return csrf_of(client, "/welcome") if False else _csrf_after(client)
+
+
+def _csrf_after(client):
+    with client.session_transaction() as s:
+        return s["csrf"]
+
+
+@pytest.fixture()
+def db(app):
+    d = DB()
+    yield d
+    d.commit()
+    d.close()

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Arbiter{% endblock %}
+{% block nav %}<a href="/home">Home</a>{% endblock %}
+{% block content %}
+<div class="narrow" style="padding-top:60px; text-align:center">
+  <div class="over">Arbiter</div>
+  <h1 style="font-size:44px">{{ title }}</h1>
+  {% if text %}<p class="lede">{{ text }}</p>{% endif %}
+  <div class="rule" aria-hidden="true"><svg><use href="#diamond"/></svg></div>
+  <a class="btn quiet" href="{{ back or '/home' }}">Go back</a>
+</div>
+{% endblock %}

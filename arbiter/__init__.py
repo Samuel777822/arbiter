@@ -1,0 +1,64 @@
+"""Arbiter: an AI judging assistant for hackathon organizers and judges. create_app() builds the Flask app."""
+from __future__ import annotations
+
+import os
+import secrets
+
+from flask import Flask, abort, g, request, session
+
+from . import db as dbmod
+
+
+def create_app(test_config: dict | None = None) -> Flask:
+    app = Flask(__name__)
+    production = os.getenv("APP_ENV", "development").lower() == "production"
+    secret = os.getenv("SECRET_KEY", "")
+    if production and len(secret) < 32:
+        raise RuntimeError("SECRET_KEY (32+ random characters) is required in production")
+    app.config.update(
+        SECRET_KEY=secret or secrets.token_hex(32),
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=production,
+        PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 14,
+        MAX_CONTENT_LENGTH=12 * 1024 * 1024,
+        PRODUCTION=production,
+    )
+    if test_config:
+        app.config.update(test_config)
+
+    @app.before_request
+    def _open_db_and_check_forms():
+        g.db = dbmod.DB()
+        if request.method == "POST":
+            sent = request.form.get("csrf") or request.headers.get("X-CSRF-Token", "")
+            if not sent or not secrets.compare_digest(sent, session.get("csrf", "")):
+                abort(403, "This form expired. Go back, refresh the page and try again.")
+
+    @app.teardown_request
+    def _close_db(exc):
+        db = g.pop("db", None)
+        if db is not None:
+            try:
+                db.rollback() if exc else db.commit()
+            finally:
+                db.close()
+
+    @app.after_request
+    def _security_headers(resp):
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("Referrer-Policy", "same-origin")
+        if production:
+            resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        return resp
+
+    @app.context_processor
+    def _template_helpers():
+        if "csrf" not in session:
+            session["csrf"] = secrets.token_urlsafe(32)
+        return {"csrf": session["csrf"], "me": getattr(g, "user", None)}
+
+    from .views import register
+    register(app)
+    return app

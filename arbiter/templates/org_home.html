@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ org.name }} · Arbiter{% endblock %}
+{% block subtitle %}{{ org.name }}{% endblock %}
+{% block nav %}<a href="/org/{{ org.slug }}" class="on">Hackathons <small>{{ events|length }}</small></a>{% endblock %}
+{% block content %}
+{% if org.status != 'approved' %}
+<div class="narrow" style="padding-top:50px; text-align:center">
+  <div class="over">{{ org.name }}</div>
+  <h1 style="font-size:44px">Thank you. We'll be in touch.</h1>
+  <p class="lede">Your organization is waiting for approval by the Arbiter team, usually within a few hours. We will contact
+    you{% if org.contact_phone %} on WhatsApp ({{ org.contact_phone }}) or{% endif %} at {{ org.contact_email }}.</p>
+  <div class="rule" aria-hidden="true"><svg><use href="#diamond"/></svg></div>
+  <p class="muted small">Once approved, you can set up your hackathon here.</p>
+</div>
+{% else %}
+<div class="hero" style="min-height:0">
+  <div class="over">{{ org.name }}</div>
+  <h1>Your hackathons</h1>
+  <p class="lede">Set up a new hackathon, or open one to manage teams, judges and reports.</p>
+</div>
+{% if events %}
+<ul class="list" style="margin-bottom:24px">
+  {% for e in events %}
+  <li><a class="row" href="/org/{{ org.slug }}/e/{{ e.slug }}"><span><b>{{ e.name }}</b><br><span class="meta">{{ e.teams }} teams · code {{ e.join_code }}</span></span>
+    <span class="pill {{ 'ok' if e.status in ('live','judging','results') else 'wait' }}">{{ e.status|capitalize }}</span></a></li>
+  {% endfor %}
+</ul>
+{% endif %}
+<div class="panel" style="max-width:560px">
+  <h2>A new hackathon</h2>
+  <p class="hint">Start with its name. Next you'll tell us everything about it: the kind of hackathon, rounds, problem statements, prizes and how judges score.</p>
+  <form method="post" action="/org/{{ org.slug }}/events">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="field"><label for="ename">Hackathon name</label><input id="ename" name="name" type="text" required maxlength="120" placeholder="e.g. RevHack 2026"></div>
+    <button class="btn" type="submit">Create</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Welcome · Arbiter{% endblock %}
+{% block nav %}<a href="/welcome" class="on">Get started</a>{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:260px">
+  <img class="art angel" src="{{ url_for('static', filename='art/angel-relief.webp') }}" alt="" aria-hidden="true">
+  <div class="over">Welcome to Arbiter</div>
+  <h1>Hello{% if me.name %}, {{ me.name.split(' ')[0] }}{% endif %}.</h1>
+  <p class="lede">Are you here for a hackathon, or are you organizing one?</p>
+</div>
+<div class="grid2">
+  <div class="panel">
+    <h2>Join a hackathon</h2>
+    <p class="hint">Your organizers shared an event code or link with you.</p>
+    <form method="post" action="/join">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="field"><label for="code">Event code</label><input id="code" name="code" type="text" required maxlength="12" placeholder="e.g. 7KQ2MXPA" autocapitalize="characters"></div>
+      <button class="btn" type="submit">Find my event</button>
+    </form>
+  </div>
+  <div class="panel">
+    <h2>Organize a hackathon</h2>
+    <p class="hint">Tell us who you are. We approve new organizers by hand, usually within a few hours.</p>
+    <form method="post" action="/organizations">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="field"><label for="oname">Organization name</label><input id="oname" name="name" type="text" required maxlength="120" placeholder="e.g. EYFI, BMSCE Coding Club"></div>
+      <div class="field"><label for="kind">It is a</label><select id="kind" name="kind">
+        {% for k in kinds %}<option value="{{ k }}">{{ {'college':'College or university','company':'Company','community':'Community or club','government':'Government body','other':'Something else'}[k] }}</option>{% endfor %}
+      </select></div>
+      <div class="field"><label for="city">City</label><input id="city" name="city" type="text" maxlength="80"></div>
+      <div class="field"><label for="phone">Your WhatsApp number</label><input id="phone" name="phone" type="tel" maxlength="30" placeholder="+91 …"><small>So we can reach you about your event.</small></div>
+      <div class="field"><label for="website">Website (optional)</label><input id="website" name="website" type="url" maxlength="300" placeholder="https://"></div>
+      <button class="btn quiet" type="submit">Ask to organize</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

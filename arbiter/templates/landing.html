@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Arbiter · a calm second reader for every hackathon{% endblock %}
+{% block nav %}<a href="/login" class="on">Sign in</a>{% endblock %}
+{% block content %}
+<div class="hero">
+  <img class="art angel" src="{{ url_for('static', filename='art/angel-relief.webp') }}" alt="" aria-hidden="true">
+  <div class="over">For hackathon organizers and judges</div>
+  <h1>Every project, read.<br>Every app, tested.</h1>
+  <p class="lede">Arbiter watches each team's work through the event, runs and tests what they built, and gives your judges a calm,
+    simple report on every team, with a recommended shortlist <span class="accent">and the questions worth asking.</span></p>
+  <p style="margin-top:28px"><a class="btn" href="/login">Sign in with Google</a></p>
+</div>
+<div class="rule" aria-hidden="true"><svg><use href="#diamond"/></svg></div>
+<div class="grid2">
+  <div class="panel"><h3>For organizers</h3><p class="muted">Set up any kind of hackathon: an open theme, problem statements, tracks
+    or sponsor challenges. Teams join with your event link and submit in one place.</p></div>
+  <div class="panel"><h3>For judges</h3><p class="muted">Understand a team in five minutes: what they built, whether it works, how
+    it is made, and what to ask them. Arbiter recommends; the judges decide.</p></div>
+</div>
+{% endblock %}

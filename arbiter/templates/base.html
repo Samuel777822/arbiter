@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Arbiter{% endblock %}</title>
+<meta name="description" content="Arbiter reads every hackathon submission, tests every app and gives judges a calm, clear report on each team.">
+<link rel="icon" href="{{ url_for('static', filename='art/emblem.webp') }}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}">
+</head>
+<body>
+<div class="frame" aria-hidden="true"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="flourish" viewBox="0 0 120 120">
+    <g fill="none" stroke="currentColor" stroke-linecap="round">
+      <path d="M8 116V44C8 23 23 8 44 8h72" stroke-width="1.1"/>
+      <path d="M16 116V50c0-19 15-34 34-34h66" stroke-width=".7" opacity=".7"/>
+      <path d="M44 8c-12 0-19 9-15 18 3 7 13 6 13-1 0-5-7-6-8-1" stroke-width="1"/>
+      <path d="M8 44c0-12 9-19 18-15 7 3 6 13-1 13-5 0-6-7-1-8" stroke-width="1"/>
+      <path d="M30 30c9 4 15 12 17 23-10-3-16-11-17-23z" stroke-width=".9"/>
+      <path d="M30 30c4 9 12 15 23 17-3-10-11-16-23-17z" stroke-width=".9" opacity=".8"/>
+      <circle cx="30" cy="30" r="2.2" fill="currentColor" stroke="none"/>
+    </g>
+  </symbol>
+  <symbol id="diamond" viewBox="0 0 46 12"><g fill="none" stroke="currentColor"><path d="M23 1l5 5-5 5-5-5z"/><circle cx="9" cy="6" r="1.4" fill="currentColor"/><circle cx="37" cy="6" r="1.4" fill="currentColor"/></g></symbol>
+</svg>
+<svg class="corner tl" aria-hidden="true"><use href="#flourish"/></svg>
+<svg class="corner tr" aria-hidden="true"><use href="#flourish"/></svg>
+<svg class="corner bl" aria-hidden="true"><use href="#flourish"/></svg>
+<svg class="corner br" aria-hidden="true"><use href="#flourish"/></svg>
+
+<div class="app {% block layout %}{% endblock %}">
+  {% block side %}
+  <aside class="side">
+    <a class="brand" href="/home"><img src="{{ url_for('static', filename='art/emblem.webp') }}" alt=""><b>ARBITER</b><span>{% block subtitle %}by Agent Daemon{% endblock %}</span></a>
+    <nav class="nav" aria-label="Main">{% block nav %}{% endblock %}</nav>
+    {% if me %}
+    <div class="who"><b>{{ me.name or me.email }}</b>{% if me.name %}{{ me.email }}{% endif %}
+      <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn link" type="submit">Sign out</button></form>
+    </div>
+    {% endif %}
+  </aside>
+  {% endblock %}
+  <main>
+    {% with messages = get_flashed_messages() %}{% for m in messages %}<div class="flash">{{ m }}</div>{% endfor %}{% endwith %}
+    <section class="view">{% block content %}{% endblock %}</section>
+  </main>
+</div>
+</body>
+</html>
