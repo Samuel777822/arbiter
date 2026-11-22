@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Join · {{ event.name }}{% endblock %}
+{% block subtitle %}{{ event.name }}{% endblock %}
+{% block nav %}<a href="/e/{{ event.slug }}">{{ event.name }}</a><a class="on" href="/e/{{ event.slug }}/join">Your team</a>{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">{{ event.org_name }} · {{ event.name }}</div>
+  <h1>Your team</h1>
+  <p class="lede">Teams of {{ event.team_min }} to {{ event.team_max }}. One person creates the team and shares its code with the others.</p>
+</div>
+{% if event.status not in ('ready', 'live') %}
+<div class="panel empty"><h3>Not open yet</h3><p>Your organizers haven't opened registration. Check back soon.</p></div>
+{% else %}
+<div class="grid2">
+  <form method="post" class="panel">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="join">
+    <h2>Join your team</h2>
+    <p class="hint">Your team lead has a 6-letter team code.</p>
+    <div class="field"><label for="code">Team code</label><input id="code" name="code" type="text" required maxlength="8" value="{{ code }}" autocapitalize="characters"></div>
+    <div class="field"><label for="gh1">Your GitHub username</label><input id="gh1" name="github" type="text" maxlength="39" placeholder="e.g. ananya-r"><small>So judges can see who built what.</small></div>
+    <button class="btn" type="submit">Join</button>
+  </form>
+  <form method="post" class="panel">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="create">
+    <h2>Create a team</h2>
+    <p class="hint">You'll be the team lead and get a code to share.</p>
+    <div class="field"><label for="tname">Team name</label><input id="tname" name="name" type="text" required maxlength="60"></div>
+    <div class="field"><label for="gh2">Your GitHub username</label><input id="gh2" name="github" type="text" maxlength="39"></div>
+    <button class="btn quiet" type="submit">Create</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

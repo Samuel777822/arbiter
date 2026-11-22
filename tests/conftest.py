@@ -11,6 +11,9 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setenv("ARBITER_DB_PATH", str(tmp_path / "test.db"))
     monkeypatch.setenv("ARBITER_DEV_LOGIN", "1")
     monkeypatch.setenv("FOUNDER_EMAILS", "founder@arbiter.test")
+    monkeypatch.setenv("ARBITER_UPLOADS", str(tmp_path / "uploads"))
+    from arbiter import clock
+    clock.set_now(None)
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("APP_ENV", raising=False)
     init_db()

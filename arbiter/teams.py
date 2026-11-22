@@ -1,0 +1,242 @@
+"""Teams: joining a hackathon, the project page, and submissions per round.
+
+A team is created by one student (the lead) and joined by others with the team's invite code. What a team says about itself
+(project, problem statement or track, repository, live link, answers) is the 'promise' the agent later checks."""
+from __future__ import annotations
+
+import json
+import os
+import re
+from pathlib import Path
+
+from . import clock, events as ev
+from .db import DB, new_id, now, short_code, slugify
+
+GITHUB_RE = re.compile(r"^https?://(?:www\.)?github\.com/([A-Za-z0-9-]{1,39})/([A-Za-z0-9._-]{1,100}?)(?:\.git)?/?$")
+GH_USER_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$")
+URL_RE = re.compile(r"^https?://[^\s/$.?#].[^\s]*$", re.I)
+OPEN_STATUSES = ("ready", "live")                     # teams may join and submit
+ALLOWED_UPLOADS = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".pdf": "application/pdf",
+                   ".md": "text/markdown", ".txt": "text/plain", ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation"}
+MAX_FILE, MAX_TEAM_FILES = 2 * 1024 * 1024, 10 * 1024 * 1024
+
+
+def upload_root() -> Path:
+    return Path(os.getenv("ARBITER_UPLOADS", str(Path(__file__).resolve().parent.parent / "uploads")))
+
+
+def parse_repo(url: str) -> tuple[str, str] | None:
+    m = GITHUB_RE.match((url or "").strip())
+    return (m.group(1), m.group(2)) if m else None
+
+
+def event_by_slug(db: DB, slug: str) -> dict | None:
+    return db.one("SELECT e.*, o.name AS org_name, o.slug AS org_slug FROM events e JOIN organizations o ON o.id = e.org_id "
+                  "WHERE e.slug = ? AND o.status = 'approved'", (slug,))
+
+
+def my_team(db: DB, event_id: str, user_id: str) -> dict | None:
+    return db.one("SELECT t.* FROM teams t JOIN team_members m ON m.team_id = t.id WHERE t.event_id = ? AND m.user_id = ?",
+                  (event_id, user_id))
+
+
+def members(db: DB, team_id: str) -> list[dict]:
+    return db.all("SELECT u.id, u.name, u.email, m.github_username, m.role FROM team_members m JOIN users u ON u.id = m.user_id "
+                  "WHERE m.team_id = ? ORDER BY CASE m.role WHEN 'lead' THEN 0 ELSE 1 END, m.joined_at", (team_id,))
+
+
+def create_team(db: DB, event: dict, user: dict, *, name: str, github_username: str = "") -> dict:
+    if event["status"] not in OPEN_STATUSES:
+        raise ValueError("This hackathon is not open for teams yet.")
+    if my_team(db, event["id"], user["id"]):
+        raise ValueError("You are already in a team for this hackathon.")
+    name = name.strip()[:60]
+    if len(name) < 2:
+        raise ValueError("Please give your team a name.")
+    if db.one("SELECT 1 AS x FROM teams WHERE event_id = ? AND lower(name) = lower(?)", (event["id"], name)):
+        raise ValueError("Another team already has that name.")
+    base = slugify(name, "team")
+    slug, n = base, 2
+    while db.one("SELECT 1 AS x FROM teams WHERE event_id = ? AND slug = ?", (event["id"], slug)):
+        slug, n = f"{base}-{n}", n + 1
+    code = short_code(6)
+    while db.one("SELECT 1 AS x FROM teams WHERE invite_code = ?", (code,)):
+        code = short_code(6)
+    team = db.insert("teams", {"id": new_id(), "event_id": event["id"], "name": name, "slug": slug, "invite_code": code,
+                               "paid_status": "unpaid" if event["payer"] == "teams" else "organizer", "created_by": user["id"],
+                               "created_at": now()})
+    _add_member(db, team, user, github_username, "lead")
+    db.audit("team_created", user["email"], org_id=event["org_id"], event_id=event["id"], team=name)
+    return team
+
+
+def join_team(db: DB, event: dict, user: dict, code: str, github_username: str = "") -> dict:
+    if event["status"] not in OPEN_STATUSES:
+        raise ValueError("This hackathon is not open for teams yet.")
+    if my_team(db, event["id"], user["id"]):
+        raise ValueError("You are already in a team for this hackathon.")
+    team = db.one("SELECT * FROM teams WHERE event_id = ? AND invite_code = ?", (event["id"], (code or "").strip().upper()))
+    if not team:
+        raise ValueError("No team with that code in this hackathon. Ask your team lead for it.")
+    if len(members(db, team["id"])) >= int(event["team_max"]):
+        raise ValueError(f"That team is full ({event['team_max']} people).")
+    _add_member(db, team, user, github_username, "member")
+    return team
+
+
+def _add_member(db: DB, team: dict, user: dict, github_username: str, role: str) -> None:
+    gh = (github_username or "").strip().lstrip("@")
+    if gh and not GH_USER_RE.fullmatch(gh):
+        raise ValueError("That GitHub username doesn't look right.")
+    db.insert("team_members", {"team_id": team["id"], "user_id": user["id"], "github_username": gh, "role": role, "joined_at": now()})
+
+
+def save_profile(db: DB, event: dict, team: dict, form, user_id: str) -> list[str]:
+    """Save the project page. Returns problems to show (the rest is saved)."""
+    problems, values = [], {}
+    values["project_name"] = form.get("project_name", "").strip()[:80]
+    values["tagline"] = form.get("tagline", "").strip()[:80]
+    values["own_idea"] = form.get("own_idea", "").strip()[:2000]
+    ps = form.get("problem_statement_id", "")
+    values["problem_statement_id"] = ps if ps and ev.owned(db, "problem_statements", ps, event) else ""
+    tr = form.get("track_id", "")
+    values["track_id"] = tr if tr and ev.owned(db, "tracks", tr, event) else ""
+    repo = form.get("repo_url", "").strip()
+    if repo and not parse_repo(repo):
+        problems.append("The repository must be a GitHub link like https://github.com/you/project")
+    else:
+        values["repo_url"] = repo
+    live = form.get("live_url", "").strip()
+    if live and not URL_RE.match(live):
+        problems.append("The live link must start with https://")
+    else:
+        values["live_url"] = live
+    values["gallery_visible"] = 1 if form.get("gallery_visible", "1") == "1" else 0
+    db.update("teams", {"id": team["id"]}, values)
+    gh = form.get("github_username", "").strip().lstrip("@")
+    if gh:
+        if GH_USER_RE.fullmatch(gh):
+            db.run("UPDATE team_members SET github_username = ? WHERE team_id = ? AND user_id = ?", (gh, team["id"], user_id))
+        else:
+            problems.append("That GitHub username doesn't look right.")
+    return problems
+
+
+# ---------------------------------------------------------------- rounds
+def round_state(event: dict, phase: dict) -> str:
+    """not_open | open | late (open, marked late) | closed."""
+    tzn = event.get("timezone") or "Asia/Kolkata"
+    if event["status"] not in OPEN_STATUSES and event["status"] not in ("judging",):
+        return "not_open"
+    if phase.get("opens_at") and not clock.passed(phase["opens_at"], tzn):
+        return "not_open"
+    if phase.get("deadline") and clock.passed(phase["deadline"], tzn):
+        return "late" if phase["late_allowed"] and event["status"] in OPEN_STATUSES else "closed"
+    return "open" if event["status"] in OPEN_STATUSES else "closed"
+
+
+def submission(db: DB, team: dict, phase: dict) -> dict:
+    sub = db.one("SELECT * FROM submissions WHERE team_id = ? AND phase_id = ?", (team["id"], phase["id"]))
+    if not sub:
+        sub = db.insert("submissions", {"id": new_id(), "team_id": team["id"], "phase_id": phase["id"], "status": "draft",
+                                        "submitted_at": "", "updated_at": now(), "late": 0, "deadline_commit_sha": ""})
+    return sub
+
+
+def answers(db: DB, submission_id: str) -> dict:
+    return {r["field_id"]: r["value"] for r in db.all("SELECT field_id, value FROM answers WHERE submission_id = ?", (submission_id,))}
+
+
+def _clean_answer(field: dict, form) -> tuple[str, str]:
+    """(stored value, problem) for one question."""
+    fid, ftype = field["id"], field["type"]
+    limit = int(field["max_len"] or 0) or 8000
+    if ftype in ("multi_choice", "chips"):
+        options = json.loads(field["options"] or "[]")
+        picked = [v.strip()[:60] for v in form.getlist(f"f_{fid}") if v.strip()]
+        extra = [v.strip()[:60] for v in form.get(f"f_{fid}_extra", "").split(",") if v.strip()] if ftype == "chips" else []
+        if ftype == "multi_choice":
+            picked = [p for p in picked if p in options]
+        value = list(dict.fromkeys(picked + extra))[:40]
+        return json.dumps(value), ("" if value or not field["required"] else f"“{field['label']}” is required.")
+    if ftype == "metrics":
+        names = json.loads(field["options"] or "[]")
+        data = {}
+        for i, name in enumerate(names):
+            raw = form.get(f"f_{fid}_{i}", "").strip().replace(",", "")
+            if raw:
+                try:
+                    data[name] = float(raw) if "." in raw else int(raw)
+                except ValueError:
+                    return "", f"“{name}” must be a number."
+        return json.dumps(data), ""
+    value = form.get(f"f_{fid}", "").strip()
+    if ftype == "yes_no":
+        value = "yes" if value == "yes" else ("no" if value == "no" else "")
+    elif ftype == "number" and value:
+        try:
+            float(value)
+        except ValueError:
+            return "", f"“{field['label']}” must be a number."
+    elif ftype in ("url", "video_url") and value and not URL_RE.match(value):
+        return "", f"“{field['label']}” must be a link starting with https://"
+    elif ftype == "choice" and value and value not in json.loads(field["options"] or "[]"):
+        value = ""
+    value = value[:limit]
+    if field["required"] and not value and ftype != "file":
+        return value, f"“{field['label']}” is required."
+    return value, ""
+
+
+def save_answers(db: DB, event: dict, team: dict, phase: dict, form, *, submit: bool) -> list[str]:
+    state = round_state(event, phase)
+    if state in ("not_open", "closed"):
+        raise ValueError("This round is not open.")
+    sub = submission(db, team, phase)
+    fields = db.all("SELECT * FROM form_fields WHERE event_id = ? AND phase_id = ? ORDER BY position", (event["id"], phase["id"]))
+    problems = []
+    for field in fields:
+        if field["type"] == "file":
+            continue
+        value, problem = _clean_answer(field, form)
+        if problem:
+            problems.append(problem)
+        db.run("DELETE FROM answers WHERE submission_id = ? AND field_id = ?", (sub["id"], field["id"]))
+        db.insert("answers", {"submission_id": sub["id"], "field_id": field["id"], "value": value, "updated_at": now()})
+    if submit:
+        for field in fields:
+            if field["type"] == "file" and field["required"] and not db.one(
+                    "SELECT 1 AS x FROM attachments WHERE submission_id = ? AND field_id = ?", (sub["id"], field["id"])):
+                problems.append(f"“{field['label']}” needs a file.")
+        if not team.get("repo_url"):
+            problems.append("Add your GitHub repository on your project page first.")
+    values = {"updated_at": now()}
+    if submit and not problems:
+        values.update(status="submitted", submitted_at=now(), late=1 if state == "late" else 0)
+    db.update("submissions", {"id": sub["id"]}, values)
+    return problems
+
+
+def save_upload(db: DB, event: dict, team: dict, phase: dict, field: dict, storage) -> str:
+    """Store one uploaded file. Returns a problem or ''."""
+    if round_state(event, phase) in ("not_open", "closed"):
+        return "This round is not open."
+    name = re.sub(r"[^A-Za-z0-9._ -]", "_", storage.filename or "file")[-100:]
+    ext = Path(name).suffix.lower()
+    if ext not in ALLOWED_UPLOADS:
+        return "Please upload an image, PDF, slides (.pptx) or a text file."
+    data = storage.read(MAX_FILE + 1)
+    if len(data) > MAX_FILE:
+        return "Each file can be at most 2 MB."
+    used = db.value("SELECT COALESCE(SUM(size_bytes), 0) AS n FROM attachments WHERE team_id = ?", (team["id"],), 0)
+    if used + len(data) > MAX_TEAM_FILES:
+        return "Your team has used its 10 MB of files."
+    sub = submission(db, team, phase)
+    key = f"{event['id']}/{team['id']}/{new_id()}{ext}"
+    path = upload_root() / key
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    db.insert("attachments", {"id": new_id(), "team_id": team["id"], "submission_id": sub["id"], "field_id": field["id"],
+                              "filename": name, "mime": ALLOWED_UPLOADS[ext], "size_bytes": len(data), "storage_key": key,
+                              "created_at": now()})
+    return ""

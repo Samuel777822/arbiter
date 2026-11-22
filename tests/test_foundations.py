@@ -140,7 +140,8 @@ def test_join_codes_are_easy_to_type_and_unknown_codes_are_explained(app):
     assert len(code) == 8 and not set(code) & set("01OI")
     student = app.test_client()
     stoken = sign_in(student, "kid@college.edu")
-    assert "Hack One" in student.post("/join", data={"csrf": stoken, "code": code.lower()}).get_data(as_text=True)
+    page = student.post("/join", data={"csrf": stoken, "code": code.lower()}, follow_redirects=True).get_data(as_text=True)
+    assert "Hack One" in page and "Your team" in page
     resp = student.post("/join", data={"csrf": stoken, "code": "NOPE1234"}, follow_redirects=True)
     assert "was not found" in resp.get_data(as_text=True)
 

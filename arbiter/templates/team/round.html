@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ phase.name }} · {{ team.name }}{% endblock %}
+{% block subtitle %}{{ event.name }}{% endblock %}
+{% block nav %}<a href="/e/{{ event.slug }}/team">← My project</a>{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">{{ team.name }} · {{ event.name }}</div>
+  <h1>{{ phase.name }}</h1>
+  <p class="lede">{% if phase.deadline %}Due {{ phase.deadline|when }}.{% endif %}
+    {% if state == 'late' %} The deadline has passed; this will be marked late.{% elif state == 'closed' %} This round is closed.{% endif %}
+    {% if sub.status == 'submitted' %} <span class="pill ok">Submitted</span>{% endif %}</p>
+</div>
+{% set editable = state in ('open', 'late') %}
+<form method="post" class="panel">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% for f in fields if f.type != 'file' %}
+  {% set v = answers.get(f.id, '') %}
+  <div class="field">
+    <label for="f_{{ f.id }}">{{ f.label }}{% if f.required %} <span class="muted">*</span>{% endif %}</label>
+    {% if f.type == 'long_text' %}<textarea id="f_{{ f.id }}" name="f_{{ f.id }}" maxlength="{{ f.max_len or 8000 }}" {{ 'disabled' if not editable }}>{{ v }}</textarea>
+    {% elif f.type in ('chips', 'multi_choice') %}
+      {% set picked = v|fromjson if v else [] %}
+      <div style="display:flex; flex-wrap:wrap; gap:6px 14px">{% for o in f.options|fromjson %}
+        <label style="font-weight:400; display:flex; gap:6px"><input type="checkbox" name="f_{{ f.id }}" value="{{ o }}" {{ 'checked' if o in picked }} {{ 'disabled' if not editable }}> {{ o }}</label>{% endfor %}</div>
+      {% if f.type == 'chips' %}{% set others = picked|reject('in', f.options|fromjson)|list %}
+      <input name="f_{{ f.id }}_extra" type="text" placeholder="Others, separated by commas" value="{{ others|join(', ') }}" style="margin-top:8px" {{ 'disabled' if not editable }}>{% endif %}
+    {% elif f.type == 'choice' %}<select id="f_{{ f.id }}" name="f_{{ f.id }}" {{ 'disabled' if not editable }}><option value="">Choose</option>
+      {% for o in f.options|fromjson %}<option value="{{ o }}" {{ 'selected' if v == o }}>{{ o }}</option>{% endfor %}</select>
+    {% elif f.type == 'yes_no' %}<select id="f_{{ f.id }}" name="f_{{ f.id }}" {{ 'disabled' if not editable }}><option value="">Choose</option><option value="yes" {{ 'selected' if v == 'yes' }}>Yes</option><option value="no" {{ 'selected' if v == 'no' }}>No</option></select>
+    {% elif f.type == 'metrics' %}
+      {% set m = v|fromjson if v else {} %}
+      <div class="grid2" style="gap:0 14px">{% for name in f.options|fromjson %}<div class="field" style="margin:4px 0"><label class="small" style="font-weight:500">{{ name }}</label>
+        <input name="f_{{ f.id }}_{{ loop.index0 }}" type="text" inputmode="decimal" value="{{ m.get(name, '') }}" {{ 'disabled' if not editable }}></div>{% endfor %}</div>
+    {% else %}<input id="f_{{ f.id }}" name="f_{{ f.id }}" type="{{ {'url':'url','video_url':'url','number':'number','date':'date'}.get(f.type, 'text') }}" maxlength="{{ f.max_len or 2000 }}" value="{{ v }}" {{ 'disabled' if not editable }}>{% endif %}
+    {% if f.help %}<small>{{ f.help }}</small>{% endif %}
+  </div>
+  {% endfor %}
+  {% if editable %}
+  <button class="btn quiet" name="do" value="save" type="submit">Save draft</button>
+  <button class="btn" name="do" value="submit" type="submit" style="margin-left:10px">Submit</button>
+  {% endif %}
+</form>
+{% for f in fields if f.type == 'file' %}
+<div class="panel">
+  <h3>{{ f.label }}{% if f.required %} <span class="muted">*</span>{% endif %}</h3>
+  {% if f.help %}<p class="hint">{{ f.help }}</p>{% endif %}
+  {% for a in files if a.field_id == f.id %}<p><a href="/files/{{ a.id }}">{{ a.filename }}</a> <span class="small muted">{{ (a.size_bytes / 1024)|round|int }} KB</span></p>{% endfor %}
+  {% if editable %}
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="upload"><input type="hidden" name="field_id" value="{{ f.id }}">
+    <input type="file" name="file" accept=".png,.jpg,.jpeg,.webp,.pdf,.md,.txt,.pptx" required>
+    <button class="btn quiet" type="submit">Upload</button> <span class="small muted">Images, PDF, slides or text · 2 MB each · 10 MB per team</span>
+  </form>
+  {% endif %}
+</div>
+{% endfor %}
+{% endblock %}

@@ -68,6 +68,11 @@ def create_app(test_config: dict | None = None) -> Flask:
         except ValueError:
             return []
 
+    @app.template_filter("when")
+    def _when(local):
+        from .clock import pretty
+        return pretty(local or "")
+
     @app.template_filter("rupees")
     def _rupees(value):
         return f"₹{int(round(float(value or 0))):,}"

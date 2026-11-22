@@ -103,8 +103,7 @@ def register(app):
         if not event:
             flash("That event code was not found. Check it with your organizers.")
             return redirect("/welcome")
-        return render_template("message.html", title=event["name"],
-                               text="You found the event. Creating and joining teams opens in the next build step.", back="/home")
+        return redirect(f"/e/{event['slug']}/join")
 
     @app.errorhandler(400)
     def bad_request(e):
