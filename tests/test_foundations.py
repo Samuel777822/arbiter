@@ -3,7 +3,7 @@ from arbiter import people
 from arbiter.db import DB, init_db
 from tests.conftest import csrf_of, sign_in
 
-ALL_TABLES = {"users", "organizations", "org_members", "events", "event_judges", "tracks", "problem_statements", "criteria",
+ALL_TABLES = {"users", "organizations", "org_members", "org_judges", "org_invites", "outbox", "events", "event_judges", "tracks", "problem_statements", "criteria",
               "prizes", "phases", "form_fields", "teams", "team_members", "submissions", "answers", "attachments", "commits",
               "agent_runs", "reports", "checks", "shortlist", "judge_scores", "quotes", "payments", "announcements", "reviews",
               "audit_log"}
@@ -65,7 +65,7 @@ def test_founders_see_everything_approve_organizers_and_nobody_else_can(client, 
     assert DB().one("SELECT status FROM organizations WHERE id = ?", (org_id,))["status"] == "approved"
 
     resp = client.post("/org/bmsce-coding-club/events", data={"csrf": token, "name": "CodeFest 2026"})
-    assert resp.headers["Location"].endswith("/org/bmsce-coding-club/e/codefest-2026")
+    assert resp.headers["Location"].endswith("/org/bmsce-coding-club/e/codefest-2026/setup")
     assert "CodeFest 2026" in client.get("/org/bmsce-coding-club").get_data(as_text=True)
 
 
@@ -82,13 +82,20 @@ def _approved_org_with_event(app, email, org_name, event_name):
     return c, token, org
 
 
+def add_judge(client, token, org, event_slug, email, name=""):
+    """The organizer adds a judge to the organization's list, then assigns them to the hackathon."""
+    client.post(f"/org/{org['slug']}/judges", data={"csrf": token, "email": email, "name": name})
+    client.post(f"/org/{org['slug']}/e/{event_slug}/setup/judges", data={"csrf": token, "do": "assign", "email": email.lower()})
+
+
 def test_one_organization_never_sees_another(app):
     a, atoken, org_a = _approved_org_with_event(app, "a@one.edu", "College One", "Hack One")
     b, btoken, org_b = _approved_org_with_event(app, "b@two.edu", "College Two", "Hack Two")
     assert a.get(f"/org/{org_b['slug']}").status_code == 404
     assert a.get(f"/org/{org_b['slug']}/e/hack-two").status_code == 404
     assert a.get(f"/org/{org_a['slug']}/e/hack-two").status_code == 404           # another org's event under my own org
-    assert a.post(f"/org/{org_b['slug']}/e/hack-two/judges", data={"csrf": atoken, "email": "x@y.z"}).status_code == 404
+    assert a.post(f"/org/{org_b['slug']}/e/hack-two/setup/judges", data={"csrf": atoken, "do": "assign", "email": "x@y.z"}).status_code == 404
+    assert a.post(f"/org/{org_b['slug']}/judges", data={"csrf": atoken, "email": "x@y.z"}).status_code == 404
     assert a.post(f"/org/{org_b['slug']}/events", data={"csrf": atoken, "name": "Sneaky"}).status_code == 404
     assert "Hack Two" not in a.get(f"/org/{org_a['slug']}").get_data(as_text=True)
 
@@ -96,7 +103,7 @@ def test_one_organization_never_sees_another(app):
 def test_a_judge_invited_by_email_lands_in_the_judging_room_of_that_event_only(app):
     org_client, token, org = _approved_org_with_event(app, "a@one.edu", "College One", "Hack One")
     _approved_org_with_event(app, "b@two.edu", "College Two", "Hack Two")
-    org_client.post(f"/org/{org['slug']}/e/hack-one/judges", data={"csrf": token, "email": "Ritika@Judges.org", "name": "Ritika Kapoor"})
+    add_judge(org_client, token, org, "hack-one", "Ritika@Judges.org", "Ritika Kapoor")
     judge = app.test_client()
     sign_in(judge, "ritika@judges.org", "Ritika Kapoor")
     assert judge.get("/home").headers["Location"].endswith("/judge/hack-one")
@@ -108,7 +115,7 @@ def test_a_judge_invited_by_email_lands_in_the_judging_room_of_that_event_only(a
 
 def test_someone_with_several_roles_chooses_where_to_go(app):
     org_client, token, org = _approved_org_with_event(app, "a@one.edu", "College One", "Hack One")
-    org_client.post(f"/org/{org['slug']}/e/hack-one/judges", data={"csrf": token, "email": "a@one.edu"})
+    add_judge(org_client, token, org, "hack-one", "a@one.edu")
     assert org_client.get("/home").headers["Location"].endswith("/choose")
     page = org_client.get("/choose").get_data(as_text=True)
     assert "College One" in page and "Hack One" in page and "Organizer" in page and "Judge" in page
@@ -116,7 +123,7 @@ def test_someone_with_several_roles_chooses_where_to_go(app):
 
 def test_suspending_an_organization_closes_its_judging_room(app):
     org_client, token, org = _approved_org_with_event(app, "a@one.edu", "College One", "Hack One")
-    org_client.post(f"/org/{org['slug']}/e/hack-one/judges", data={"csrf": token, "email": "j@x.org"})
+    add_judge(org_client, token, org, "hack-one", "j@x.org")
     judge = app.test_client()
     sign_in(judge, "j@x.org")
     assert judge.get("/judge/hack-one").status_code == 200

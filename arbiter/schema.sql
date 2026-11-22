@@ -89,6 +89,45 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS idx_events_org ON events(org_id);
 
+-- Judges belong to the organization (its judge list). An organizer assigns them to each hackathon (event_judges).
+CREATE TABLE IF NOT EXISTS org_judges (
+  org_id TEXT NOT NULL REFERENCES organizations(id),
+  email TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
+  expertise TEXT NOT NULL DEFAULT '',          -- e.g. AI/ML, web, hardware, product, design
+  affiliation TEXT NOT NULL DEFAULT '',        -- company or college
+  phone TEXT NOT NULL DEFAULT '',
+  added_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (org_id, email)
+);
+
+-- Co-organizers are invited by email; the invitation turns into membership when that person signs in.
+CREATE TABLE IF NOT EXISTS org_invites (
+  org_id TEXT NOT NULL REFERENCES organizations(id),
+  email TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'admin',
+  invited_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (org_id, email)
+);
+
+-- Every email Arbiter sends goes here first. On a laptop nothing leaves: founders read them in the console.
+CREATE TABLE IF NOT EXISTS outbox (
+  id TEXT PRIMARY KEY,
+  to_email TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  body TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT '',
+  org_id TEXT NOT NULL DEFAULT '',
+  event_id TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'queued',       -- queued | sent | failed | local (not sent: no email service set up)
+  error TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  sent_at TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_outbox_status ON outbox(status, created_at);
+
 CREATE TABLE IF NOT EXISTS event_judges (
   event_id TEXT NOT NULL REFERENCES events(id),
   email TEXT NOT NULL,                         -- invited by email; linked to a user when they first sign in

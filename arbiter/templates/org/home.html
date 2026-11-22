@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ org.name }} · Arbiter{% endblock %}
 {% block subtitle %}{{ org.name }}{% endblock %}
-{% block nav %}<a href="/org/{{ org.slug }}" class="on">Hackathons <small>{{ events|length }}</small></a>{% endblock %}
+{% block nav %}{% include "org/_nav.html" %}{% endblock %}
 {% block content %}
 {% if org.status != 'approved' %}
 <div class="narrow" style="padding-top:50px; text-align:center">
@@ -10,29 +10,32 @@
   <p class="lede">Your organization is waiting for approval by the Arbiter team, usually within a few hours. We will contact
     you{% if org.contact_phone %} on WhatsApp ({{ org.contact_phone }}) or{% endif %} at {{ org.contact_email }}.</p>
   <div class="rule" aria-hidden="true"><svg><use href="#diamond"/></svg></div>
-  <p class="muted small">Once approved, you can set up your hackathon here.</p>
+  <p class="muted small">Once approved, you can set up your hackathon, add your judges and invite co-organizers here.</p>
 </div>
 {% else %}
 <div class="hero" style="min-height:0">
   <div class="over">{{ org.name }}</div>
   <h1>Your hackathons</h1>
-  <p class="lede">Set up a new hackathon, or open one to manage teams, judges and reports.</p>
+  <p class="lede">Set up a new hackathon, or open one to continue.{% if not judges_count %} Add your judges under
+    <a href="/org/{{ org.slug }}/judges">Judges</a> whenever you're ready.{% endif %}</p>
 </div>
 {% if events %}
 <ul class="list" style="margin-bottom:24px">
   {% for e in events %}
-  <li><a class="row" href="/org/{{ org.slug }}/e/{{ e.slug }}"><span><b>{{ e.name }}</b><br><span class="meta">{{ e.teams }} teams · code {{ e.join_code }}</span></span>
-    <span class="pill {{ 'ok' if e.status in ('live','judging','results') else 'wait' }}">{{ e.status|capitalize }}</span></a></li>
+  {% set st = {'draft':('Setting up','wait'),'quote_requested':('Waiting for a price','wait'),'quoted':('Price ready','ok'),
+               'ready':('Ready','ok'),'live':('Live','ok'),'judging':('Judging','ok'),'results':('Results out','ok'),'closed':('Closed','off')}[e.status] %}
+  <li><a class="row" href="/org/{{ org.slug }}/e/{{ e.slug }}/setup"><span><b>{{ e.name }}</b><br><span class="meta">{{ e.teams }} teams · join code {{ e.join_code }}</span></span>
+    <span class="pill {{ st[1] }}">{{ st[0] }}</span></a></li>
   {% endfor %}
 </ul>
 {% endif %}
 <div class="panel" style="max-width:560px">
   <h2>A new hackathon</h2>
-  <p class="hint">Start with its name. Next you'll tell us everything about it: the kind of hackathon, rounds, problem statements, prizes and how judges score.</p>
+  <p class="hint">Start with its name. Then a short setup in ten sections: we prepare sensible defaults, you adjust them.</p>
   <form method="post" action="/org/{{ org.slug }}/events">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <div class="field"><label for="ename">Hackathon name</label><input id="ename" name="name" type="text" required maxlength="120" placeholder="e.g. RevHack 2026"></div>
-    <button class="btn" type="submit">Create</button>
+    <button class="btn" type="submit">Create and set up</button>
   </form>
 </div>
 {% endif %}

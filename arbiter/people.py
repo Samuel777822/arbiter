@@ -43,6 +43,11 @@ def sign_in(db: DB, email: str, name: str = "", google_sub: str = "", photo_url:
         db.update("users", {"id": user["id"]}, values)
         user = {**user, **values}
     db.run("UPDATE event_judges SET user_id = ? WHERE lower(email) = ? AND user_id = ''", (user["id"], email))
+    for inv in db.all("SELECT * FROM org_invites WHERE email = ?", (email,)):           # co-organizer invitations
+        if not db.one("SELECT 1 AS x FROM org_members WHERE org_id = ? AND user_id = ?", (inv["org_id"], user["id"])):
+            db.insert("org_members", {"org_id": inv["org_id"], "user_id": user["id"], "role": inv["role"],
+                                      "added_by": inv["invited_by"], "created_at": now()})
+        db.run("DELETE FROM org_invites WHERE org_id = ? AND email = ?", (inv["org_id"], email))
     return user
 
 
@@ -61,6 +66,12 @@ def request_organization(db: DB, user: dict, *, name: str, kind: str, website: s
         "status": "pending", "created_by": user["id"], "created_at": now(), "approved_by": "", "approved_at": ""})
     db.insert("org_members", {"org_id": org["id"], "user_id": user["id"], "role": "owner", "added_by": user["id"], "created_at": now()})
     db.audit("org_requested", user["email"], org_id=org["id"], name=org["name"])
+    from . import mail
+    for founder in sorted(founder_emails()):
+        mail.send(db, founder, f"New organizer waiting: {org['name']}",
+                  f"{user.get('name') or user['email']} ({user['email']}{', ' + org['contact_phone'] if org['contact_phone'] else ''}) "
+                  f"asked to organize hackathons on Arbiter for {org['name']} ({org['kind']}{', ' + org['city'] if org['city'] else ''}).\n\n"
+                  f"Approve or decline: {mail.base_url()}/founders", kind="org_requested", org_id=org["id"])
     return org
 
 
@@ -75,6 +86,12 @@ def set_org_status(db: DB, org_id: str, status: str, founder_email: str) -> None
         values.update(approved_by=founder_email, approved_at=now())
     db.update("organizations", {"id": org_id}, values)
     db.audit(f"org_{status}", founder_email, org_id=org_id)
+    if status == "approved":
+        from . import mail
+        org = db.one("SELECT * FROM organizations WHERE id = ?", (org_id,))
+        mail.send(db, org["contact_email"], f"{org['name']} is approved on Arbiter",
+                  f"Welcome to Arbiter. You can now set up your hackathon, add your judges and invite your co-organizers:\n"
+                  f"{mail.base_url()}/org/{org['slug']}", kind="org_approved", org_id=org_id)
 
 
 def org_for_member(db: DB, user_id: str, slug: str) -> dict | None:
@@ -119,6 +136,8 @@ def roles_for(db: DB, user: dict) -> Roles:
         roles.items.append(Role("founder", "Founders' console", "/founders", "Everything, across every organization"))
     for o in db.all("SELECT o.name, o.slug, o.status, m.role FROM org_members m JOIN organizations o ON o.id = m.org_id "
                     "WHERE m.user_id = ? ORDER BY o.created_at", (user["id"],)):
+        if o["status"] == "suspended":
+            continue
         roles.items.append(Role("organizer", o["name"], f"/org/{o['slug']}", "Organizer" if o["status"] == "approved"
                                 else "Waiting for approval", pending=o["status"] != "approved"))
     for e in db.all("SELECT e.name, e.slug, o.status AS org_status FROM event_judges j JOIN events e ON e.id = j.event_id "
@@ -145,16 +164,80 @@ def create_event(db: DB, org: dict, user: dict, *, name: str, starts_at: str = "
                                  "starts_at": starts_at, "ends_at": ends_at, "join_code": code, "created_by": user["id"],
                                  "created_at": ts, "updated_at": ts})
     db.audit("event_created", user["email"], org_id=org["id"], event_id=event["id"], name=event["name"])
+    from . import events
+    events.apply_defaults(db, event)
     return event
 
 
-def invite_judge(db: DB, event: dict, email: str, *, name: str = "", invited_by: str = "") -> None:
+def invite_co_organizer(db: DB, org: dict, email: str, invited_by: dict) -> str:
+    """'member' if they already have an account (added now), 'invited' if they will be added when they first sign in."""
+    from . import mail
     email = email.strip().lower()
+    user = db.one("SELECT id FROM users WHERE email = ?", (email,))
+    if user:
+        if db.one("SELECT 1 AS x FROM org_members WHERE org_id = ? AND user_id = ?", (org["id"], user["id"])):
+            return "member"
+        db.insert("org_members", {"org_id": org["id"], "user_id": user["id"], "role": "admin", "added_by": invited_by["id"],
+                                  "created_at": now()})
+        result = "member"
+    else:
+        if not db.one("SELECT 1 AS x FROM org_invites WHERE org_id = ? AND email = ?", (org["id"], email)):
+            db.insert("org_invites", {"org_id": org["id"], "email": email, "role": "admin", "invited_by": invited_by["id"],
+                                      "created_at": now()})
+        result = "invited"
+    mail.send(db, email, f"You're now an organizer of {org['name']} on Arbiter",
+              f"{invited_by.get('name') or invited_by['email']} added you as an organizer of {org['name']}.\n"
+              f"Sign in with this Google account ({email}): {mail.base_url()}/login", kind="co_organizer", org_id=org["id"])
+    db.audit("co_organizer_added", invited_by["email"], org_id=org["id"], email=email)
+    return result
+
+
+def add_org_judge(db: DB, org: dict, email: str, *, name: str = "", expertise: str = "", affiliation: str = "",
+                  phone: str = "", added_by: str = "") -> bool:
+    """Add a judge to the organization's judge list. False if they are already on it."""
+    email = email.strip().lower()
+    if db.one("SELECT 1 AS x FROM org_judges WHERE org_id = ? AND email = ?", (org["id"], email)):
+        return False
+    db.insert("org_judges", {"org_id": org["id"], "email": email, "name": name.strip()[:120], "expertise": expertise.strip()[:200],
+                             "affiliation": affiliation.strip()[:120], "phone": phone.strip()[:30], "added_by": added_by,
+                             "created_at": now()})
+    db.audit("judge_added", added_by, org_id=org["id"], email=email)
+    return True
+
+
+def remove_org_judge(db: DB, org: dict, email: str, actor: str) -> None:
+    email = email.strip().lower()
+    db.run("DELETE FROM event_judges WHERE email = ? AND event_id IN (SELECT id FROM events WHERE org_id = ?)", (email, org["id"]))
+    db.run("DELETE FROM org_judges WHERE org_id = ? AND email = ?", (org["id"], email))
+    db.audit("judge_removed", actor, org_id=org["id"], email=email)
+
+
+def assign_judge(db: DB, org: dict, event: dict, email: str, actor: dict) -> bool:
+    """Put a judge from the organization's list on one hackathon. Only judges on the list can be assigned."""
+    from . import mail
+    email = email.strip().lower()
+    judge = db.one("SELECT * FROM org_judges WHERE org_id = ? AND email = ?", (org["id"], email))
+    if not judge or event["org_id"] != org["id"]:
+        return False
     if db.one("SELECT 1 AS x FROM event_judges WHERE event_id = ? AND email = ?", (event["id"], email)):
-        return
+        return True
     existing = db.one("SELECT id FROM users WHERE email = ?", (email,))
     db.insert("event_judges", {"event_id": event["id"], "email": email, "user_id": existing["id"] if existing else "",
-                               "name": name.strip()[:120], "expertise": "", "invited_by": invited_by, "created_at": now()})
+                               "name": judge["name"], "expertise": judge["expertise"], "invited_by": actor["email"], "created_at": now()})
+    mail.send(db, email, f"You're a judge for {event['name']}",
+              f"Hello{(' ' + judge['name'].split(' ')[0]) if judge['name'] else ''},\n\n{org['name']} has asked you to judge "
+              f"{event['name']} on Arbiter. Arbiter reads every submission and tests every app, then gives you a short, calm "
+              f"report on each team and the questions worth asking. You decide.\n\nSign in with this Google account ({email}): "
+              f"{mail.base_url()}/login", kind="judge_assigned", org_id=org["id"], event_id=event["id"])
+    db.audit("judge_assigned", actor["email"], org_id=org["id"], event_id=event["id"], email=email)
+    return True
+
+
+def unassign_judge(db: DB, org: dict, event: dict, email: str, actor: str) -> None:
+    if event["org_id"] != org["id"]:
+        return
+    db.run("DELETE FROM event_judges WHERE event_id = ? AND email = ?", (event["id"], email.strip().lower()))
+    db.audit("judge_unassigned", actor, org_id=org["id"], event_id=event["id"], email=email)
 
 
 def event_for_judge(db: DB, user_id: str, slug: str) -> dict | None:

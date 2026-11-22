@@ -1,0 +1,19 @@
+{% extends "setup/_layout.html" %}
+{% block heading %}Rules{% endblock %}
+{% block lede %}The agent checks these for every team and shows judges anything that doesn't fit, as facts, never as accusations.{% endblock %}
+{% block section_body %}
+<form method="post" class="panel">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="grid2" style="gap:0 18px">
+    <div class="field"><label for="team_min">Smallest team</label><input id="team_min" name="team_min" type="number" min="1" max="20" value="{{ event.team_min }}"></div>
+    <div class="field"><label for="team_max">Largest team</label><input id="team_max" name="team_max" type="number" min="1" max="20" value="{{ event.team_max }}"></div>
+    {% for key, (label, options) in ev.POLICIES.items() %}
+    <div class="field"><label for="{{ key }}">{{ label }}</label><select id="{{ key }}" name="{{ key }}">
+      {% for k, v in options.items() %}<option value="{{ k }}" {{ 'selected' if event[key] == k }}>{{ v }}</option>{% endfor %}</select></div>
+    {% endfor %}
+  </div>
+  <div class="field"><label for="rules">Anything else teams must follow (optional)</label>
+    <textarea id="rules" name="rules" maxlength="8000" placeholder="e.g. Must use at least one open dataset. No paid APIs.">{{ event.rules }}</textarea></div>
+  {% if not locked %}<button class="btn" type="submit">Save and continue</button>{% endif %}
+</form>
+{% endblock %}

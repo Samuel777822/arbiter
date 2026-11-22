@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Organizers · {{ org.name }}{% endblock %}
+{% block subtitle %}{{ org.name }}{% endblock %}
+{% block nav %}{% include "org/_nav.html" %}{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">{{ org.name }}</div>
+  <h1>Organizers</h1>
+  <p class="lede">Everyone here can set up hackathons, manage judges and see every team and report of {{ org.name }}.</p>
+</div>
+<ul class="list" style="margin-bottom:24px">
+  {% for m in members %}
+  <li><div class="row"><span><b>{{ m.name or m.email }}</b><br><span class="meta">{{ m.email }}</span></span>
+    <span class="pill ok">{{ 'Owner' if m.role == 'owner' else 'Organizer' }}</span></div></li>
+  {% endfor %}
+  {% for i in invites %}
+  <li><div class="row"><span><b>{{ i.email }}</b><br><span class="meta">Joins when they first sign in</span></span>
+    <span class="pill wait">Invited</span></div></li>
+  {% endfor %}
+</ul>
+<div class="panel" style="max-width:520px">
+  <h2>Add a co-organizer</h2>
+  <form method="post" action="/org/{{ org.slug }}/people">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="field"><label for="iemail">Their Google email</label><input id="iemail" name="email" type="email" required></div>
+    <button class="btn" type="submit">Add</button>
+  </form>
+</div>
+{% endblock %}

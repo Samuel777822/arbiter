@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Judges · {{ org.name }}{% endblock %}
+{% block subtitle %}{{ org.name }}{% endblock %}
+{% block nav %}{% include "org/_nav.html" %}{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">{{ org.name }}</div>
+  <h1>Your judges</h1>
+  <p class="lede">Everyone who judges for {{ org.name }}. Add them once, then choose who judges each hackathon in its setup.
+    They sign in with Google using this email.</p>
+</div>
+{% if judges %}
+<div class="panel table-wrap" style="padding:8px 10px">
+<table class="plain">
+  <thead><tr><th>Judge</th><th>Expertise</th><th>Hackathons</th><th></th></tr></thead>
+  <tbody>
+  {% for j in judges %}
+  <tr>
+    <td><b>{{ j.name or j.email }}</b><br><span class="small muted">{{ j.email }}{% if j.affiliation %} · {{ j.affiliation }}{% endif %}{% if j.phone %} · {{ j.phone }}{% endif %}</span></td>
+    <td class="small">{{ j.expertise or '—' }}</td>
+    <td class="small">{{ j.events }}</td>
+    <td><form method="post" action="/org/{{ org.slug }}/judges" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="remove"><input type="hidden" name="email" value="{{ j.email }}">
+      <button class="btn link" type="submit">Remove</button></form></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+<div class="panel" style="max-width:620px">
+  <h2>Add a judge</h2>
+  <form method="post" action="/org/{{ org.slug }}/judges">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="grid2" style="gap:0 16px">
+      <div class="field"><label for="jemail">Email</label><input id="jemail" name="email" type="email" required></div>
+      <div class="field"><label for="jname">Name</label><input id="jname" name="name" type="text" maxlength="120"></div>
+      <div class="field"><label for="jexp">Expertise</label><input id="jexp" name="expertise" type="text" maxlength="200" placeholder="e.g. AI/ML, web, hardware, product"></div>
+      <div class="field"><label for="jaff">Company or college</label><input id="jaff" name="affiliation" type="text" maxlength="120"></div>
+      <div class="field"><label for="jphone">Phone / WhatsApp (optional)</label><input id="jphone" name="phone" type="tel" maxlength="30"></div>
+    </div>
+    <button class="btn" type="submit">Add to the judge list</button>
+  </form>
+</div>
+{% endblock %}

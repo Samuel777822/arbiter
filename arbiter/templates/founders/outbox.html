@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Emails · Arbiter{% endblock %}
+{% block subtitle %}founders' console{% endblock %}
+{% block nav %}<a href="/founders">Organizations</a><a href="/founders/outbox" class="on">Emails sent</a>{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">Founders' console</div>
+  <h1>Emails</h1>
+  <p class="lede">Everything Arbiter has told anyone. "Kept here" means no email service is set up yet (on a laptop), so nothing left this computer.</p>
+</div>
+{% if mails %}
+<ul class="list">
+  {% for m in mails %}
+  <li><details style="padding:14px 24px">
+    <summary style="cursor:pointer; display:flex; justify-content:space-between; gap:12px">
+      <span><b style="font-weight:600">{{ m.subject }}</b><br><span class="small muted">to {{ m.to_email }} · {{ m.created_at.replace('T', ' ')[:16] }}</span></span>
+      <span class="pill {{ {'sent':'ok','local':'wait','failed':'off','queued':'wait'}[m.status] }}">{{ {'sent':'Sent','local':'Kept here','failed':'Failed','queued':'Queued'}[m.status] }}</span></summary>
+    <pre style="white-space:pre-wrap; font-family:var(--sans); font-size:14px; color:var(--ink-2); margin:12px 0 0">{{ m.body }}</pre>
+  </details></li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="panel empty"><h3>No emails yet</h3></div>
+{% endif %}
+{% endblock %}

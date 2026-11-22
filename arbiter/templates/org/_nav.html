@@ -1,0 +1,5 @@
+<a href="/org/{{ org.slug }}" class="{{ 'on' if tab == 'events' }}">Hackathons</a>
+{% if org.status == 'approved' %}
+<a href="/org/{{ org.slug }}/judges" class="{{ 'on' if tab == 'judges' }}">Judges</a>
+<a href="/org/{{ org.slug }}/people" class="{{ 'on' if tab == 'people' }}">Organizers</a>
+{% endif %}

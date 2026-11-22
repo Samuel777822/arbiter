@@ -1,0 +1,12 @@
+{% extends "setup/_layout.html" %}
+{% block heading %}The basics{% endblock %}
+{% block lede %}How your hackathon is introduced to teams and judges.{% endblock %}
+{% block section_body %}
+<form method="post" class="panel">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="field"><label for="name">Name</label><input id="name" name="name" type="text" required maxlength="120" value="{{ event.name }}"></div>
+  <div class="field"><label for="tagline">One line about it</label><input id="tagline" name="tagline" type="text" maxlength="160" value="{{ event.tagline }}" placeholder="e.g. 24 hours to build something real for Bengaluru"><small>Shown at the top of every page teams and judges see.</small></div>
+  <div class="field"><label for="description">Description (optional)</label><textarea id="description" name="description" maxlength="6000" placeholder="The theme, the story, anything teams should know.">{{ event.description }}</textarea></div>
+  {% if not locked %}<button class="btn" type="submit">Save and continue</button>{% endif %}
+</form>
+{% endblock %}

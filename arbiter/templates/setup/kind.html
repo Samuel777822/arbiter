@@ -1,0 +1,67 @@
+{% extends "setup/_layout.html" %}
+{% block heading %}Kind of hackathon{% endblock %}
+{% block lede %}How teams choose what to build. Arbiter judges every team against exactly this.{% endblock %}
+{% block section_body %}
+{% set t = event.hackathon_type %}
+<form method="post" class="panel">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="save">
+  {% for k, (label, hint) in ev.TYPES.items() %}
+  <label style="display:flex; gap:12px; padding:10px 0; border-bottom:1px solid var(--hair); font-weight:400">
+    <input type="radio" name="type" value="{{ k }}" {{ 'checked' if t == k }}><span><b style="font-weight:600">{{ label }}</b><br><span class="small muted">{{ hint }}</span></span></label>
+  {% endfor %}
+  <label style="display:flex; gap:12px; padding:14px 0 6px; font-weight:400"><input type="checkbox" name="startup" value="1" {{ 'checked' if s.settings.startup_style }}>
+    <span><b style="font-weight:600">Startup-style</b><br><span class="small muted">Adds business questions, a traction round (visitors, sign-ups, revenue) and a business criterion.</span></span></label>
+  {% if not locked %}<button class="btn" type="submit" style="margin-top:10px">Save</button>{% endif %}
+</form>
+
+{% if t in ('tracks', 'sponsor_challenges', 'mixed') %}
+<div class="panel">
+  <h2>{{ 'Sponsor challenges' if t == 'sponsor_challenges' else 'Tracks' }}</h2>
+  <p class="hint">{{ 'Each sponsor challenge, and who sets it.' if t == 'sponsor_challenges' else 'Each track, judged within itself.' }}</p>
+  {% for tr in s.tracks %}
+  <div style="display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--hair)">
+    <span><b>{{ tr.name }}</b>{% if tr.sponsor %} <span class="small muted">· {{ tr.sponsor }}</span>{% endif %}<br><span class="small muted">{{ tr.description }}</span></span>
+    {% if not locked %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="delete_track"><input type="hidden" name="id" value="{{ tr.id }}"><button class="btn link">Remove</button></form>{% endif %}
+  </div>
+  {% endfor %}
+  {% if not locked %}
+  <form method="post" style="margin-top:16px">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="add_track">
+    <div class="grid2" style="gap:0 16px">
+      <div class="field"><label>Name</label><input name="name" type="text" required maxlength="80" placeholder="e.g. HealthTech"></div>
+      <div class="field"><label>Sponsor (optional)</label><input name="sponsor" type="text" maxlength="120"></div>
+    </div>
+    <div class="field"><label>What it is about</label><textarea name="description" maxlength="2000" style="min-height:70px"></textarea></div>
+    <button class="btn quiet" type="submit">Add</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if t in ('problem_statements', 'mixed') %}
+<div class="panel">
+  <h2>Problem statements</h2>
+  <p class="hint">Each team picks one. Paste the full text: the agent checks every team against what it asks for.</p>
+  {% for p in s.problems %}
+  <div style="display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--hair)">
+    <span><b>{{ p.code }} · {{ p.title }}</b><br><span class="small muted">{{ p.description[:220] }}{% if p.description|length > 220 %}…{% endif %}</span></span>
+    {% if not locked %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="delete_problem"><input type="hidden" name="id" value="{{ p.id }}"><button class="btn link">Remove</button></form>{% endif %}
+  </div>
+  {% endfor %}
+  {% if not locked %}
+  <form method="post" style="margin-top:16px">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="add_problem">
+    <div class="grid2" style="gap:0 16px">
+      <div class="field"><label>Code</label><input name="code" type="text" maxlength="20" placeholder="PS-{{ s.problems|length + 1 }}"></div>
+      <div class="field"><label>Title</label><input name="title" type="text" required maxlength="200"></div>
+    </div>
+    {% if s.tracks %}<div class="field"><label>Track</label><select name="track_id"><option value="">No track</option>{% for tr in s.tracks %}<option value="{{ tr.id }}">{{ tr.name }}</option>{% endfor %}</select></div>{% endif %}
+    <div class="field"><label>The problem, in full</label><textarea name="description" maxlength="6000"></textarea></div>
+    <div class="field"><label>What a good solution delivers (optional)</label><textarea name="expected_output" maxlength="2000" style="min-height:70px"></textarea></div>
+    <button class="btn quiet" type="submit">Add problem statement</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+<p><a class="btn" href="/org/{{ org.slug }}/e/{{ event.slug }}/setup/rounds">Continue</a></p>
+{% endblock %}

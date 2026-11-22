@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Price · {{ event.name }}{% endblock %}
+{% block subtitle %}founders' console{% endblock %}
+{% block nav %}<a href="/founders">← Organizations</a><a href="/founders/outbox">Emails sent</a>{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">{{ event.org_name }} · {{ event.status|replace('_', ' ')|capitalize }}</div>
+  <h1>{{ event.name }}</h1>
+  <p class="lede">{{ types[event.hackathon_type][0] }} · about {{ est.teams }} teams over {{ est.hours }} hours ·
+    {{ setup.prizes|length }} recognition levels · deep reviews for {{ est.shortlist }} teams.</p>
+</div>
+<div class="grid2">
+  <div class="panel">
+    <h2>What it may cost us</h2>
+    <table class="plain"><tbody>
+      {% for label, amount, how in est.lines %}<tr><td>{{ label }}<br><span class="small muted">{{ how }}</span></td><td style="text-align:right">{{ amount|rupees }}</td></tr>{% endfor %}
+      <tr><td><b>Worst case</b> <span class="small muted">(+20% safety)</span></td><td style="text-align:right"><b>{{ est.worst|rupees }}</b></td></tr>
+      <tr><td>Typical</td><td style="text-align:right">{{ est.typical|rupees }}</td></tr>
+    </tbody></table>
+  </div>
+  <div class="panel">
+    <h2>The price</h2>
+    <p class="hint">Suggested: ₹{{ est.per_team }} per team, so even the worst case is at most 60% of it. Revenue about {{ est.revenue|rupees }};
+      profit {{ est.profit_worst|rupees }} in the worst case, {{ est.profit_typical|rupees }} typically.</p>
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="grid2" style="gap:0 14px">
+        <div class="field"><label>Per team (₹)</label><input name="per_team" type="number" min="0" value="{{ est.per_team }}"></div>
+        <div class="field"><label>Minimum per event (₹)</label><input name="min_fee" type="number" min="0" value="{{ est.min_fee }}"></div>
+        <div class="field"><label>Deep reviews included</label><input name="deep" type="number" min="1" value="{{ est.shortlist }}"></div>
+      </div>
+      <div class="field"><label>A note to the organizer (optional)</label><textarea name="note" maxlength="1000" style="min-height:70px"></textarea></div>
+      <button class="btn" type="submit">Send the price</button>
+    </form>
+    {% if last %}<p class="small muted" style="margin-top:12px">Last quote: ₹{{ last.final_per_team_paise // 100 }} per team · {{ last.status }}</p>{% endif %}
+  </div>
+</div>
+<div class="panel">
+  <h3>What they told us</h3>
+  <p><b>A winning project:</b> {{ event.winning_looks_like or '—' }}</p>
+  <p><b>They want:</b> {% for w in setup.wants %}{{ wants[w] }}{{ ', ' if not loop.last }}{% else %}—{% endfor %} · <b>Paid by:</b> {{ 'each team' if event.payer == 'teams' else 'the organizer' }}</p>
+</div>
+{% endblock %}

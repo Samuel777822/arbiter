@@ -59,6 +59,19 @@ def create_app(test_config: dict | None = None) -> Flask:
             session["csrf"] = secrets.token_urlsafe(32)
         return {"csrf": session["csrf"], "me": getattr(g, "user", None)}
 
+    import json as _json
+
+    @app.template_filter("fromjson")
+    def _fromjson(text):
+        try:
+            return _json.loads(text or "[]")
+        except ValueError:
+            return []
+
+    @app.template_filter("rupees")
+    def _rupees(value):
+        return f"₹{int(round(float(value or 0))):,}"
+
     from .views import register
     register(app)
     return app

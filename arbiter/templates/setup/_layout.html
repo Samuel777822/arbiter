@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ event.name }} · setup{% endblock %}
+{% block subtitle %}{{ org.name }}{% endblock %}
+{% block nav %}
+<a href="/org/{{ org.slug }}" style="color:var(--muted)">← {{ org.name }}</a>
+<a href="/org/{{ org.slug }}/e/{{ event.slug }}/setup" class="{{ 'on' if section == 'overview' }}">Overview</a>
+{% for key, label, _hint in sections %}
+<a href="/org/{{ org.slug }}/e/{{ event.slug }}/setup/{{ key }}" class="{{ 'on' if section == key }}">{{ loop.index }}. {{ label }}
+  {% if key != 'review' %}<small style="color:{{ 'var(--pass)' if not missing[key] else 'var(--faint)' }}">{{ '✓' if not missing[key] else '·' }}</small>{% endif %}</a>
+{% endfor %}
+{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0; padding:24px 0 18px">
+  <div class="over">{{ event.name }}{% if section != 'overview' %} · step {{ ev.SECTION_KEYS.index(section) + 1 }} of {{ sections|length }}{% endif %}</div>
+  <h1 style="font-size:44px">{% block heading %}{% endblock %}</h1>
+  <p class="lede">{% block lede %}{% endblock %}</p>
+</div>
+{% if locked and section != 'judges' %}<div class="flash">This hackathon has started, so its setup is shown but can no longer change.</div>{% endif %}
+{% block section_body %}{% endblock %}
+{% endblock %}

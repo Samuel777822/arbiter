@@ -1,0 +1,33 @@
+{% extends "setup/_layout.html" %}
+{% block heading %}Rounds and deadlines{% endblock %}
+{% block lede %}Each time teams submit something. The agent judges the code exactly as it was at each deadline; anything later is shown separately.{% endblock %}
+{% block section_body %}
+{% for p in s.phases %}
+<form method="post" class="panel">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ p.id }}">
+  <div class="grid2" style="gap:0 18px">
+    <div class="field"><label>Round name</label><input name="name" type="text" maxlength="80" value="{{ p.name }}"></div>
+    <div class="field"><label>Opens (optional)</label><input name="opens_at" type="datetime-local" value="{{ p.opens_at }}"></div>
+    <div class="field"><label>Deadline</label><input name="deadline" type="datetime-local" value="{{ p.deadline }}"></div>
+    <div class="field"><label>&nbsp;</label>
+      <label style="font-weight:400; display:flex; gap:8px"><input type="checkbox" name="late" value="1" {{ 'checked' if p.late_allowed }}> Accept late submissions (marked late)</label></div>
+  </div>
+  {% if not locked %}
+  <button class="btn quiet" name="do" value="save_phase" type="submit">Save</button>
+  {% if s.phases|length > 1 %}<button class="btn link" name="do" value="delete_phase" type="submit" style="margin-left:14px">Remove this round</button>{% endif %}
+  {% endif %}
+</form>
+{% endfor %}
+{% if not locked %}
+<form method="post" class="panel">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="add_phase">
+  <h2>Add a round</h2>
+  <div class="grid2" style="gap:0 18px">
+    <div class="field"><label>Round name</label><input name="name" type="text" required maxlength="80" placeholder="e.g. Idea submission, Traction submission"></div>
+    <div class="field"><label>Deadline</label><input name="deadline" type="datetime-local"></div>
+  </div>
+  <button class="btn quiet" type="submit">Add round</button>
+</form>
+{% endif %}
+<p><a class="btn" href="/org/{{ org.slug }}/e/{{ event.slug }}/setup/submit">Continue</a></p>
+{% endblock %}

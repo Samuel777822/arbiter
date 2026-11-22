@@ -1,0 +1,42 @@
+{% extends "setup/_layout.html" %}
+{% block heading %}Judges{% endblock %}
+{% block lede %}Choose who judges {{ event.name }} from your organization's judge list. They get an email and land straight in the judging room.{% endblock %}
+{% block section_body %}
+{% set assigned = s.judges|map(attribute='email')|list %}
+{% if pool %}
+<div class="panel table-wrap" style="padding:8px 10px">
+<table class="plain">
+  <thead><tr><th>Judge</th><th>Expertise</th><th></th></tr></thead>
+  <tbody>
+  {% for j in pool %}
+  <tr>
+    <td><b>{{ j.name or j.email }}</b><br><span class="small muted">{{ j.email }}{% if j.affiliation %} · {{ j.affiliation }}{% endif %}</span></td>
+    <td class="small">{{ j.expertise or '—' }}</td>
+    <td style="text-align:right"><form method="post" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="email" value="{{ j.email }}">
+      {% if j.email in assigned %}<span class="pill ok" style="margin-right:12px">Judging</span><button class="btn link" name="do" value="unassign">Remove</button>
+      {% else %}<button class="btn quiet" name="do" value="assign">Add to this hackathon</button>{% endif %}
+    </form></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="panel empty"><h3>Your judge list is empty</h3><p>Add a judge below; they are saved for all your hackathons.</p></div>
+{% endif %}
+<div class="panel" style="max-width:620px">
+  <h3>Add a new judge to your list</h3>
+  <form method="post" action="/org/{{ org.slug }}/judges">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="/org/{{ org.slug }}/e/{{ event.slug }}/setup/judges">
+    <div class="grid2" style="gap:0 16px">
+      <div class="field"><label>Email</label><input name="email" type="email" required></div>
+      <div class="field"><label>Name</label><input name="name" type="text" maxlength="120"></div>
+      <div class="field"><label>Expertise</label><input name="expertise" type="text" maxlength="200" placeholder="e.g. AI/ML, web, hardware"></div>
+      <div class="field"><label>Company or college</label><input name="affiliation" type="text" maxlength="120"></div>
+    </div>
+    <button class="btn quiet" type="submit">Add to the list</button>
+  </form>
+</div>
+<p><a class="btn" href="/org/{{ org.slug }}/e/{{ event.slug }}/setup/expect">Continue</a></p>
+{% endblock %}

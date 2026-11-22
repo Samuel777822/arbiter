@@ -1,0 +1,27 @@
+{% extends "setup/_layout.html" %}
+{% block heading %}Format and dates{% endblock %}
+{% block lede %}When and how it happens, and how big it will be. This also sets the price.{% endblock %}
+{% block section_body %}
+<form method="post" class="panel">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="grid2" style="gap:0 18px">
+    <div class="field"><label for="format">Format</label><select id="format" name="format">{% for k, v in ev.FORMATS.items() %}<option value="{{ k }}" {{ 'selected' if event.format == k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="venue">Venue or platform</label><input id="venue" name="venue" type="text" maxlength="200" value="{{ event.venue }}" placeholder="e.g. BMSCE main auditorium, or Discord"></div>
+    <div class="field"><label for="audience">Who takes part</label><select id="audience" name="audience">{% for k, v in ev.AUDIENCES.items() %}<option value="{{ k }}" {{ 'selected' if event.audience == k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label>&nbsp;</label><small>All times are India time.</small></div>
+    <div class="field"><label for="starts_at">Starts</label><input id="starts_at" name="starts_at" type="datetime-local" value="{{ event.starts_at }}"></div>
+    <div class="field"><label for="ends_at">Ends (coding stops)</label><input id="ends_at" name="ends_at" type="datetime-local" value="{{ event.ends_at }}"></div>
+    <div class="field"><label for="judging_at">Judging begins</label><input id="judging_at" name="judging_at" type="datetime-local" value="{{ event.judging_at }}"></div>
+    <div class="field"><label for="reports_needed_by">Judges need the reports by</label><input id="reports_needed_by" name="reports_needed_by" type="datetime-local" value="{{ event.reports_needed_by }}"><small>Leaving more time lets us use a cheaper, slower AI mode.</small></div>
+    <div class="field"><label for="teams_min">Teams expected (at least)</label><input id="teams_min" name="teams_min" type="number" min="0" max="5000" value="{{ event.expected_teams_min or '' }}"></div>
+    <div class="field"><label for="teams_max">Teams expected (at most)</label><input id="teams_max" name="teams_max" type="number" min="0" max="5000" value="{{ event.expected_teams_max or '' }}"></div>
+    <div class="field"><label for="judges_count">Number of judges</label><input id="judges_count" name="judges_count" type="number" min="0" max="500" value="{{ event.judges_count or '' }}"></div>
+    <div class="field"><label for="pitch_minutes">Minutes per team pitch</label><input id="pitch_minutes" name="pitch_minutes" type="number" min="0" max="120" value="{{ event.pitch_minutes or '' }}"></div>
+  </div>
+  <div class="field"><label>What kinds of projects will teams build?</label>
+    <div style="display:flex; flex-wrap:wrap; gap:8px 18px">{% for k, v in ev.PROJECT_KINDS.items() %}
+      <label style="font-weight:400; display:flex; gap:6px; align-items:center"><input type="checkbox" name="kinds" value="{{ k }}" {{ 'checked' if k in s.kinds }}> {{ v }}</label>{% endfor %}</div>
+    <small>Mobile apps and hardware can't be clicked through in a browser; the reports will say how they were checked instead.</small></div>
+  {% if not locked %}<button class="btn" type="submit">Save and continue</button>{% endif %}
+</form>
+{% endblock %}

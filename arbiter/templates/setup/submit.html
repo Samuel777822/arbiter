@@ -1,0 +1,57 @@
+{% extends "setup/_layout.html" %}
+{% block heading %}What teams submit{% endblock %}
+{% block lede %}Every team gives its name, members, GitHub repository and live link anyway. These are the questions they answer in each round.
+  For each one, tell the agent how to use the answer.{% endblock %}
+{% block section_body %}
+{% for p in s.phases %}
+{% set fields = s.fields|selectattr('phase_id', 'equalto', p.id)|list %}
+<div class="panel">
+  <h2>{{ p.name }}</h2>
+  <p class="hint">{{ fields|length }} question{{ '' if fields|length == 1 else 's' }}{% if p.deadline %} · due {{ p.deadline.replace('T', ' ') }}{% endif %}</p>
+  {% for fld in fields %}
+  <details style="border-top:1px solid var(--hair); padding:10px 0">
+    <summary style="cursor:pointer; display:flex; justify-content:space-between; gap:12px">
+      <span><b style="font-weight:600">{{ fld.label }}</b>{% if fld.required %} <span class="small muted">· required</span>{% endif %}<br>
+        <span class="small muted">{{ ev.FIELD_TYPES[fld.type] }} · {{ ev.AI_USES[fld.ai_use] }}</span></span>
+      <span class="small muted">Edit</span></summary>
+    {% if not locked %}
+    <form method="post" style="margin-top:12px">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ fld.id }}">
+      <div class="field"><label>Question</label><input name="label" type="text" maxlength="200" value="{{ fld.label }}"></div>
+      <div class="field"><label>Hint for teams</label><input name="help" type="text" maxlength="300" value="{{ fld.help }}"></div>
+      {% if fld.type in ('choice', 'multi_choice', 'chips', 'metrics') %}
+      <div class="field"><label>Options (one per line)</label><textarea name="options" style="min-height:80px">{{ (fld.options|fromjson)|join('\n') }}</textarea></div>
+      {% endif %}
+      <div class="grid2" style="gap:0 18px">
+        <div class="field"><label>How the agent uses it</label><select name="ai_use">{% for k, v in ev.AI_USES.items() %}<option value="{{ k }}" {{ 'selected' if fld.ai_use == k }}>{{ v }}</option>{% endfor %}</select></div>
+        <div class="field"><label>&nbsp;</label><label style="font-weight:400; display:flex; gap:8px"><input type="checkbox" name="required" value="1" {{ 'checked' if fld.required }}> Required</label></div>
+      </div>
+      <button class="btn quiet" name="do" value="save_field" type="submit">Save</button>
+      <button class="btn link" name="do" value="up" type="submit" style="margin-left:12px">Move up</button>
+      <button class="btn link" name="do" value="down" type="submit" style="margin-left:12px">Move down</button>
+      <button class="btn link" name="do" value="delete_field" type="submit" style="margin-left:12px">Remove</button>
+    </form>
+    {% endif %}
+  </details>
+  {% endfor %}
+  {% if not locked %}
+  <details style="border-top:1px solid var(--line); padding-top:14px; margin-top:6px">
+    <summary style="cursor:pointer; color:var(--wine); font-weight:500">+ Add a question to {{ p.name }}</summary>
+    <form method="post" style="margin-top:12px">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="add_field"><input type="hidden" name="phase_id" value="{{ p.id }}">
+      <div class="field"><label>Question</label><input name="label" type="text" required maxlength="200" placeholder="e.g. Which AI did you use, and why?"></div>
+      <div class="grid2" style="gap:0 18px">
+        <div class="field"><label>Type of answer</label><select name="type">{% for k, v in ev.FIELD_TYPES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+        <div class="field"><label>How the agent uses it</label><select name="ai_use">{% for k, v in ev.AI_USES.items() %}<option value="{{ k }}" {{ 'selected' if k == 'context' }}>{{ v }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="field"><label>Hint for teams (optional)</label><input name="help" type="text" maxlength="300"></div>
+      <div class="field"><label>Options, for "pick one", "pick several", tags or numbers (one per line)</label><textarea name="options" style="min-height:70px"></textarea></div>
+      <label style="font-weight:400; display:flex; gap:8px; margin-bottom:14px"><input type="checkbox" name="required" value="1"> Required</label>
+      <button class="btn quiet" type="submit">Add question</button>
+    </form>
+  </details>
+  {% endif %}
+</div>
+{% endfor %}
+<p><a class="btn" href="/org/{{ org.slug }}/e/{{ event.slug }}/setup/judging">Continue</a></p>
+{% endblock %}

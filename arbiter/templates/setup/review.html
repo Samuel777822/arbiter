@@ -1,0 +1,49 @@
+{% extends "setup/_layout.html" %}
+{% block heading %}Review and quote{% endblock %}
+{% block lede %}Everything at a glance. When it's complete, ask for a price; we usually reply within a few hours.{% endblock %}
+{% block section_body %}
+{% set e = event %}
+{% if missing.review %}
+<div class="panel"><h2>Still needed</h2>
+  <ul style="margin:0; padding-left:20px">{% for key, label, _h in sections %}{% for m in missing[key] if key != 'review' %}
+    <li><a href="/org/{{ org.slug }}/e/{{ event.slug }}/setup/{{ key }}">{{ label }}</a>: {{ m }}</li>{% endfor %}{% endfor %}</ul>
+</div>
+{% endif %}
+<div class="panel">
+  <h2>{{ e.name }}</h2>
+  <p class="muted" style="margin-top:0">{{ e.tagline }}</p>
+  <table class="plain"><tbody>
+    <tr><td class="muted small">When</td><td>{{ e.starts_at.replace('T',' ') or '—' }} → {{ e.ends_at.replace('T',' ') or '—' }} · {{ ev.FORMATS[e.format] }}{% if e.venue %} · {{ e.venue }}{% endif %}</td></tr>
+    <tr><td class="muted small">Teams</td><td>{{ e.expected_teams_min }}–{{ e.expected_teams_max }} expected · {{ e.team_min }}–{{ e.team_max }} people each</td></tr>
+    <tr><td class="muted small">Kind</td><td>{{ ev.TYPES[e.hackathon_type][0] }}{% if s.settings.startup_style %}, startup-style{% endif %}
+      {% if s.tracks %} · {{ s.tracks|length }} tracks{% endif %}{% if s.problems %} · {{ s.problems|length }} problem statements{% endif %}</td></tr>
+    <tr><td class="muted small">Rounds</td><td>{% for p in s.phases %}{{ p.name }} ({{ p.deadline.replace('T',' ') or 'no deadline yet' }}){{ ', ' if not loop.last }}{% endfor %}</td></tr>
+    <tr><td class="muted small">Questions</td><td>{{ s.fields|length }} across all rounds</td></tr>
+    <tr><td class="muted small">Criteria</td><td>{% for c in s.criteria %}{{ c.name }} {{ c.weight }}{{ ', ' if not loop.last }}{% endfor %}</td></tr>
+    <tr><td class="muted small">Recognized</td><td>{% for p in s.prizes %}{{ p.name }} ({{ p.places }}){{ ', ' if not loop.last }}{% endfor %}</td></tr>
+    <tr><td class="muted small">Judges</td><td>{{ s.judges|length }}</td></tr>
+  </tbody></table>
+</div>
+
+<div class="panel">
+  <h2>Price</h2>
+  {% if e.status == 'draft' %}
+    <p class="hint">For about {{ est.teams }} teams, with deep reviews for the top {{ est.shortlist }}.</p>
+    {% if not missing.review and not locked %}
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="request_quote">
+      <button class="btn" type="submit">Ask for a price</button></form>
+    {% else %}<p class="muted">Finish the sections above first.</p>{% endif %}
+  {% elif e.status == 'quote_requested' %}
+    <p class="lede">We're preparing your price. You'll get an email, usually within a few hours.</p>
+  {% elif quote %}
+    {% set total = [quote.final_per_team_paise * est.teams, quote.min_fee_paise]|max %}
+    <p class="lede"><b>{{ (quote.final_per_team_paise / 100)|rupees }} per team</b> (minimum {{ (quote.min_fee_paise / 100)|rupees }}) ·
+      about <b>{{ (total / 100)|rupees }}</b> for {{ est.teams }} teams. Deep reviews for up to {{ quote.shortlist_size }} shortlisted teams included.</p>
+    {% if (quote.detail|fromjson).note %}<p class="muted">{{ (quote.detail|fromjson).note }}</p>{% endif %}
+    {% if e.status == 'quoted' %}
+    <form method="post" style="margin-top:14px"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="accept_quote">
+      <button class="btn" type="submit">Accept the price</button></form>
+    {% else %}<p><span class="pill ok">Accepted</span> Share the join code <b>{{ e.join_code }}</b> with your teams.</p>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}
