@@ -474,7 +474,7 @@ def job_shortlist(db: DB, job: dict) -> None:
     ids = {f"T{i + 1:03d}": r for i, r in enumerate(ranked)}
     rb = prompts.rulebook(setup, {}, _hours(event))
     if len(ranked) <= n:
-        picks = {k: "Every eligible team gets a deep review." for k in ids}
+        picks = {k: "" for k in ids}                          # everyone is reviewed: the page shows each team's own summary
     else:
         candidates: dict[str, str] = {}
         keys = list(ids)

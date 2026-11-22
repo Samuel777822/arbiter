@@ -6,7 +6,7 @@
 <div class="hero">
   <img class="art angel" src="{{ url_for('static', filename='art/angel-relief.webp') }}" alt="" aria-hidden="true">
   <div class="over">{{ event.name }}</div>
-  <h1>Welcome,<br>{{ (me.name or me.email).split(' ')[0] }}.</h1>
+  <h1>Welcome,<br>{{ (me.name or me.email.split('@')[0]).split(' ')[0] }}.</h1>
   {% if o.ready %}
   <p class="lede">Arbiter has read all {{ o.teams }} submissions and tested every working app. Here are the {{ o.picks|length }} it recommends
     you see first <span class="accent">— the choice is yours.</span></p>
