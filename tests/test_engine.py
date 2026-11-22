@@ -170,6 +170,8 @@ def test_snapshot_reads_code_skips_dependencies_and_finds_stack_ai_and_leaked_ke
     f = snapshot.facts(snap)
     assert {"React", "Express", "Node.js"} <= set(f["stack"]) and f["ai_services_in_code"] == ["OpenAI / GPT"]
     assert f["secrets_committed"] == 1 and "FarmAssist" in f["readme"]
+    in_tests = snapshot.facts(snapshot.read_tarball(tarball({"tests/test_api.py": "KEY = 'sk-" + "b" * 40 + "'"})))
+    assert in_tests["secrets_committed"] == 0 and in_tests["secret_like_in_tests"] == 1        # a fake key in a test: not a leak
     picked = [p for p, _ in snapshot.pick_files(snap, 10_000)]
     assert picked[0] == "package.json"
 

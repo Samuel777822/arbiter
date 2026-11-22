@@ -1,0 +1,67 @@
+# Arbiter on Render (prepared, not deployed). A web service, a worker and a PostgreSQL database.
+# Secrets are set in the Render dashboard (sync: false), never here.
+databases:
+  - name: arbiter-db
+    plan: basic-256mb
+    databaseName: arbiter
+    user: arbiter
+
+envVarGroups:
+  - name: arbiter-core
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: ARBITER_BASE_URL
+        value: https://arbiter.agentdaemon.xyz
+      - key: FOUNDER_EMAILS
+        value: pranavvrao@agentdaemon.xyz,abhaysamuel@agentdaemon.xyz
+      - key: SECRET_KEY
+        generateValue: true
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        value: https://arbiter.agentdaemon.xyz/auth/google/callback
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: ARBITER_GITHUB_TOKEN
+        sync: false
+      - key: ARBITER_RUNNER_REPO
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        value: arbiter@agentdaemon.xyz
+      - key: ARBITER_UPLOADS
+        value: /var/data/uploads
+
+services:
+  - type: web
+    name: arbiter-web
+    runtime: python
+    plan: starter
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn wsgi:app --workers 2 --threads 4 --timeout 60
+    healthCheckPath: /healthz
+    disk:
+      name: arbiter-uploads
+      mountPath: /var/data
+      sizeGB: 5
+    envVars:
+      - fromGroup: arbiter-core
+      - key: DATABASE_URL
+        fromDatabase: {name: arbiter-db, property: connectionString}
+
+  - type: worker
+    name: arbiter-worker
+    runtime: python
+    plan: starter
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: python worker.py
+    envVars:
+      - fromGroup: arbiter-core
+      - key: DATABASE_URL
+        fromDatabase: {name: arbiter-db, property: connectionString}

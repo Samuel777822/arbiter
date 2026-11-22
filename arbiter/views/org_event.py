@@ -104,6 +104,20 @@ def register(app):
         flash("Announcement posted." + (" Emailed to every team member." if request.form.get("email") == "1" else ""))
         return redirect(f"/org/{slug}/e/{event_slug}/teams")
 
+    @app.post("/org/<slug>/e/<event_slug>/t/<team_slug>/paid")
+    @login_required
+    def org_mark_paid(slug, event_slug, team_slug):
+        org, event = mine(slug, event_slug)
+        status = request.form.get("status")
+        if status not in ("paid", "waived", "unpaid"):
+            abort(400)
+        team = g.db.one("SELECT * FROM teams WHERE event_id = ? AND slug = ?", (event["id"], team_slug))
+        if not team:
+            abort(404)
+        g.db.update("teams", {"id": team["id"]}, {"paid_status": status})
+        g.db.audit("team_payment", g.user["email"], org_id=org["id"], event_id=event["id"], team=team["name"], status=status)
+        return redirect(f"/org/{slug}/e/{event_slug}/teams")
+
     @app.post("/org/<slug>/e/<event_slug>/start-judging")
     @login_required
     def org_start_judging(slug, event_slug):

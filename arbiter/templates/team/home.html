@@ -9,6 +9,7 @@
   <p class="lede">Your project page and submissions. Arbiter reads your code and checks your app for the judges, so make sure the
     repository and live link below are right.</p>
 </div>
+{% if team.paid_status == 'unpaid' %}<div class="flash">Your team's Arbiter fee (₹{{ (event.price_per_team_paise / 100)|int }}) isn't marked as paid yet. Pay your organizers; they mark it here.</div>{% endif %}
 {% if news %}
 <div class="panel"><h2>From the organizers</h2>
   {% for n in news %}<div style="padding:10px 0; border-top:1px solid var(--hair)"><b>{{ n.title }}</b><div class="muted" style="white-space:pre-wrap">{{ n.body }}</div></div>{% endfor %}

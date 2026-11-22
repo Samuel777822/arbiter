@@ -34,7 +34,11 @@
     <td><b>{{ t.score if t.score is not none else '—' }}</b>{% if t.deep %} <span class="small muted">deep</span>{% endif %}</td>
     <td class="small">{% if t.judges %}{{ t.judges.average }} <span class="muted">({{ t.judges.count }})</span>{% else %}—{% endif %}</td>
     {% endif %}
-    <td><a class="btn link" href="/org/{{ org.slug }}/e/{{ event.slug }}/t/{{ t.slug }}">Open</a></td>
+    <td><a class="btn link" href="/org/{{ org.slug }}/e/{{ event.slug }}/t/{{ t.slug }}">Open</a>
+      {% if event.payer == 'teams' %}<form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/t/{{ t.slug }}/paid" style="margin-top:4px">
+        <input type="hidden" name="csrf" value="{{ csrf }}">{% if t.paid_status == 'unpaid' %}<span class="pill off">Unpaid</span>
+        <button class="btn link" name="status" value="paid">Mark paid</button> <button class="btn link" name="status" value="waived">Waive</button>
+        {% else %}<span class="pill ok">{{ t.paid_status|capitalize }}</span>{% endif %}</form>{% endif %}</td>
   </tr>{% endfor %}</tbody>
 </table>
 </div>

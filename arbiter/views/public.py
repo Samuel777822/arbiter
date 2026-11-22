@@ -105,6 +105,16 @@ def register(app):
             return redirect("/welcome")
         return redirect(f"/e/{event['slug']}/join")
 
+    @app.get("/healthz")
+    def healthz():
+        g.db.value("SELECT 1 AS x")
+        return {"ok": True}
+
+    @app.errorhandler(500)
+    def server_error(e):
+        return render_template("message.html", title="Something went wrong on our side",
+                               text="It's been noted. Please try again in a minute.", back="/home"), 500
+
     @app.errorhandler(400)
     def bad_request(e):
         return render_template("message.html", title="Something was missing", text=getattr(e, "description", ""), back="/home"), 400

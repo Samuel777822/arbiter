@@ -81,7 +81,8 @@ def facts_block(repo: dict, commits: dict, build: dict, browser: dict, watch: di
 These were measured by Arbiter's own tools. They are reliable.
 Code: stack {j(repo.get('stack', []))}; AI services the code really calls: {j(repo.get('ai_services_in_code', []))};
 {repo.get('code_files', 0)} code files, about {repo.get('lines_of_code', 0)} lines, {repo.get('test_files', 0)} test files;
-secret keys committed to the repository by mistake: {repo.get('secrets_committed', 0)}.
+secret keys committed outside test files (likely real): {repo.get('secrets_committed', 0)}; key-like strings inside
+test files (usually fakes written for testing, not a concern): {repo.get('secret_like_in_tests', 0)}.
 Commits: {j({k: commits.get(k) for k in ('total', 'before_start', 'after_deadline', 'lines_before_start', 'first_commit', 'largest_commit', 'contributors', 'hours_active')})}
 Build and tests on a clean machine: {j(build) if build else 'not run'}
 The live site in a real browser: {j(browser) if browser else 'not checked'}

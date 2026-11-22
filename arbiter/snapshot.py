@@ -121,10 +121,14 @@ def facts(snap: dict) -> dict:
         stack.add("Static site (HTML/CSS/JS)")
     blob = "\n".join(code.values())
     ai = sorted(name for name, rx in AI_PATTERNS.items() if re.search(rx, blob, re.I))
-    secrets = sum(len(re.findall(rx, blob)) for rx in SECRET_PATTERNS)
     lines = sum(t.count("\n") + 1 for t in code.values())
     tests = [p for p in code if re.search(r"(^|/)(tests?|__tests__|spec)/|(^|/)test_[^/]+\.py$|_test\.(py|go)$|\.(test|spec)\.[jt]sx?$", p)]
-    return {"stack": sorted(stack), "ai_services_in_code": ai, "secrets_committed": secrets, "code_files": len(code),
+    in_tests = set(tests)
+    # Keys inside test files are usually fakes written to test secret handling: counted apart, so a team is never wrongly flagged.
+    secrets = sum(len(re.findall(rx, t)) for p, t in code.items() if p not in in_tests for rx in SECRET_PATTERNS)
+    secrets_in_tests = sum(len(re.findall(rx, t)) for p, t in code.items() if p in in_tests for rx in SECRET_PATTERNS)
+    return {"stack": sorted(stack), "ai_services_in_code": ai, "secrets_committed": secrets, "secret_like_in_tests": secrets_in_tests,
+            "code_files": len(code),
             "lines_of_code": lines, "test_files": len(tests), "extensions": dict(sorted(exts.items(), key=lambda x: -x[1])[:12]),
             "readme": next((t[:6000] for p, t in files.items() if PurePosixPath(p).name.lower() == "readme.md"), ""),
             "notes": notes}
