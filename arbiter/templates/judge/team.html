@@ -5,11 +5,11 @@
 {% block nav %}{% include "judge/_nav.html" %}{% endblock %}
 {% block content %}
 <div class="hero" style="min-height:280px">
-  <div class="over">{% if v.shortlist %}Recommended #{{ v.shortlist.rank }}{% else %}Team{% endif %}{% if v.track %} · {{ v.track.name }}{% endif %}{% if v.problem %} · {{ v.problem.code }}{% endif %}</div>
+  <div class="over">{% if v.place %}Place {{ v.place.rank }}{% if v.place.g and v.place.g.pick %} · Arbiter's pick{% elif v.report and v.report.kind == 'deep' %} · deep-reviewed{% endif %}{% else %}Team{% endif %}{% if v.track %} · {{ v.track.name }}{% endif %}{% if v.problem %} · {{ v.problem.code }}{% endif %}</div>
   <h1>{{ t.project_name or t.name }}</h1>
-  <div class="muted">{{ t.name }} · {% for m in v.members %}{{ m.name or m.email.split('@')[0] }}{{ ', ' if not loop.last }}{% endfor %}</div>
+  <div class="muted">{% if t.project_name and t.project_name != t.name %}{{ t.name }} · {% endif %}{% for m in v.members %}{{ m.name or m.email.split('@')[0] }}{{ ', ' if not loop.last }}{% endfor %}</div>
   {% if t.tagline %}<p class="accent" style="font-size:20px; margin:10px 0 0; color:var(--ink-2)">{{ t.tagline }}</p>{% endif %}
-  <div class="tbar">{% if v.report %}<b>{{ v.report.score }}</b><small>Arbiter's score</small>{% endif %}
+  <div class="tbar">{% if v.report %}<a href="#why-score" class="tbar-score"><b>{{ v.report.score }}</b><small>Arbiter's score · why</small></a>{% endif %}
     <a class="btn" href="#score">{{ 'Change your scores' if scored else 'Score this team' }}</a></div>
 </div>
 {% include "report/_report.html" %}

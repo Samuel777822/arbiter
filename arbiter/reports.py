@@ -5,12 +5,9 @@ from __future__ import annotations
 import json
 from html import escape
 
-from . import engine, teams as tm
+from . import engine, events as ev, teams as tm
 from .db import DB
 
-KIND_ORDER = ["device", "frontend", "backend", "ai", "database", "external_api", "other"]
-KIND_LABEL = {"device": "Device", "frontend": "What users see", "backend": "Server", "ai": "AI", "database": "Data",
-              "external_api": "Outside services", "other": "Other"}
 
 
 def team_view(db: DB, event: dict, team: dict) -> dict:
@@ -34,7 +31,20 @@ def team_view(db: DB, event: dict, team: dict) -> dict:
             "problem": ps, "track": tr,
             "repo": engine.get_facts(db, team["id"], "repo"), "commits": engine.get_facts(db, team["id"], "commits"),
             "build": engine.get_facts(db, team["id"], "build"), "browser": engine.get_facts(db, team["id"], "browser"),
-            "watch": engine.get_facts(db, team["id"], "watch"), "arch_svg": arch_svg(data.get("architecture") or {})}
+            "watch": engine.get_facts(db, team["id"], "watch"), "arch_svg": arch_svg(data.get("architecture") or {}),
+            "arch_links": arch_links(data.get("architecture") or {}),
+            "breakdown": score_breakdown(ev.load(db, event), data), "brief": brief_of(data),
+            "journey": journey(data, engine.get_facts(db, team["id"], "browser"), team["id"]),
+            "glossary": [g for g in data.get("glossary") or [] if isinstance(g, dict) and g.get("term")][:8],
+            "place": _place(db, event, team)}
+
+
+def _place(db: DB, event: dict, team: dict) -> dict | None:
+    from . import ranking
+    for r in ranking.order(db, event):
+        if r["team"]["id"] == team["id"]:
+            return {"rank": r["rank"], "of": None, "g": r["g"]}
+    return None
 
 
 def _pretty(ftype: str, value: str) -> str:
@@ -51,52 +61,172 @@ def _pretty(ftype: str, value: str) -> str:
     return value
 
 
+def score_breakdown(setup: dict, data: dict) -> dict:
+    """Every score Arbiter gave, in the organizer's criteria order: x/10, the weight, the points it adds to the total out of 100,
+    and why. The total is exactly engine.score_of (unscored criteria are shown but left out of the total)."""
+    by_name = {str(c.get("name", "")).strip().lower(): c for c in data.get("criteria") or [] if isinstance(c, dict)}
+    rows, total_w = [], 0.0
+    for c in setup["criteria"]:
+        hit = by_name.get(c["name"].strip().lower())
+        score = None
+        if hit is not None and c["weight"] > 0:
+            try:
+                score = max(0.0, min(10.0, float(hit.get("score", 0))))
+            except (TypeError, ValueError):
+                score = None
+        if score is not None:
+            total_w += c["weight"]
+        rows.append({"name": c["name"], "description": c["description"], "weight": c["weight"], "score": score,
+                     "reason": str((hit or {}).get("reason", "")) if hit else "Not scored by Arbiter."})
+    for r in rows:
+        r["points"] = round(100 * r["weight"] * r["score"] / 10 / total_w, 1) if r["score"] is not None and total_w else 0
+        r["out_of"] = round(100 * r["weight"] / total_w, 1) if r["score"] is not None and total_w else 0
+        r["score_txt"] = ("%g" % round(r["score"], 1)) if r["score"] is not None else "—"
+    return {"rows": rows, "total": engine.score_of(setup, data), "weights": sum(c["weight"] for c in setup["criteria"])}
+
+
+def _bullets(value) -> list[str]:
+    if isinstance(value, list):
+        return [str(v).strip() for v in value if str(v).strip()]
+    if isinstance(value, str) and value.strip():
+        return [value.strip()]
+    return []
+
+
+def brief_of(data: dict) -> dict:
+    """The four-part brief judges read first: What it is / What works / What doesn't / Ask them. From the deep review's brief,
+    else the first report's, else built from its summary, strengths and weaknesses (reports written before briefs existed)."""
+    src = data.get("judge_brief") if isinstance(data.get("judge_brief"), dict) else (data.get("brief") if isinstance(data.get("brief"), dict) else {})
+    out = {"what_it_is": _bullets(src.get("what_it_is")) or _bullets(data.get("plain_summary")),
+           "what_works": _bullets(src.get("what_works")) or _bullets(data.get("strengths")),
+           "what_doesnt": _bullets(src.get("what_doesnt")) or _bullets(data.get("weaknesses")),
+           "ask_them": (_bullets(src.get("ask_them")) or _bullets(data.get("questions")))[:3]}
+    out["old_text"] = data["judge_brief"] if isinstance(data.get("judge_brief"), str) else ""    # an older deep review's paragraphs
+    return out
+
+
+def journey(data: dict, browser: dict, team_id: str) -> list[dict]:
+    """How someone uses it, as numbered steps; the live site's screenshots sit beside the first steps where we have them."""
+    steps = [{"text": s} for s in _bullets(data.get("how_it_works"))[:8]]
+    shots = [(v, f"/screens/{team_id}/{v}") for v in ("desktop", "mobile") if (browser.get("screens") or {}).get(v)]
+    for step, (view, url) in zip(steps, shots):
+        step.update(shot=url, view=view)
+    return steps
+
+
+LAYERS = [("user", "People using it"), ("frontend", "What users see"), ("backend", "Server"), ("data", "Data, AI and outside services")]
+LAYER_OF = {"device": "user", "frontend": "frontend", "backend": "backend", "database": "data", "ai": "data", "external_api": "data",
+            "other": "data"}
+KIND_WORD = {"device": "device", "frontend": "app", "backend": "server", "ai": "AI", "database": "database", "external_api": "outside service",
+             "other": ""}
+
+
+def _wrap(text: str, width: int, lines: int = 2) -> list[str]:
+    words, out, cur = str(text).split(), [], ""
+    for w in words:
+        if len(cur) + len(w) + (1 if cur else 0) <= width:
+            cur = f"{cur} {w}".strip()
+        else:
+            if cur:
+                out.append(cur)
+            cur = w[:width]
+        if len(out) == lines:
+            break
+    if cur and len(out) < lines:
+        out.append(cur)
+    if len(out) == lines and len(" ".join(words)) > len(" ".join(out)):
+        out[-1] = out[-1][:max(1, width - 1)].rstrip() + "…"
+    return out
+
+
 def arch_svg(arch: dict) -> str:
-    """Boxes in columns by kind (what users see → server → AI / data → outside services), arrows for the links."""
-    comps = [c for c in (arch.get("components") or []) if isinstance(c, dict)][:12]
+    """Top to bottom, in layers: people → what they see → the server → data, AI and outside services. At most 3 boxes a row
+    (more wrap onto the next row), names wrapped onto two lines, arrows only downwards or sideways, so labels never overlap and it
+    stays readable on a phone (360 wide, scaled to fit)."""
+    comps = [c for c in (arch.get("components") or []) if isinstance(c, dict) and c.get("name")][:12]
     if not comps:
         return ""
-    cols: dict[str, list] = {}
+    by_layer: dict[str, list] = {}
     for c in comps:
-        kind = c.get("kind") if c.get("kind") in KIND_ORDER else "other"
-        cols.setdefault(kind, []).append(c)
-    order = [k for k in KIND_ORDER if k in cols]
-    bw, bh, gx, gy = 150, 50, 56, 22
-    pos = {}
-    height = max(len(v) for v in cols.values()) * (bh + gy) + 30
-    width = len(order) * (bw + gx) - gx + 20
-    parts = []
-    for ci, kind in enumerate(order):
-        x = 10 + ci * (bw + gx)
-        parts.append(f'<text x="{x + bw / 2}" y="14" text-anchor="middle" font-family="Inter" font-size="10.5" fill="#8E7F72" '
-                     f'letter-spacing="1.5">{escape(KIND_LABEL[kind].upper())}</text>')
-        for ri, c in enumerate(cols[kind]):
-            y = 26 + ri * (bh + gy)
-            pos[str(c.get("id"))] = (x, y)
-            name, tech = escape(str(c.get("name", ""))[:22]), escape(str(c.get("tech", ""))[:24])
-            parts.append(f'<rect x="{x}" y="{y}" width="{bw}" height="{bh}" rx="10" fill="rgba(255,255,255,.7)" stroke="#D6CABA"/>'
-                         f'<text x="{x + bw / 2}" y="{y + 21}" text-anchor="middle" font-family="Inter" font-size="13" font-weight="600" fill="#2E2520">{name}</text>'
-                         f'<text x="{x + bw / 2}" y="{y + 38}" text-anchor="middle" font-family="Inter" font-size="11" fill="#8E7F72">{tech}</text>')
+        by_layer.setdefault(LAYER_OF.get(c.get("kind"), "data"), []).append(c)
+    if "user" not in by_layer:
+        by_layer["user"] = [{"id": "__user", "name": "Visitors", "kind": "device", "tech": "phone or computer"}]
+    W, per_row, bw, bh, gap_x, row_gap, head = 360, 3, 110, 58, 15, 46, 18
+    parts, pos, y = [], {}, 8
+    layer_index = {}
+    for li, (key, label) in enumerate(LAYERS):
+        items = by_layer.get(key) or []
+        if not items:
+            continue
+        parts.append(f'<rect x="0" y="{y}" width="{len(label) * 7.4 + 6:.0f}" height="15" rx="3" fill="#FCFAF6"/>'
+                     f'<text x="3" y="{y + 11}" font-family="Inter" font-size="9.5" fill="#8E7F72" '
+                     f'letter-spacing="1.4">{escape(label.upper())}</text>')
+        y += head
+        for start in range(0, len(items), per_row):
+            row = items[start:start + per_row]
+            total = len(row) * bw + (len(row) - 1) * gap_x
+            x0 = (W - total) / 2
+            for i, c in enumerate(row):
+                x = x0 + i * (bw + gap_x)
+                pos[str(c.get("id"))] = (x, y)
+                layer_index[str(c.get("id"))] = li
+                name = _wrap(c.get("name", ""), 14)
+                tech = _wrap(c.get("tech", "") or KIND_WORD.get(c.get("kind"), ""), 17, 1)
+                fill = "#F3E6E1" if key == "user" else "#FFFDF9"
+                parts.append(f'<rect x="{x}" y="{y}" width="{bw}" height="{bh}" rx="10" fill="{fill}" stroke="#D6CABA"/>')
+                ty = y + (19 if len(name) == 2 else 25)
+                for line in name:
+                    parts.append(f'<text x="{x + bw / 2}" y="{ty}" text-anchor="middle" font-family="Inter" font-size="12.5" font-weight="600" fill="#2E2520">{escape(line)}</text>')
+                    ty += 15
+                for line in tech:
+                    parts.append(f'<text x="{x + bw / 2}" y="{y + bh - 8}" text-anchor="middle" font-family="Inter" font-size="10.5" fill="#8E7F72">{escape(line)}</text>')
+            y += bh + 14
+        y += row_gap - 14
+    height = y - row_gap + 22
+    links = [lk for lk in (arch.get("links") or []) if isinstance(lk, dict)][:20]
+    if not links:                                                   # no links given: each layer talks to the next one
+        ordered = [str(c.get("id")) for key, _ in LAYERS for c in by_layer.get(key) or []]
+        for a in ordered:
+            nxt = [b for b in ordered if layer_index[b] == next((layer_index[o] for o in ordered if layer_index[o] > layer_index[a]), -1)]
+            links += [{"from": a, "to": b} for b in nxt]
+    elif "__user" in pos:
+        links = [{"from": "__user", "to": str(c.get("id"))} for c in by_layer.get("frontend") or []] + links
     arrows = []
-    for link in (arch.get("links") or [])[:20]:
-        a, b = pos.get(str(link.get("from"))), pos.get(str(link.get("to")))
+    for lk in links:
+        a, b = pos.get(str(lk.get("from"))), pos.get(str(lk.get("to")))
         if not a or not b or a == b:
             continue
-        (x1, y1), (x2, y2) = a, b
-        if x2 > x1:
-            sx, sy, ex, ey = x1 + bw, y1 + bh / 2, x2 - 4, y2 + bh / 2
-        elif x2 < x1:
-            sx, sy, ex, ey = x1, y1 + bh / 2, x2 + bw + 4, y2 + bh / 2
+        if b[1] < a[1]:                                             # drawn downwards: the arrow points back up
+            a, b, back = b, a, True
         else:
-            sx, sy, ex, ey = x1 + bw / 2, y1 + bh, x2 + bw / 2, y2 - 4
-        mx = (sx + ex) / 2
-        arrows.append(f'<path d="M{sx} {sy} C{mx} {sy}, {mx} {ey}, {ex} {ey}" fill="none" stroke="#A8998A" stroke-width="1.3" marker-end="url(#ah)"/>')
-        if link.get("label"):
-            arrows.append(f'<text x="{mx}" y="{(sy + ey) / 2 - 5}" text-anchor="middle" font-family="Inter" font-size="10.5" fill="#7A3B33">'
-                          f'{escape(str(link["label"])[:26])}</text>')
-    return (f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="How it is built" style="max-width:{width}px">'
-            '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
-            '<path d="M0 0L10 5L0 10z" fill="#A8998A"/></marker></defs>' + "".join(arrows) + "".join(parts) + "</svg>")
+            back = False
+        (x1, y1), (x2, y2) = a, b
+        if y1 == y2:                                                # side by side
+            left, right = (a, b) if x1 < x2 else (b, a)
+            sx, sy, ex, ey = left[0] + bw, left[1] + bh / 2, right[0], right[1] + bh / 2
+            d = f"M{sx} {sy} L{ex} {ey}"
+        else:
+            sx, sy, ex, ey = x1 + bw / 2, y1 + bh, x2 + bw / 2, y2
+            my = (sy + ey) / 2
+            d = f"M{sx} {sy} C{sx} {my}, {ex} {my}, {ex} {ey - 3}"
+        marker = ' marker-start="url(#ahs)"' if back else ' marker-end="url(#ah)"'
+        arrows.append(f'<path d="{d}" fill="none" stroke="#A8998A" stroke-width="1.3"{marker}/>')
+
+    return (f'<svg viewBox="0 0 {W} {height:.0f}" role="img" aria-label="How it is built, from the people using it down to its data" '
+            f'style="max-width:500px; margin:0 auto">'
+            '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#A8998A"/></marker>'
+            '<marker id="ahs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0L0 5L10 10z" fill="#A8998A"/></marker></defs>'
+            + "".join(arrows) + "".join(parts) + "</svg>")
+
+
+def arch_links(arch: dict) -> list[str]:
+    """What each arrow means, in words under the diagram (labels on the drawing itself overlapped)."""
+    names = {str(c.get("id")): str(c.get("name", "")) for c in arch.get("components") or [] if isinstance(c, dict)}
+    out = []
+    for lk in (arch.get("links") or [])[:20]:
+        if isinstance(lk, dict) and names.get(str(lk.get("from"))) and names.get(str(lk.get("to"))):
+            out.append(f"{names[str(lk['from'])]} → {names[str(lk['to'])]}" + (f": {lk['label']}" if lk.get("label") else ""))
+    return out
 
 
 def can_view_team(db: DB, user_id: str, team: dict) -> bool:
@@ -137,3 +267,21 @@ def all_teams(db: DB, event: dict, q: str = "") -> list[dict]:
         rows.append({**t, "score": (rep or {}).get("score"), "kind": (rep or {}).get("kind"), "summary": data.get("plain_summary", ""),
                      "flags": [f for f in data.get("flags") or [] if f.get("severity") == "warn"]})
     return sorted(rows, key=lambda r: -(r["score"] if r["score"] is not None else -1))
+
+
+def room(db: DB, event: dict) -> dict:
+    """Everything the judging room lists, light enough for 200 teams: each team's place, score, summary, the score breakdown,
+    the four-part brief and its flags, split into the three tiers (Arbiter's top K, the deep-reviewed top N, everyone else)."""
+    from . import ranking
+    setup = ev.load(db, event)
+    t = ranking.tiers(db, event)
+    for r in t["all"]:
+        data = (r["report"] or {}).get("data") or {}
+        r["score"] = (r["report"] or {}).get("score")
+        r["kind"] = (r["report"] or {}).get("kind")
+        r["brief"] = brief_of(data)
+        r["summary"] = ranking.summary_of(r["report"])
+        r["breakdown"] = score_breakdown(setup, data) if r["report"] else None
+        r["flags"] = [f for f in data.get("flags") or [] if isinstance(f, dict) and f.get("severity") == "warn"]
+    t["total"] = len(t["all"])
+    return t

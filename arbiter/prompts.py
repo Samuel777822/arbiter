@@ -22,8 +22,11 @@ evidence-based facts so they can decide quickly and fairly. Follow these rules s
    invent files, functions, numbers or features, and never assume something works because the team says so.
 3. Be fair and kind. Report facts, not accusations: write "no call to any AI service was found in the code", not "they lied".
 4. Judge against THIS hackathon's rulebook below, not a generic standard. Different hackathons value different things.
-5. Write plain English a busy, possibly non-technical judge understands at once. If you must use a technical word, explain it
-   in a few words. Short sentences.
+5. Write for a busy judge who knows NOTHING about the project's topic or its technology. Plain English, short sentences.
+   Every name, reference or term the judge may not know gets a few words of explanation in brackets the first time it appears,
+   for example "John 3 (a chapter of the Gospel of John, in the Bible)", "an API (a way for one program to ask another for
+   data)", "Firebase (Google's ready-made database service)". Prefer short bullets to paragraphs: one fact per bullet, at most
+   20 words.
 6. Reply with ONLY the JSON object requested. No markdown, no commentary."""
 
 
@@ -91,17 +94,21 @@ Notes taken while watching the team during the event: {(watch or {}).get('notes'
 
 
 REPORT_SHAPE = """{
-  "plain_summary": "Two sentences a non-technical judge understands at once: what it is, and whether it works.",
-  "questions": ["Exactly 3 questions for the judges to ask this team: aimed at what you could not confirm or the weakest points, specific, answerable in one minute."],
+  "plain_summary": "Two short sentences a judge who knows nothing about the topic understands at once: what it is, and whether it works.",
+  "questions": ["Exactly 3 questions for the judges to ask this team: aimed at what you could not confirm or the weakest points, specific, answerable in one minute, in plain words."],
+  "brief": {"what_it_is": ["2-3 bullets: the problem, who it is for, what it does. Explain any topic word."],
+            "what_works": ["2-4 bullets: what really works, each with its evidence (a file, a test, a screenshot)."],
+            "what_doesnt": ["1-4 bullets: what is missing, broken or not as claimed, kindly and factually."]},
+  "glossary": [{"term": "A word from this report a non-expert may not know", "meaning": "Its meaning in under 15 words."}],
   "what_it_does": "3-5 short sentences: the problem, the solution, what a user actually does with it.",
   "who_it_is_for": "One sentence.",
-  "how_it_works": ["The user's journey in 3-6 short steps, as seen in the code and the app."],
+  "how_it_works": ["The user's journey in 3-6 short steps, each starting with what the user does, e.g. 'Opens the site and types a verse'. Seen in the code and the app."],
   "architecture": {"components": [{"id": "c1", "name": "Web app", "kind": "frontend|backend|database|ai|external_api|device|other", "tech": "React"}],
-                   "links": [{"from": "c1", "to": "c2", "label": "sends photos"}]},
+                   "links": [{"from": "c1", "to": "c2", "label": "sends photos (2-3 words)"}]},
   "techniques": [{"name": "What was built or used, e.g. 'On-device image model'", "where": "path/to/file", "note": "Why it matters and how well it is done."}],
   "claims": [{"claim": "What the team says (short)", "source": "the field or README", "verdict": "confirmed|partly|not_found|contradicted", "evidence": "What in the code/app shows it."}],
   "checks": [{"title": "Plain sentence of what was checked, e.g. 'The live site opens and the main flow works'", "criterion": "exact criterion name, or ''", "verdict": "pass|partial|fail|not_applicable", "evidence": "file / commit / test / screenshot and what it shows", "confidence": "high|medium|low"}],
-  "criteria": [{"name": "exact criterion name from the rulebook", "score": 0, "reason": "One sentence with the evidence."}],
+  "criteria": [{"name": "exact criterion name from the rulebook", "score": 0, "reason": "One line, under 20 words, with the evidence."}],
   "rules": [{"rule": "Rule from the rulebook", "verdict": "ok|concern|unknown", "evidence": "..."}],
   "flags": [{"kind": "prior_code|claim_mismatch|secrets|not_working|missing_repo|plagiarism_risk|prompt_injection|other", "detail": "A fact, in a kind tone.", "severity": "info|warn"}],
   "strengths": ["Up to 3, specific."],
@@ -228,9 +235,12 @@ minutes before meeting the team, so make it clear, specific and useful. """ + SC
 </code>
 
 Reply with the same JSON shape as the first report, plus two keys that come FIRST in your JSON, before the rest:
-  "judge_brief": "4-6 short paragraphs: what it is, what really works (with evidence), how it is built, what is impressive, what is
-                   doubtful, and what to probe in the pitch.",
+  "judge_brief": {{"what_it_is": ["2-3 bullets"], "what_works": ["2-4 bullets, each with its evidence"],
+                  "what_doesnt": ["1-4 bullets"], "ask_them": ["3 questions to probe in the pitch"]}},
   "corrections": ["What you changed from the first report and why (empty if nothing)."]
+The brief is read in under five minutes by a judge who knows nothing about the topic or the technology: bullets of at most 20
+words, every unfamiliar term explained in brackets, under 220 words in all. Keep your full, careful review of every check,
+claim and flag in the rest of the JSON.
 Shape:
 {REPORT_SHAPE}"""
     return system, user

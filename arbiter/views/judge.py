@@ -29,7 +29,8 @@ def register(app):
     @login_required
     def judge_home(slug):
         event = room(slug)
-        return render_template("judge/home.html", event=event, o=reports.overview(g.db, event), scored=my_scored(event), tab="home")
+        return render_template("judge/home.html", event=event, o=reports.overview(g.db, event), room=reports.room(g.db, event),
+                               scored=my_scored(event), tab="home")
 
     @app.get("/judge/<slug>/teams")
     @login_required

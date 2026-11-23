@@ -1,4 +1,5 @@
-{# One team's report, shared by the judging room and the organizer views. Expects v (reports.team_view). #}
+{# One team's report, shared by the judging room and the organizer views. Expects v (reports.team_view).
+   Order: the score and why → the five-minute brief → how someone uses it → how it is built → worth knowing → evidence (folded). #}
 {% set r = v.r %}
 {% set word = {'pass':'Passed','partial':'Partly','fail':'Not passed','not_applicable':'Not checked',
                'confirmed':'Confirmed','partly':'Partly','not_found':'Not found','contradicted':'Contradicted',
@@ -6,47 +7,78 @@
 {% if not v.report %}
 <div class="panel empty"><h3>No report yet</h3><p>Arbiter writes the report after the deadline.</p></div>
 {% else %}
-{% if r.judge_brief %}
-<div class="panel"><h2>In five minutes</h2><p class="hint">The deep review, written for you before you meet the team.</p>
-  <div class="brief">{% for para in r.judge_brief.split('\n') if para.strip() %}<p>{{ para }}</p>{% endfor %}</div></div>
-{% else %}
-<div class="panel"><h2>In short</h2><div class="brief"><p>{{ r.plain_summary }}</p>{% if r.what_it_does %}<p style="font-size:17px">{{ r.what_it_does }}</p>{% endif %}</div></div>
+{% set b = v.brief %}
+
+<div class="panel" id="why-score">
+  <div class="score-head"><h2>Arbiter's score</h2><span class="total"><b>{{ v.breakdown.total }}</b><small>out of 100</small></span></div>
+  <p class="hint">Each part is scored out of 10. Its weight is how much it counts; the points add up to the total.</p>
+  <ul class="sb">{% for c in v.breakdown.rows %}
+    <li><div class="sb-top"><b>{{ c.name }}</b><span class="sb-num">{{ c.score_txt }}<small>/10</small></span></div>
+      <div class="sb-bar" aria-hidden="true"><i style="width:{{ ((c.score or 0) * 10)|round|int }}%"></i></div>
+      <div class="sb-why">{{ c.reason }}</div>
+      <div class="sb-w">weight {{ c.weight }}{% if c.score is not none %} · adds <b>{{ '%g'|format(c.points) }}</b> of {{ '%g'|format(c.out_of) }} points{% endif %}</div></li>{% endfor %}
+  </ul>
+  <p class="small muted" style="margin:10px 0 0">Total: {% for c in v.breakdown.rows if c.score is not none %}{{ '%g'|format(c.points) }}{{ ' + ' if not loop.last }}{% endfor %} = <b>{{ v.breakdown.total }}</b>.
+    A recommendation only; your scores decide.</p>
+</div>
+
+<div class="panel">
+  <h2>In five minutes</h2>
+  <p class="hint">{% if v.report.kind == 'deep' %}From the deep review, written for you before you meet the team.{% else %}From Arbiter's report on this team.{% endif %}</p>
+  <div class="brief4">
+    <section><h3>What it is</h3><ul>{% for x in b.what_it_is %}<li>{{ x }}</li>{% endfor %}</ul></section>
+    <section class="good"><h3>What works</h3><ul>{% for x in b.what_works %}<li>{{ x }}</li>{% else %}<li class="muted">Nothing confirmed yet.</li>{% endfor %}</ul></section>
+    <section class="bad"><h3>What doesn't</h3><ul>{% for x in b.what_doesnt %}<li>{{ x }}</li>{% else %}<li class="muted">Nothing found.</li>{% endfor %}</ul></section>
+    <section class="askit"><h3>Ask them</h3><ol class="ask">{% for q in b.ask_them %}<li>{{ q }}</li>{% endfor %}</ol></section>
+  </div>
+  {% if v.glossary %}<div class="gloss"><h3>Words explained</h3><dl>{% for gl in v.glossary %}<dt>{{ gl.term }}</dt><dd>{{ gl.meaning }}</dd>{% endfor %}</dl></div>{% endif %}
+</div>
+
+{% if v.journey %}
+<div class="panel"><h2>How someone uses it</h2><p class="hint">Step by step, as seen in the code{% if v.browser.screens %} and on the live site{% endif %}.</p>
+  <ol class="journey">{% for s in v.journey %}<li><span class="jn">{{ loop.index }}</span><div><p>{{ s.text }}</p>
+    {% if s.shot %}<img src="{{ s.shot }}" alt="{{ 'Phone' if s.view == 'mobile' else 'Computer' }} screenshot of the live site" loading="lazy" class="jshot {{ s.view }}">{% endif %}</div></li>{% endfor %}</ol>
+  {% if v.browser.seen %}<p class="small muted" style="margin:6px 0 0">On the live site: {{ v.browser.seen.what_is_visible }} {{ v.browser.seen.notes_for_judges }}</p>{% endif %}
+</div>
+{% elif v.browser.screens %}
+<div class="panel"><h2>The live site</h2>
+  <div class="shots">{% if v.browser.screens.desktop %}<img src="/screens/{{ v.team.id }}/desktop" alt="Desktop screenshot of the live site" loading="lazy">{% endif %}
+    {% if v.browser.screens.mobile %}<img src="/screens/{{ v.team.id }}/mobile" alt="Phone screenshot of the live site" loading="lazy">{% endif %}</div></div>
 {% endif %}
 
-{% if r.questions %}
-<div class="panel"><h2>Ask them</h2><p class="hint">Aimed at what Arbiter could not confirm, or the weakest points.</p>
-  <ol class="ask">{% for q in r.questions[:3] %}<li>{{ q }}</li>{% endfor %}</ol></div>
+{% if v.arch_svg %}
+<div class="panel arch"><h2>How it is built</h2><p class="hint">From the people using it at the top, down to where its data lives.</p>{{ v.arch_svg|safe }}
+  {% if v.arch_links %}<ul class="arch-links">{% for l in v.arch_links %}<li>{{ l }}</li>{% endfor %}</ul>{% endif %}</div>
 {% endif %}
 
-{% if r.checks %}
-<div class="panel"><h2>What Arbiter checked</h2><p class="hint">Each line with its evidence.</p>
-  <ul class="checks">{% for c in r.checks %}<li><span class="state {{ c.verdict }}">{{ word.get(c.verdict, c.verdict) }}</span>
-    <span>{{ c.title }}<span class="ev">{{ c.evidence }}{% if c.confidence and c.confidence != 'high' %} · {{ c.confidence }} confidence{% endif %}</span></span></li>{% endfor %}</ul></div>
-{% endif %}
-
-{% if r.claims %}
-<div class="panel"><h2>What they said, and what the code shows</h2>
-  {% for c in r.claims %}<div class="claim"><q>{{ c.claim }}</q> <span class="state {{ c.verdict }}" style="display:inline-flex; margin-left:8px">{{ word.get(c.verdict, c.verdict) }}</span>
-    <p>{{ c.evidence }}</p></div>{% endfor %}</div>
-{% endif %}
-
-{% set warns = r.flags|selectattr('severity', 'equalto', 'warn')|list if r.flags else [] %}
 {% if r.flags %}
 <div class="panel"><h2>Worth knowing</h2><p class="hint">Facts, not accusations. The judges decide what matters.</p>
   {% for f in r.flags %}<div class="flagline"><span class="state {{ 'fail' if f.severity == 'warn' else 'na' }}"></span><span>{{ f.detail }}</span></div>{% endfor %}</div>
 {% endif %}
 
+{% if r.checks or r.claims %}
+<details class="more">
+  <summary>The evidence: {{ (r.checks or [])|length }} checks{% if r.claims %}, {{ r.claims|length }} claims{% endif %} <span>Open</span></summary>
+  <div class="more-body">
+    {% if r.checks %}<div><h3>What Arbiter checked</h3>
+      <ul class="checks">{% for c in r.checks %}<li><span class="state {{ c.verdict }}">{{ word.get(c.verdict, c.verdict) }}</span>
+        <span>{{ c.title }}<span class="ev">{{ c.evidence }}{% if c.confidence and c.confidence != 'high' %} · {{ c.confidence }} confidence{% endif %}</span></span></li>{% endfor %}</ul></div>{% endif %}
+    {% if r.claims %}<div><h3>What they said, and what the code shows</h3>
+      {% for c in r.claims %}<div class="claim"><q>{{ c.claim }}</q> <span class="state {{ c.verdict }}" style="display:inline-flex; margin-left:8px">{{ word.get(c.verdict, c.verdict) }}</span>
+        <p>{{ c.evidence }}</p></div>{% endfor %}</div>{% endif %}
+  </div>
+</details>
+{% endif %}
+
 <details class="more">
   <summary>Everything else <span>Open</span></summary>
   <div class="more-body">
-    {% if r.how_it_works %}<div><h3>How it works</h3><ol style="margin:0; padding-left:20px">{% for s in r.how_it_works %}<li>{{ s }}</li>{% endfor %}</ol></div>{% endif %}
-    {% if v.arch_svg %}<div class="arch"><h3>How it is built</h3>{{ v.arch_svg|safe }}</div>{% endif %}
+    {% if b.old_text %}<div><h3>The deep review's notes</h3><div class="brief">{% for para in b.old_text.split('\n') if para.strip() %}<p>{{ para }}</p>{% endfor %}</div></div>{% endif %}
     {% if r.techniques %}<div><h3>Notable techniques</h3>{% for t in r.techniques %}<p style="margin:0 0 8px"><b>{{ t.name }}</b>{% if t.where %} <code>{{ t.where }}</code>{% endif %}<br><span class="muted">{{ t.note }}</span></p>{% endfor %}</div>{% endif %}
     {% if v.repo.stack or v.repo.ai_services_in_code %}<div><h3>Found in the code</h3><div class="chips">
       {% for s in v.repo.stack %}<span class="chip">{{ s }}</span>{% endfor %}{% for s in v.repo.ai_services_in_code %}<span class="chip">AI: {{ s }}</span>{% endfor %}</div>
       <p class="small muted" style="margin-top:8px">{{ v.repo.code_files }} code files · about {{ v.repo.lines_of_code }} lines · {{ v.repo.test_files }} test files</p></div>{% endif %}
-    {% if v.browser.screens %}<div><h3>The live site</h3>
-      {% if v.browser.seen %}<p class="muted" style="margin-top:0">{{ v.browser.seen.what_is_visible }} {{ v.browser.seen.notes_for_judges }}</p>{% endif %}
+    {% if v.journey and v.browser.screens %}<div><h3>The live site</h3>
       <div class="shots">{% if v.browser.screens.desktop %}<img src="/screens/{{ v.team.id }}/desktop" alt="Desktop screenshot of the live site" loading="lazy">{% endif %}
         {% if v.browser.screens.mobile %}<img src="/screens/{{ v.team.id }}/mobile" alt="Phone screenshot of the live site" loading="lazy">{% endif %}</div></div>{% endif %}
     {% if v.build %}<div><h3>Build and tests on a clean machine</h3>
@@ -56,7 +88,6 @@
       {% set mx = [v.commits.per_hour|max, 1]|max %}<div class="bars">{% for n in v.commits.per_hour %}<i style="height:{{ (100 * n / mx)|round|int }}%; opacity:{{ 0.15 + 0.6 * n / mx }}" title="{{ n }}"></i>{% endfor %}</div>
       <p class="small muted">{{ v.commits.total }} commits{% if v.commits.before_start %} · {{ v.commits.before_start }} before the start ({{ v.commits.lines_before_start }} lines){% endif %}{% if v.commits.after_deadline %} · {{ v.commits.after_deadline }} after the deadline (not judged){% endif %}</p></div>{% endif %}
     {% if v.commits.contributors %}<div><h3>Who built it</h3><div class="ppl">{% for p in v.commits.contributors %}<div><span>{{ p.who }}</span><i style="--w:{{ p.share }}%"></i><em>{{ p.share }}%</em></div>{% endfor %}</div></div>{% endif %}
-    {% if r.criteria %}<div><h3>Arbiter's view per criterion</h3>{% for c in r.criteria %}<p style="margin:0 0 6px"><b>{{ c.name }}</b> · {{ c.score }}/10 <span class="muted">— {{ c.reason }}</span></p>{% endfor %}</div>{% endif %}
     {% for a in v.answers if a.rows or a.files %}<div><h3>{{ a.phase.name }}{% if a.sub and a.sub.late %} · submitted late{% endif %}</h3>
       {% for row in a.rows %}<p style="margin:0 0 10px"><b>{{ row.label }}</b><br><span style="white-space:pre-wrap">{{ row.value }}</span></p>{% endfor %}
       {% for f in a.files %}<p><a href="/files/{{ f.id }}">{{ f.filename }}</a></p>{% endfor %}</div>{% endfor %}

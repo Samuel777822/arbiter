@@ -570,8 +570,10 @@ def job_deep(db: DB, job: dict) -> None:
     files, omitted = _code(team, repo, DEEP_CODE_CHARS)
     system, user = prompts.deep_prompt(rb, tb, fb, (first or {}).get("data", {}), files, omitted)
     out = ai.call(db, event=event, team_id=team["id"], step="deep", role="deep", system=system, user=user, max_tokens=16000,
-                  demo=lambda: {**(first or {}).get("data", {}), "judge_brief": "Demo mode: the deep review was not run by a model.",
-                                "corrections": []})
+                  demo=lambda: {**(first or {}).get("data", {}), "corrections": [], "judge_brief": {
+                      **((first or {}).get("data", {}).get("brief") or {}),
+                      "what_doesnt": (((first or {}).get("data", {}).get("brief") or {}).get("what_doesnt") or [])
+                      + ["Demo mode: the deep review was not run by a model."]}})
     save_report(db, event, setup, team, "deep", out["data"], out["model"])
     if not db.one("SELECT 1 AS x FROM shortlist s WHERE s.event_id = ? AND NOT EXISTS "
                   "(SELECT 1 FROM reports r WHERE r.team_id = s.team_id AND r.kind = 'deep')", (event["id"],)):
@@ -641,9 +643,16 @@ def demo_report(db: DB, setup: dict, team: dict) -> dict:
         flags.append({"kind": "prior_code", "detail": f"{commits['lines_before_start']} lines were committed before the start.", "severity": "warn"})
     if repo.get("secrets_committed"):
         flags.append({"kind": "secrets", "detail": "A secret key appears to be committed in the repository.", "severity": "warn"})
-    return {"plain_summary": f"{team.get('project_name') or team['name']}: {team.get('tagline') or 'a hackathon project'}. (Demo report.)",
+    name = team.get('project_name') or team['name']
+    return {"plain_summary": f"{name}: {team.get('tagline') or 'a hackathon project'}. (Demo report.)",
+            "brief": {"what_it_is": [f"{name}: {team.get('tagline') or 'a hackathon project'}."],
+                      "what_works": (["The code builds and its tests pass."] if build.get("passed") else [])
+                      + (["The live site opens."] if browser.get("ok") else []),
+                      "what_doesnt": [f["detail"] for f in flags] or ["Demo mode: no AI model read the code."]},
+            "glossary": [],
             "what_it_does": team.get("own_idea") or team.get("tagline") or "", "who_it_is_for": "",
-            "how_it_works": [], "architecture": {"components": [{"id": f"c{i}", "name": s, "kind": "other", "tech": s}
+            "how_it_works": ["Opens the live site.", "Uses the main feature.", "Sees the result."] if browser.get("ok") else [],
+            "architecture": {"components": [{"id": f"c{i}", "name": s, "kind": "other", "tech": s}
                                                                  for i, s in enumerate(repo.get("stack", [])[:5])], "links": []},
             "techniques": [], "claims": [], "checks": [
                 {"title": "The code builds and its tests pass", "criterion": "", "verdict": "pass" if build.get("passed") else ("fail" if build.get("ran") else "not_applicable"),

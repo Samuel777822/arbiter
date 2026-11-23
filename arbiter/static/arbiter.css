@@ -232,3 +232,84 @@ details.more summary span{font-family:var(--sans); font-size:13px; font-weight:4
 .gcard .body{padding:16px 18px}
 .gcard b{font-family:var(--serif); font-size:21px; font-weight:600; display:block}
 .award{display:inline-block; font-size:11.5px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:#7A5A1E; background:#F6EBD3; border:1px solid #E6D3A8; border-radius:20px; padding:2px 10px; margin:6px 6px 0 0}
+
+/* ---------- the score, and why (24 Nov) ---------- */
+.score-head{display:flex; justify-content:space-between; align-items:baseline; gap:12px}
+.score-head .total b{font-family:var(--serif); font-size:44px; font-weight:600; color:var(--wine); line-height:1}
+.score-head .total small{font-size:12px; color:var(--muted); margin-left:6px}
+.sb{list-style:none; margin:0; padding:0}
+.sb li{padding:12px 0; border-top:1px solid var(--hair)}
+.sb li:first-child{border-top:0}
+.sb-top{display:flex; justify-content:space-between; align-items:baseline; gap:12px}
+.sb-top b{font-weight:600; font-size:14.5px}
+.sb-num{font-family:var(--serif); font-weight:600; font-size:22px; color:var(--ink); white-space:nowrap}
+.sb-num small{font-family:var(--sans); font-size:12px; color:var(--muted); font-weight:400}
+.sb-bar{height:5px; border-radius:3px; background:var(--paper-deep); margin:6px 0 7px; overflow:hidden}
+.sb-bar i{display:block; height:100%; background:var(--wine); opacity:.7; border-radius:3px}
+.sb-why{font-size:14px; color:var(--ink-2); line-height:1.5}
+.sb-w{font-size:12px; color:var(--muted); margin-top:3px}
+.sb.compact li{padding:8px 0} .sb.compact .sb-num{font-size:18px} .sb.compact .sb-why{font-size:13px}
+
+/* the five-minute brief, in four parts */
+.brief4{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+.brief4 section{background:rgba(255,255,255,.55); border:1px solid var(--hair); border-radius:12px; padding:14px 18px}
+.brief4 h3{font-family:var(--sans); font-size:11px; letter-spacing:.18em; text-transform:uppercase; color:var(--muted); font-weight:600; margin:0 0 8px}
+.brief4 .good h3{color:var(--pass)} .brief4 .bad h3{color:var(--fail)} .brief4 .askit h3{color:var(--wine)}
+.brief4 ul{margin:0; padding-left:18px} .brief4 li{margin:0 0 6px; line-height:1.5; font-size:14.5px}
+.brief4 .ask li{font-size:14.5px; padding:6px 0; grid-template-columns:30px 1fr} .brief4 .ask li::before{font-size:16px}
+.brief4.compact{margin-top:12px} .brief4.compact section{padding:10px 14px} .brief4.compact li{font-size:13.5px}
+.gloss{margin-top:18px} .gloss h3{font-family:var(--sans); font-size:11px; letter-spacing:.18em; text-transform:uppercase; color:var(--muted); font-weight:600; margin:0 0 8px}
+.gloss dl{display:grid; grid-template-columns:max-content 1fr; gap:6px 16px; margin:0; font-size:14px}
+.gloss dt{font-weight:600} .gloss dd{margin:0; color:var(--ink-2)}
+
+/* how someone uses it: numbered steps, with the live site beside the first ones */
+.journey{list-style:none; margin:0; padding:0; display:grid; gap:4px}
+.journey li{display:grid; grid-template-columns:38px 1fr; gap:14px; align-items:start; padding:10px 0; position:relative}
+.journey li:not(:last-child)::after{content:""; position:absolute; left:18px; top:44px; bottom:-6px; width:1px; background:var(--line)}
+.jn{width:32px; height:32px; border-radius:50%; display:grid; place-items:center; font-family:var(--serif); font-weight:700; font-size:17px;
+ background:var(--wine); color:#FBF3EF}
+.journey p{margin:5px 0 0; font-size:15px}
+.jshot{display:block; margin-top:10px; border:1px solid var(--line); border-radius:10px; box-shadow:var(--shadow); width:100%; max-width:400px}
+.jshot.mobile{max-width:150px}
+
+/* the judging room: every team, ranked, each a row that folds open */
+.tier-head{display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap; margin:26px 0 8px}
+.tier{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden}
+.tier.picks-tier{border-color:#D9C2BB; box-shadow:0 0 0 3px rgba(122,59,51,.06), var(--shadow)}
+.tier.deep-tier{background:rgba(255,253,250,.92)}
+details.trow + details.trow{border-top:1px solid var(--hair)}
+details.trow > summary{list-style:none; cursor:pointer; display:grid; grid-template-columns:44px 1fr auto; gap:16px; align-items:center; padding:16px 22px}
+details.trow > summary::-webkit-details-marker{display:none}
+details.trow > summary:hover{background:rgba(255,255,255,.6)}
+details.trow[open] > summary{background:rgba(255,255,255,.55)}
+.rk{font-family:var(--serif); font-weight:700; font-size:22px; color:var(--wine); text-align:center}
+.trow.top .rk{width:38px; height:38px; border-radius:50%; display:grid; place-items:center; background:var(--wine); color:#FBF3EF; font-size:19px; justify-self:center}
+.tmain b{font-family:var(--serif); font-weight:600; font-size:21px; line-height:1.15}
+.tags{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px}
+.tag{font-style:normal; font-size:11.5px; padding:1px 9px; border-radius:20px; background:rgba(233,225,213,.7); color:var(--ink-2)}
+.tag.deep{background:var(--wine-soft); color:var(--wine)} .tag.ok{background:#E8EEE3; color:var(--pass)} .tag.warn{background:#F5E3DF; color:var(--fail)}
+.tscore{text-align:right; white-space:nowrap}
+.tscore b{display:block; font-family:var(--serif); font-size:28px; font-weight:600; line-height:1}
+.tscore small{font-size:11px; color:var(--muted)}
+.tscore::after{content:"Open ▾"; display:block; font-size:11.5px; color:var(--faint); margin-top:4px}
+details.trow[open] .tscore::after{content:"Close ▴"}
+.tbody{padding:4px 22px 20px 82px; animation:rise .3s ease both}
+.tact{display:flex; flex-wrap:wrap; gap:12px 18px; align-items:center; margin-top:16px}
+.move{display:inline-flex; gap:8px; align-items:center; font-size:13px; color:var(--muted)}
+.move input{width:76px; padding:8px 10px} .move .btn.quiet{padding:8px 14px}
+.tbar-score{display:inline-flex; align-items:center; gap:14px; text-decoration:none}
+@media (max-width:900px){
+ .brief4{grid-template-columns:1fr}
+ details.trow > summary{grid-template-columns:30px 1fr auto; gap:10px; padding:14px 14px}
+ .tmain b{font-size:19px} .tscore b{font-size:24px} .rk{font-size:19px}
+ .trow.top .rk{width:30px; height:30px; font-size:16px}
+ .tbody{padding:4px 14px 18px}
+ .gloss dl{grid-template-columns:1fr} .gloss dd{margin-bottom:6px}
+}
+.trow .why{display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+details.trow[open] .why{-webkit-line-clamp:unset; display:block}
+/* the sidebar stays in view on wide screens, so Sign out is always there */
+@media (min-width:901px){ .side{position:sticky; top:24px; height:calc(100vh - 48px); overflow-y:auto} }
+.arch-links{margin:14px auto 0; max-width:560px; padding-left:18px; font-size:13.5px; color:var(--ink-2); columns:2; column-gap:28px}
+.arch-links li{margin:0 0 5px; break-inside:avoid}
+@media (max-width:900px){ .arch-links{columns:1} }

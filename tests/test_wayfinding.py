@@ -68,7 +68,7 @@ def test_every_page_has_a_sketch_a_way_back_and_says_whose_view_it_is(app, monke
     for t in ("2026-12-06T09:20", "2026-12-06T09:22", "2026-12-06T09:24"):
         run_all(t, rounds=40)
     team = one("SELECT * FROM teams WHERE project_name = 'FarmAssist'")
-    org_pages = {f"/org/{org['slug']}": None, f"/org/{org['slug']}/judges": "Your hackathons",
+    org_pages = {f"/org/{org['slug']}": "Your roles", f"/org/{org['slug']}/judges": "Your hackathons",
                  f"/org/{org['slug']}/e/{slug}/setup": "Your hackathons", f"/org/{org['slug']}/e/{slug}/setup/rounds": "Setup overview",
                  f"/org/{org['slug']}/e/{slug}/teams": "Your hackathons", f"/org/{org['slug']}/e/{slug}/t/{team['slug']}": "All teams",
                  f"/org/{org['slug']}/e/{slug}/results": "All teams"}
@@ -83,7 +83,7 @@ def test_every_page_has_a_sketch_a_way_back_and_says_whose_view_it_is(app, monke
     page = judge.get(f"/judge/{slug}").get_data(as_text=True)
     assert "Judge view" in page and "How judging works" in page and "art/angel-relief.webp" in page
     page = judge.get(f"/judge/{slug}/t/{team['slug']}").get_data(as_text=True)
-    assert "Judge view" in page and "Recommended teams" in page and f'href="/judge/{slug}"' in page and "art/guardian.webp" in page
+    assert "Judge view" in page and "The ranking" in page and f'href="/judge/{slug}#team-{team['slug']}"' in page and "art/guardian.webp" in page
     for url in ("/", "/login"):
         assert 'class="page-art' in app.test_client().get(url).get_data(as_text=True)
 

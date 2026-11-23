@@ -2,47 +2,83 @@
 {% block title %}Judging room · {{ event.name }}{% endblock %}
 {% block subtitle %}the judging room{% endblock %}
 {% block nav %}{% include "judge/_nav.html" %}{% endblock %}
+{% macro trow(r, top=false) %}{% set t = r.team %}
+<details class="trow{{ ' top' if top }}" id="team-{{ t.slug }}">
+  <summary>
+    <span class="rk">{{ r.rank }}</span>
+    <span class="tmain"><b>{{ t.project_name or t.name }}</b>{% if t.project_name and t.project_name != t.name %} <span class="pmeta">· {{ t.name }}</span>{% endif %}
+      <span class="why">{{ r.summary or 'Report not written yet.' }}</span>
+      <span class="tags">{% if r.kind == 'deep' %}<i class="tag deep">Deep-reviewed</i>{% endif %}{% if t.id in scored %}<i class="tag ok">Scored by you</i>{% endif %}
+        {% if r.flags %}<i class="tag warn">{{ r.flags|length }} to look at</i>{% endif %}{% if r.g and r.g.moved_by %}<i class="tag">Moved by {{ r.g.moved_by.split('@')[0] }}</i>{% endif %}</span></span>
+    <span class="tscore"><b>{{ r.score if r.score is not none else '—' }}</b><small>of 100</small></span>
+  </summary>
+  <div class="tbody">
+    {% if r.breakdown %}<ul class="sb compact">{% for c in r.breakdown.rows %}
+      <li><div class="sb-top"><b>{{ c.name }}</b><span class="sb-num">{{ c.score_txt }}<small>/10</small></span></div>
+        <div class="sb-bar" aria-hidden="true"><i style="width:{{ ((c.score or 0) * 10)|round|int }}%"></i></div>
+        <div class="sb-why">{{ c.reason }} <span class="muted">· weight {{ c.weight }}{% if c.score is not none %}, {{ '%g'|format(c.points) }} pts{% endif %}</span></div></li>{% endfor %}</ul>{% endif %}
+    <div class="brief4 compact">
+      <section class="good"><h3>What works</h3><ul>{% for x in r.brief.what_works[:3] %}<li>{{ x }}</li>{% else %}<li class="muted">Nothing confirmed yet.</li>{% endfor %}</ul></section>
+      <section class="bad"><h3>What doesn't</h3><ul>{% for x in r.brief.what_doesnt[:3] %}<li>{{ x }}</li>{% else %}<li class="muted">Nothing found.</li>{% endfor %}</ul></section>
+    </div>
+    <div class="tact">
+      <a class="btn" href="/judge/{{ event.slug }}/t/{{ t.slug }}">Open the full report{{ ' and score it' if t.id not in scored }}</a>
+      {% if event.status not in ('results', 'closed') %}
+      <form method="post" action="/judge/{{ event.slug }}/move" class="move"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="team_id" value="{{ t.id }}">
+        <label for="to-{{ t.slug }}">Move to place</label><input id="to-{{ t.slug }}" name="to" type="number" min="1" max="{{ room.total }}" value="{{ r.rank }}">
+        <button class="btn quiet" type="submit">Move</button></form>{% endif %}
+    </div>
+  </div>
+</details>
+{% endmacro %}
 {% block content %}
 <div class="hero">
   <div class="over">{{ event.name }}</div>
   <h1>Welcome,<br>{{ (me.name or me.email.split('@')[0]).split(' ')[0] }}.</h1>
   {% if o.ready %}
-  <p class="lede">Arbiter has read all {{ o.teams }} submissions and tested every working app. Here are the {{ o.picks|length }} it recommends
-    you see first <span class="accent">— the choice is yours.</span></p>
+  <p class="lede">Arbiter read and tested all {{ room.total }} teams and ranked them: its top {{ room.picks|length }} first{% if room.deep %},
+    then the rest of the {{ room.picks|length + room.deep|length }} it looked at closely{% endif %}{% if room.others %}, then everyone else{% endif %}.
+    <span class="accent">It's a recommendation: your order decides.</span></p>
   <div class="figures">
-    <div><b>{{ o.reviewed }}</b><span>teams read</span></div>
-    <div><b>{{ scored|length }} of {{ o.picks|length }}</b><span>scored by you</span></div>
-    <div><b style="color:var(--fail)">{{ o.flagged }}</b><span>flags to look at</span></div>
+    <div><b>{{ room.total }}</b><span>teams ranked</span></div>
+    <div><b>{{ scored|length }}</b><span>scored by you</span></div>
+    <div><b style="color:var(--fail)">{{ o.flagged }}</b><span>with something to look at</span></div>
   </div>
   {% else %}
   <p class="lede">{% if event.status in ('ready', 'live') %}The hackathon is still running. When the deadline passes, Arbiter reads every
-    submission and tests every app; the teams it recommends will appear here.{% else %}Arbiter is reading and testing the submissions:
+    submission, tests every app and ranks every team here.{% else %}Arbiter is reading and testing the submissions:
     {{ o.reviewed }} of {{ o.teams }} teams done. This page fills in as it goes.{% endif %} <span class="accent">The choice is always yours.</span></p>
+  {% if event.status == 'judging' %}<p style="margin-top:16px"><a class="btn quiet" href="/progress/{{ event.slug }}">Watch the progress live</a></p>{% endif %}
   {% endif %}
 </div>
-<div class="rule" aria-hidden="true"><svg><use href="#diamond"/></svg></div>
-{% if o.picks %}
-<div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px"><h2>Recommended for you</h2>
-  <span class="accent" style="font-size:18px">in order of Arbiter's score</span></div>
-<ol class="picks">{% for p in o.picks %}
-  {% set roman = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX'] %}
-  <li><a href="/judge/{{ event.slug }}/t/{{ p.slug }}">
-    <span class="num">{{ roman[loop.index0] if loop.index0 < 20 else loop.index }}</span>
-    <span><span class="pname">{{ p.project_name or p.name }}</span> <span class="pmeta">· {{ p.name }}</span>
-      <span class="why">{{ p.reason or p.summary }}</span></span>
-    <span class="score"><b>{{ p.score if p.score is not none else '—' }}</b><small class="{{ 'done' if p.team_id in scored }}">{{ 'Scored' if p.team_id in scored else 'To score' }}</small></span>
-    <span class="go" aria-hidden="true">›</span></a></li>{% endfor %}
-</ol>
-<p class="quiet muted small" style="text-align:center; margin-top:18px">Want to see everyone? <a href="/judge/{{ event.slug }}/teams">All {{ o.teams }} teams</a> each have their own report.</p>
+{% if room.all %}
+<div id="ranking">
+{% if room.picks %}
+<div class="tier-head"><h2>Arbiter's top {{ room.picks|length }}</h2><span class="accent">its recommended winners</span></div>
+<div class="tier picks-tier">{% for r in room.picks %}{{ trow(r, true) }}{% endfor %}</div>
+{% endif %}
+{% if room.deep %}
+<div class="tier-head"><h2>Deep-reviewed: the rest of the top {{ room.picks|length + room.deep|length }}</h2><span class="muted small">looked at closely by the stronger AI</span></div>
+<div class="tier deep-tier">{% for r in room.deep %}{{ trow(r) }}{% endfor %}</div>
+{% endif %}
+{% if room.others %}
+<div class="tier-head"><h2>All other teams</h2><span class="muted small">{{ room.others|length }} teams, each with its own full report</span></div>
+<div class="tier">{% for r in room.others %}{{ trow(r) }}{% endfor %}</div>
+{% endif %}
+</div>
+{% if room.moved and event.status not in ('results', 'closed') %}
+<form method="post" action="/judge/{{ event.slug }}/move" style="text-align:center; margin-top:14px" onsubmit="return confirm('Go back to Arbiter\'s order? The history of moves stays.')">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="reset"><button class="btn link" type="submit">Go back to Arbiter's order</button></form>
+{% endif %}
 {% else %}
-<div class="panel empty"><h3>Nothing to judge yet</h3><p>The recommended teams appear here once Arbiter has read them all.</p></div>
+<div class="panel empty"><h3>Nothing to judge yet</h3><p>The ranked teams appear here once Arbiter has read them all.</p></div>
 {% endif %}
 <div class="panel" style="margin-top:26px">
   <h3>How judging works</h3>
   <ol class="steps">
-    <li><span><b>Open a recommended team</b><p>Start at the top. Each team has one calm page: what it is, whether it works, how it's built.</p></span><span></span></li>
-    <li><span><b>Read the five-minute brief, then ask the questions</b><p>Arbiter suggests three questions worth asking at the team's demo.</p></span><span></span></li>
-    <li><span><b>Score each criterion from 0 to 10</b><p>Your scores decide. Arbiter's score is only a second opinion, and you can look at every team, not just the recommended ones.</p></span><span></span></li>
+    <li><span><b>Tap a team to unfold it</b><p>Its scores, what works and what doesn't. Open the full report for the five-minute brief.</p></span><span></span></li>
+    <li><span><b>Ask the three questions at the demo</b><p>Arbiter wrote them for what it could not confirm.</p></span><span></span></li>
+    <li><span><b>Score it, and move teams if you disagree</b><p>Your scores and your order decide. Arbiter's is only a recommendation.</p></span><span></span></li>
   </ol>
 </div>
 {% endblock %}

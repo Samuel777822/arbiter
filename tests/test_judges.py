@@ -23,9 +23,10 @@ def judged_event(app, monkeypatch):
 def test_the_judge_sees_the_recommended_teams_first(app, monkeypatch):
     c, token, org, slug, judge, jtoken = judged_event(app, monkeypatch)
     page = judge.get(f"/judge/{slug}").get_data(as_text=True)
-    assert "Welcome,<br>Ritika." in page and "the choice is yours" in page
-    assert page.index("FarmAssist") < page.index("CampusCarbon") and "MediQueue" not in page       # shortlist of 2, best first
-    assert "0 of 2" in page and "Strong and working." in page
+    assert "Welcome,<br>Ritika." in page and "your order decides" in page
+    assert page.index("FarmAssist") < page.index("CampusCarbon") < page.index("MediQueue")         # every team, ranked, best first
+    assert "<b>0</b><span>scored by you" in page and "FarmAssist works." in page and "Deep-reviewed" in page
+    assert page.count('<details class="trow') == 3 and "Open the full report" in page and "Move to place" in page
     everyone = judge.get(f"/judge/{slug}/teams").get_data(as_text=True)
     assert "MediQueue" in everyone and "FarmAssist" in everyone
     assert "MediQueue" in judge.get(f"/judge/{slug}/teams?q=medi").get_data(as_text=True)
@@ -36,7 +37,8 @@ def test_a_team_report_is_calm_complete_and_scorable(app, monkeypatch):
     c, token, org, slug, judge, jtoken = judged_event(app, monkeypatch)
     team = one("SELECT * FROM teams WHERE project_name = 'FarmAssist'")
     page = judge.get(f"/judge/{slug}/t/{team['slug']}").get_data(as_text=True)
-    for text in ("In five minutes", "Brief.", "Ask them", "q1", "What Arbiter checked", "The live site works",
+    for text in ("Arbiter's score", "out of 100", "What it is", "What works", "What doesn't", "weight 25",
+                 "How someone uses it", "In five minutes", "Brief.", "Ask them", "q1", "What Arbiter checked", "The live site works",
                  "What they said, and what the code shows", "Uses GPT", "Everything else", "How it is built", "Web app",
                  f"/screens/{team['id']}/desktop", "Build and tests on a clean machine", "Commits during the event",
                  "before the start", "Your scores", "art/guardian.webp"):
@@ -50,7 +52,7 @@ def test_a_team_report_is_calm_complete_and_scorable(app, monkeypatch):
     judge.post(f"/judge/{slug}/t/{team['slug']}/score", data=form)
     scores = DB().all("SELECT * FROM judge_scores WHERE team_id = ?", (team["id"],))
     assert {(s["score"], s["note"]) for s in scores} == {(8, "Works offline, impressive"), (10, "")}     # 11 is capped at 10
-    assert "1 of 2" in judge.get(f"/judge/{slug}").get_data(as_text=True)
+    assert "<b>1</b><span>scored by you" in judge.get(f"/judge/{slug}").get_data(as_text=True)
 
 
 def test_flags_are_listed_as_facts(app, monkeypatch):
