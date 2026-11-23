@@ -29,11 +29,25 @@
         <div class="field"><label>Minimum per event (₹)</label><input name="min_fee" type="number" min="0" value="{{ est.min_fee }}"></div>
         <div class="field"><label>Deep reviews included</label><input name="deep" type="number" min="1" value="{{ est.shortlist }}"></div>
       </div>
+      <label style="font-weight:400; display:flex; gap:10px; align-items:flex-start; margin:0 0 16px; font-size:14px">
+        <input type="checkbox" name="deep_short" value="1" {{ 'checked' if est.deep_short }} style="margin-top:4px">
+        <span>Use the shorter deep review: Sonnet checks the first report instead of rewriting it, about ₹{{ costs.deep_short|int }} instead of
+          ₹{{ costs.deep_typical|int }} a team, saving about {{ est.short_saving|rupees }} for {{ est.shortlist }} teams. <b>Off unless you tick it.</b></span></label>
       <div class="field"><label>A note to the organizer (optional)</label><textarea name="note" maxlength="1000" style="min-height:70px"></textarea></div>
       <button class="btn" type="submit">Send the price</button>
     </form>
     {% if last %}<p class="small muted" style="margin-top:12px">Last quote: ₹{{ last.final_per_team_paise // 100 }} per team · {{ last.status }}</p>{% endif %}
   </div>
+</div>
+<div class="panel">
+  <h2>What each part costs us</h2>
+  <p class="hint">Measured in the 23 Nov live test with the real models (OpenRouter's fee included). This event: about {{ est.teams }} teams over
+    {{ est.hours }} hours{% if est.hours > est.watched_hours %} (watching counted for {{ est.watched_hours }} of them){% endif %}, deep reviews for the top {{ est.shortlist }}.</p>
+  <table class="plain"><thead><tr><th>What Arbiter does</th><th>Model</th><th>Cost</th></tr></thead><tbody>
+    {% for what, model, cost in est.table %}<tr><td>{{ what }}</td><td class="small muted">{{ model }}</td><td class="small">{{ cost }}</td></tr>{% endfor %}
+  </tbody></table>
+  <p class="small muted" style="margin:12px 0 0">Typical total {{ est.typical|rupees }}; worst case {{ est.worst|rupees }} (+20% safety). Deep reviews are most of it:
+    {{ est.shortlist }} × ₹{{ costs.deep_typical|int }} ≈ {{ (est.shortlist * costs.deep_typical)|rupees }}.</p>
 </div>
 <div class="panel">
   <h3>What they told us</h3>

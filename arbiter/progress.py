@@ -16,8 +16,9 @@ STEPS = [("code", "Reading code"), ("build", "Build & tests"), ("site", "Live si
 STEP_OF_JOB = {"facts": "code", "build": "build", "build_poll": "build", "vision": "site", "review": "report", "deep": "deep"}
 DOING = {"code": "Reading the code and the commits", "build": "Building and testing on a clean machine", "site": "Opening the live site",
          "report": "Writing the report", "rank": "Ranking every team", "deep": "The deep review", "done": "Finished"}
-# Seconds a step takes when nothing has been measured yet (23 Nov live test). Build is GitHub's own time, not a worker's.
-DEFAULT_SECONDS = {"facts": 25, "build": 240, "vision": 20, "review": 70, "rank": 45, "deep": 150}
+# Seconds a step takes when nothing has been measured yet, from the 23 Nov live test (Haiku screenshots 13 s, DeepSeek report
+# 27 s, Sonnet deep review 63-82 s, GitHub checks 69-198 s), rounded up. Build is GitHub's own time, not a worker's.
+DEFAULT_SECONDS = {"facts": 15, "build": 120, "vision": 15, "review": 40, "rank": 40, "deep": 85}
 GITHUB_AT_ONCE = 20                    # GitHub Actions runs at most 20 checks at once on our plan
 
 
@@ -163,7 +164,7 @@ def board(db: DB, event: dict) -> dict:
 
 def estimate(db: DB, event: dict, rows: list[dict]) -> dict:
     """Minutes left: the workers' remaining work shared across the workers running at once, GitHub's checks in waves of 20,
-    then the ranking (one Sonnet call per 25 teams, plus the merge) and the deep reviews. 'At most' adds half again for
+    then the ranking (the groups of 25 at once, then the merge) and the deep reviews. 'At most' adds half again for
     retries and slow answers."""
     sec = measured_seconds(db)
     w = workers()
@@ -180,7 +181,7 @@ def estimate(db: DB, event: dict, rows: list[dict]) -> dict:
         if st["report"] not in ("done", "failed"):
             work += sec["review"]
     ranked = all(s == "done" for r in rows for k, _l, s, _w in r["steps"] if k == "rank")
-    rank = 0.0 if ranked else sec["rank"] * (math.ceil(len(rows) / 25) + (1 if len(rows) > 25 else 0))
+    rank = 0.0 if ranked else sec["rank"] * (2 if len(rows) > 25 else 1)          # the groups run at once, then the merge
     from . import engine
     deep_left = sum(1 for r in rows if dict((k, s) for k, _l, s, _w in r["steps"])["deep"] not in ("done", "skipped", "failed"))
     if not ranked:

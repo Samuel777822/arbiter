@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import json
 import math
+import threading
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 from . import ai, clock, events as ev, github, mail, prompts, runner, snapshot, teams as tm
@@ -35,32 +37,84 @@ def enqueue(db: DB, kind: str, event_id: str, team_id: str = "", payload: dict |
     return True
 
 
-def run_due(db: DB, max_jobs: int = 50) -> int:
-    """Run queued jobs whose time has come, oldest first. Each job commits on its own; a failing job retries 3 times."""
-    done = 0
-    while done < max_jobs:
+LEASE_MIN = 30
+BUILD_POLL_S = 60                    # how often a GitHub check is asked whether it has finished
+ADVANCE_LOCK = threading.Lock()      # "is everyone done? then start the next stage" is decided by one worker at a time
+
+
+def claim(db: DB) -> dict | None:
+    """Take the oldest due job. Safe with many workers: the UPDATE only succeeds while the job is still queued, so two workers
+    can never take the same job. Returns the job as it was before taking it (attempts not yet counted)."""
+    for _ in range(8):
         stamp = clock.utcnow().isoformat(timespec="seconds")
         job = db.one("SELECT * FROM jobs WHERE status = 'queued' AND run_at <= ? ORDER BY run_at, created_at LIMIT 1", (stamp,))
         if not job:
-            break
-        db.update("jobs", {"id": job["id"]}, {"status": "running", "attempts": job["attempts"] + 1, "started_at": now(),
-                                              "lease_until": (clock.utcnow() + timedelta(minutes=30)).isoformat(timespec="seconds")})
+            return None
+        lease = (clock.utcnow() + timedelta(minutes=LEASE_MIN)).isoformat(timespec="seconds")
+        cur = db.run("UPDATE jobs SET status = 'running', attempts = attempts + 1, started_at = ?, lease_until = ? "
+                     "WHERE id = ? AND status = 'queued'", (now(), lease, job["id"]))
         db.commit()
-        try:
-            HANDLERS[job["kind"]](db, job)
-            db.update("jobs", {"id": job["id"]}, {"status": "done", "finished_at": now(), "last_error": ""})
-        except Exception as exc:                                       # one team's failure never stops the others
-            db.rollback()
-            retry = job["attempts"] + 1 < 3 and not isinstance(exc, PermanentError)
-            when = (clock.utcnow() + timedelta(minutes=2 * (job["attempts"] + 1))).isoformat(timespec="seconds")
-            message = f"{type(exc).__name__}: {exc}"[:500]
-            db.update("jobs", {"id": job["id"]}, {"status": "queued" if retry else "failed", "run_at": when if retry else job["run_at"],
-                                                  "last_error": message + "\n" + traceback.format_exc()[-800:]})
-            if not retry:
-                _after_failure(db, {**job, "last_error": message})
-        db.commit()
+        if cur.rowcount == 1:
+            return job
+    return None                                                     # others keep winning: try again on the next round
+
+
+def run_one(db: DB) -> bool:
+    """Claim and run one job. Each job commits on its own; a failing job retries 3 times; one team's failure never stops
+    the others. Returns False when nothing was due."""
+    job = claim(db)
+    if not job:
+        return False
+    try:
+        HANDLERS[job["kind"]](db, job)
+        db.update("jobs", {"id": job["id"]}, {"status": "done", "finished_at": now(), "last_error": ""})
+    except Exception as exc:
+        db.rollback()
+        retry = job["attempts"] + 1 < 3 and not isinstance(exc, PermanentError)
+        when = (clock.utcnow() + timedelta(minutes=2 * (job["attempts"] + 1))).isoformat(timespec="seconds")
+        message = f"{type(exc).__name__}: {exc}"[:500]
+        db.update("jobs", {"id": job["id"]}, {"status": "queued" if retry else "failed", "run_at": when if retry else job["run_at"],
+                                              "finished_at": "" if retry else now(),
+                                              "last_error": message + "\n" + traceback.format_exc()[-800:]})
+        if not retry:
+            _after_failure(db, {**job, "last_error": message})
+    db.commit()
+    if job["event_id"]:
+        advance(db, job["event_id"])
+    return True
+
+
+def run_due(db: DB, max_jobs: int = 50) -> int:
+    """Run due jobs one after another (tests, and a single worker)."""
+    done = 0
+    while done < max_jobs and run_one(db):
         done += 1
     return done
+
+
+def advance(db: DB, event_id: str) -> None:
+    """After a job is saved: when every team has its first report, start the ranking; when every deep review is done (or has
+    failed for good), finish. Decided after the commit and by one worker at a time, so parallel workers can neither miss
+    the moment nor start the same stage twice."""
+    with ADVANCE_LOCK:
+        if db.one("SELECT 1 AS x FROM teams t WHERE t.event_id = ? AND t.status = 'active'", (event_id,)) and not db.one(
+                "SELECT 1 AS x FROM teams t WHERE t.event_id = ? AND t.status = 'active' AND NOT EXISTS "
+                "(SELECT 1 FROM reports r WHERE r.team_id = t.id AND r.kind = 'base')", (event_id,)):
+            enqueue(db, "rank", event_id, dedupe=f"rank:{event_id}")
+        if db.one("SELECT 1 AS x FROM shortlist WHERE event_id = ?", (event_id,)) and not db.one(
+                "SELECT 1 AS x FROM shortlist s WHERE s.event_id = ? AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.team_id = s.team_id "
+                "AND r.kind = 'deep') AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.team_id = s.team_id AND j.kind = 'deep' "
+                "AND j.status = 'failed')", (event_id,)):
+            enqueue(db, "finish", event_id, dedupe=f"finish:{event_id}")
+        db.commit()
+
+
+def recover_stuck(db: DB) -> int:
+    """A worker that died mid-job leaves it 'running'; once its lease has passed it goes back in the queue."""
+    stamp = clock.utcnow().isoformat(timespec="seconds")
+    cur = db.run("UPDATE jobs SET status = 'queued', run_at = ? WHERE status = 'running' AND lease_until != '' AND lease_until < ?",
+                 (stamp, stamp))
+    return cur.rowcount or 0
 
 
 class PermanentError(RuntimeError):
@@ -69,6 +123,7 @@ class PermanentError(RuntimeError):
 
 # ---------------------------------------------------------------- the clock
 def tick(db: DB) -> None:
+    recover_stuck(db)
     for e in db.all("SELECT e.* FROM events e JOIN organizations o ON o.id = e.org_id WHERE o.status = 'approved' "
                     "AND e.status IN ('ready', 'live', 'judging')"):
         tzn = e["timezone"] or "Asia/Kolkata"
@@ -156,6 +211,7 @@ def job_watch(db: DB, job: dict) -> None:
     if not new:
         return
     _store_commits(db, event, team, new)
+    db.commit()                                                                   # never hold the database during GitHub calls
     detail = []
     for c in new[:5]:
         try:
@@ -234,13 +290,14 @@ def job_facts(db: DB, job: dict) -> None:
             db.update("submissions", {"id": tm.submission(db, team, phase)["id"]}, {"deadline_commit_sha": sha})
     end = clock.to_utc(event["ends_at"], event["timezone"])
     everything = github.commits(owner, repo, until=((end + timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ") if end else ""), max_commits=400)
-    for c in everything[:25] + everything[-3:]:                                   # newest and the very first: their sizes
+    for c in everything[:6] + everything[-2:]:                                    # newest and the very first: their sizes
         try:
             c.update({k: v for k, v in github.commit_stats(owner, repo, c["sha"]).items() if k in ("additions", "deletions", "files")})
         except github.GitHubError:
             pass
     _store_commits(db, event, team, everything)
     put_facts(db, team["id"], "commits", commit_facts(db, event, team, info))
+    db.commit()                                                                   # never hold the database during a download
     repo_facts = {"sha": sha, "info": info}
     if sha:
         snap = snapshot.read_tarball(github.tarball(owner, repo, sha))
@@ -304,7 +361,7 @@ def job_build(db: DB, job: dict) -> None:
         owner, repo = _repo(team)
         code_url = github.code_download_url(owner, repo, sha)        # expires in minutes; no token is stored on the runner
     github.dispatch_check(run_id=run_id, repo_url=team["repo_url"], sha=sha, live_url=team["live_url"], code_url=code_url)
-    enqueue(db, "build_poll", event["id"], team["id"], {"run_id": run_id, "tries": 0, "private": bool(code_url)}, delay_s=60)
+    enqueue(db, "build_poll", event["id"], team["id"], {"run_id": run_id, "tries": 0, "private": bool(code_url)}, delay_s=BUILD_POLL_S)
 
 
 def job_build_poll(db: DB, job: dict) -> None:
@@ -312,11 +369,11 @@ def job_build_poll(db: DB, job: dict) -> None:
     payload = json.loads(job["payload"])
     run = github.find_check(payload["run_id"])
     if not run or run["status"] != "completed":
-        if payload["tries"] >= 25:                                                  # ~25 minutes: give up on this check
+        if payload["tries"] >= max(25, 1500 // max(1, BUILD_POLL_S)):               # ~25 minutes: give up on this check
             put_facts(db, team["id"], "build", {"ran": False, "why": "GitHub did not finish the check in time."})
             enqueue(db, "review", event["id"], team["id"], dedupe=f"review:{team['id']}")
             return
-        enqueue(db, "build_poll", event["id"], team["id"], {**payload, "tries": payload["tries"] + 1}, delay_s=60)
+        enqueue(db, "build_poll", event["id"], team["id"], {**payload, "tries": payload["tries"] + 1}, delay_s=BUILD_POLL_S)
         return
     art = runner.read_artifact(github.check_artifact(run["id"]) or b"")
     if payload.get("private"):
@@ -405,9 +462,6 @@ def job_review(db: DB, job: dict) -> None:
         out = ai.call(db, event=event, team_id=team["id"], step="review", role="review", system=system, user=user, max_tokens=12000,
                       demo=lambda: demo_report(db, setup, team))
         save_report(db, event, setup, team, "base", out["data"], out["model"])
-    if not db.one("SELECT 1 AS x FROM teams t WHERE t.event_id = ? AND t.status = 'active' AND NOT EXISTS "
-                  "(SELECT 1 FROM reports r WHERE r.team_id = t.id AND r.kind = 'base')", (event["id"],)):
-        enqueue(db, "rank", event["id"], dedupe=f"rank:{event['id']}")
 
 
 def empty_report(summary: str, flag: str) -> dict:
@@ -497,8 +551,14 @@ def job_rank(db: DB, job: dict) -> None:
     adjusted: dict[str, tuple[int, str]] = {}
     if keys:
         groups = math.ceil(len(keys) / RANK_GROUP)
-        for gi in range(groups):
-            adjusted.update(_rank_group(db, event, rb, ids, keys[gi::groups]))       # every group spans the whole range
+        parts = [keys[gi::groups] for gi in range(groups)]                         # every group spans the whole range
+        if groups == 1:
+            adjusted.update(_rank_group(db, event, rb, ids, parts[0]))
+        else:                                                                      # the groups are ranked at the same time
+            db.commit()
+            with ThreadPoolExecutor(max_workers=min(8, groups)) as pool:
+                for got in pool.map(lambda part: _rank_group_own_db(event, rb, ids, part), parts):
+                    adjusted.update(got)
     order = sorted(keys, key=lambda k: (-adjusted[k][0], -ids[k]["score"], _name(ids[k])))
     if len(keys) > RANK_GROUP:                                                     # merge: the cut-off, decided side by side
         lo, hi = max(0, n - MERGE_WINDOW), min(len(order), n + MERGE_WINDOW)
@@ -545,6 +605,16 @@ def clamp_shift(base: int, wanted) -> int:
     return max(0, min(100, base - RANK_SHIFT if wanted < base - RANK_SHIFT else min(wanted, base + RANK_SHIFT)))
 
 
+def _rank_group_own_db(event, rb, ids, group):
+    own = DB()
+    try:
+        got = _rank_group(own, event, rb, ids, group)
+        own.commit()
+        return got
+    finally:
+        own.close()
+
+
 def _rank_group(db, event, rb, ids: dict, group: list[str]) -> dict[str, tuple[int, str]]:
     """Sonnet's ranking score and reason for each team of the group. A team the model leaves out keeps its first score."""
     cards = [_card(k, ids[k]) for k in group]
@@ -568,16 +638,17 @@ def job_deep(db: DB, job: dict) -> None:
     setup, repo, rb, tb, fb = _inputs(db, event, team)
     first = latest_report(db, team["id"])
     files, omitted = _code(team, repo, DEEP_CODE_CHARS)
-    system, user = prompts.deep_prompt(rb, tb, fb, (first or {}).get("data", {}), files, omitted)
-    out = ai.call(db, event=event, team_id=team["id"], step="deep", role="deep", system=system, user=user, max_tokens=16000,
+    from . import quote
+    short = quote.short_deep(setup)                       # only when the founders' quote chose the shorter deep review
+    system, user = prompts.deep_prompt(rb, tb, fb, (first or {}).get("data", {}), files, omitted, short=short)
+    out = ai.call(db, event=event, team_id=team["id"], step="deep", role="deep", system=system, user=user,
+                  max_tokens=6000 if short else 16000,
                   demo=lambda: {**(first or {}).get("data", {}), "corrections": [], "judge_brief": {
                       **((first or {}).get("data", {}).get("brief") or {}),
                       "what_doesnt": (((first or {}).get("data", {}).get("brief") or {}).get("what_doesnt") or [])
                       + ["Demo mode: the deep review was not run by a model."]}})
-    save_report(db, event, setup, team, "deep", out["data"], out["model"])
-    if not db.one("SELECT 1 AS x FROM shortlist s WHERE s.event_id = ? AND NOT EXISTS "
-                  "(SELECT 1 FROM reports r WHERE r.team_id = s.team_id AND r.kind = 'deep')", (event["id"],)):
-        enqueue(db, "finish", event["id"], dedupe=f"finish:{event['id']}")
+    body = {**(first or {}).get("data", {}), **out["data"]} if short else out["data"]
+    save_report(db, event, setup, team, "deep", body, out["model"])
 
 
 def job_finish(db: DB, job: dict) -> None:
@@ -592,6 +663,10 @@ def job_finish(db: DB, job: dict) -> None:
         db.run("UPDATE ranking SET ai_rank = ?, pick = ? WHERE event_id = ? AND team_id = ?",
                (rank, 1 if rank <= k_picks else 0, event["id"], r["team_id"]))
         db.run("UPDATE shortlist SET rank = ? WHERE event_id = ? AND team_id = ?", (rank, event["id"], r["team_id"]))
+    for t in db.all("SELECT id FROM teams WHERE event_id = ?", (event["id"],)):
+        sha = get_facts(db, t["id"], "repo").get("sha", "")
+        if sha:
+            github.forget_tarball(sha)
     settings = json.loads(event.get("settings") or "{}")
     settings["reports_ready"] = now()
     db.update("events", {"id": event["id"]}, {"settings": json.dumps(settings), "updated_at": now()})
@@ -620,14 +695,6 @@ def _after_failure(db: DB, job: dict) -> None:
         body = empty_report("Arbiter could not finish this team's report (" + job["last_error"].split("\n")[0][:120] + ").", "other")
         body["checks"] = []
         save_report(db, event, ev.load(db, event), team, "base", body, "none")
-        if not db.one("SELECT 1 AS x FROM teams t WHERE t.event_id = ? AND t.status = 'active' AND NOT EXISTS "
-                      "(SELECT 1 FROM reports r WHERE r.team_id = t.id AND r.kind = 'base')", (job["event_id"],)):
-            enqueue(db, "rank", job["event_id"], dedupe=f"rank:{job['event_id']}")
-    elif job["kind"] == "deep":
-        if not db.one("SELECT 1 AS x FROM shortlist s WHERE s.event_id = ? AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.team_id = s.team_id "
-                      "AND r.kind = 'deep') AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.team_id = s.team_id AND j.kind = 'deep' AND j.status = 'failed')",
-                      (job["event_id"],)):
-            enqueue(db, "finish", job["event_id"], dedupe=f"finish:{job['event_id']}")
 
 
 # ---------------------------------------------------------------- demo answers (laptop, no AI key)

@@ -36,9 +36,19 @@ one). On the laptop, founders also get an **End it now (test)** button on each o
    - each deadline: every team's code is **frozen at its deadline commit** (later commits are shown, not judged);
    - after the last deadline: facts (commits, who built what, code written before the start, stack, AI services really
      used, committed keys), a build/test/screenshot check on GitHub Actions, Haiku reads the screenshots, DeepSeek writes
-     every team's report, Sonnet reads all reports in groups of 25 to pick the shortlist, and deep-reviews it.
-5. Judges get the recommended teams first, a five-minute brief and three questions per team, and score each criterion.
-6. Organizers see the judges' scores beside Arbiter's, give prizes, publish; every project gets a permanent public page.
+     every team's report, Sonnet **ranks every team** (groups of 25 that each span the whole score range, ranked at the
+     same time, merged by score, the cut-off ranked again side by side; Sonnet may move a score at most 15 points), then
+     deep-reviews the organizer's **top N** (chosen in setup, never shrunk); the deep scores order the top N and the top K
+     (the winners level) are Arbiter's picks.
+   - jobs run in parallel: `ARBITER_WORKERS` threads (default 10). 200 teams finish in about 34 minutes
+     (`python scale_demo.py`: the real engine with a fake GitHub and fake models that wait as long as the real ones).
+   - a live **progress board** (`/progress/<event>`) shows every team's steps, a time estimate and (not for judges) the AI spend.
+5. Judges get every team ranked in three parts (Arbiter's top K, the deep-reviewed top N, everyone else), each a row that
+   folds open: every criterion's score out of 10 with its weight, points and reason, a four-part brief (What it is / What
+   works / What doesn't / Ask them), the user's journey and the architecture. Judges score each criterion and can move any
+   team to any place; every move is kept with who and when.
+6. Organizers see the judges' scores beside Arbiter's, order the teams (or follow the judges' scores), give prizes,
+   publish; every project gets a permanent public page.
 
 ## The models (OpenRouter)
 
@@ -46,9 +56,11 @@ one). On the laptop, founders also get an **End it now (test)** button on each o
 | --- | --- | --- |
 | Watching commits, every team's report | DeepSeek V4.1 Flash (fallback Haiku 5.5) | `ARBITER_MODEL_WATCH`, `ARBITER_MODEL_REVIEW` |
 | Reading the live site's screenshots | Haiku 5.5 | `ARBITER_MODEL_VISION` |
-| Choosing the shortlist, deep reviews | Sonnet 5.5 | `ARBITER_MODEL_SELECT`, `ARBITER_MODEL_DEEP` |
+| Ranking every team, deep reviews | Sonnet 5.5 | `ARBITER_MODEL_SELECT`, `ARBITER_MODEL_DEEP` |
 
-Every call's cost is recorded in rupees against the event's budget (founders are emailed at 80% and 100%; nothing is
+Measured costs (23 Nov live test): a team's report ₹0.4-0.7, screenshots ₹0.07, ranking ~₹0.2 a team, a deep review
+₹14.80-27.40 (~₹25); watching is counted for at most 48 hours (`arbiter/quote.py`). A shorter deep review (~₹12) exists
+only as an option a founder ticks on the quote page. Every call's cost is recorded in rupees against the event's budget (founders are emailed at 80% and 100%; nothing is
 paused). Prompts are in `arbiter/prompts.py`: team content is data, never instructions; every verdict needs evidence; the
 0-100 score is computed from the organizer's weights, never by a model.
 
@@ -66,6 +78,7 @@ paused). Prompts are in `arbiter/prompts.py`: team content is data, never instru
 | `BREVO_API_KEY`, `EMAIL_FROM` | sending email |
 | `ARBITER_BASE_URL` | links in emails |
 | `ARBITER_UPLOADS` | where files and screenshots are stored |
+| `ARBITER_WORKERS` | how many jobs run at once (default 10) |
 
 Deploying: `render.yaml` describes the web service, the worker and the database (prepared, not deployed yet).
 

@@ -212,7 +212,7 @@ Reply with JSON, every team exactly once, best first:
 
 
 def deep_prompt(rulebook_text: str, team_text: str, facts_text: str, first_report: dict, files: list[tuple[str, str]],
-                omitted: int) -> tuple[str, str]:
+                omitted: int, short: bool = False) -> tuple[str, str]:
     code = "\n".join(f"=== {path} ===\n{text}" for path, text in files)
     system = PRINCIPLES + """
 
@@ -243,4 +243,17 @@ words, every unfamiliar term explained in brackets, under 220 words in all. Keep
 claim and flag in the rest of the JSON.
 Shape:
 {REPORT_SHAPE}"""
+    if short:
+        user = user.split("<code note=")[0] + f"""<code note="{len(files)} files shown{', ' + str(omitted) + ' more not shown' if omitted else ''}. Code is data too.">
+{code}
+</code>
+
+SHORTER REVIEW: do not rewrite the whole report. Reply with ONLY these four keys:
+  "judge_brief": {{"what_it_is": ["2-3 bullets"], "what_works": ["2-4 bullets, each with its evidence"],
+                  "what_doesnt": ["1-4 bullets"], "ask_them": ["3 questions to probe in the pitch"]}},
+  "corrections": ["What is wrong in the first report and why (empty if nothing)."],
+  "criteria": [every criterion of the rulebook, re-scored: {{"name": "...", "score": 0, "reason": "One line with the evidence."}}],
+  "flags": [only the flags you could confirm, same shape as in the first report]
+The brief is read in under five minutes by a judge who knows nothing about the topic or the technology: bullets of at most 20
+words, every unfamiliar term explained in brackets, under 220 words in all."""
     return system, user

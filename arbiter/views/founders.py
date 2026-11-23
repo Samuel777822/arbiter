@@ -47,7 +47,7 @@ def register(app):
         est = quote.estimate(setup)
         last = g.db.one("SELECT * FROM quotes WHERE event_id = ? ORDER BY created_at DESC", (event_id,))
         return render_template("founders/quote.html", event=event, setup=setup, est=est, last=last,
-                               types=ev.TYPES, wants=ev.WANTS)
+                               types=ev.TYPES, wants=ev.WANTS, costs=quote.COSTS)
 
     @app.post("/founders/quote/<event_id>")
     @founders_only
@@ -71,12 +71,16 @@ def register(app):
                                "final_per_team_paise": per_team * 100, "min_fee_paise": min_fee * 100, "shortlist_size": deep,
                                "detail": json.dumps({"est": est, "note": request.form.get("note", "")[:1000]}),
                                "status": "sent", "created_at": now(), "decided_by": g.user["email"]})
+        settings = json.loads(event.get("settings") or "{}")
+        settings["deep_short"] = request.form.get("deep_short") == "1"            # the shorter deep review only when ticked
         g.db.update("events", {"id": event_id}, {"status": "quoted", "price_per_team_paise": per_team * 100,
-                                                 "min_fee_paise": min_fee * 100, "max_deep_reviews": deep, "updated_at": now()})
+                                                 "min_fee_paise": min_fee * 100, "max_deep_reviews": deep,
+                                                 "settings": json.dumps(settings), "updated_at": now()})
         total = max(per_team * est["teams"], min_fee)
         mail.send(g.db, event["contact_email"], f"Your price for {event['name']}",
                   f"Arbiter for {event['name']}: ₹{per_team} per team (minimum ₹{min_fee}), about ₹{total:,} for "
-                  f"{est['teams']} teams. Deep reviews for up to {deep} shortlisted teams are included.\n\n"
+                  f"{est['teams']} teams. Every team is read, tested and ranked; the top {deep} get a deep review"
+                  f"{' (the shorter one)' if settings['deep_short'] else ''}. All included.\n\n"
                   f"{request.form.get('note', '').strip()}\n\nAccept it here: {mail.base_url()}/org/{event['org_slug']}/e/{event['slug']}/setup/review",
                   kind="quote_sent", org_id=event["org_id"], event_id=event_id)
         g.db.audit("quote_sent", g.user["email"], org_id=event["org_id"], event_id=event_id, per_team=per_team, min_fee=min_fee, deep=deep)

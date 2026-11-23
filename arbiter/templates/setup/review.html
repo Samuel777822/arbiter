@@ -28,7 +28,8 @@
 <div class="panel">
   <h2>Price</h2>
   {% if e.status == 'draft' %}
-    <p class="hint">For about {{ est.teams }} teams, with deep reviews for the top {{ est.shortlist }}.</p>
+    <p class="hint">For about {{ est.teams }} teams: every team read, tested, reported on and ranked, and a deep review for the top
+      {{ est.shortlist }} (<a href="/org/{{ org.slug }}/e/{{ event.slug }}/setup/judging#deep">change how many</a>).</p>
     {% if not missing.review and not locked %}
     <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="request_quote">
       <button class="btn" type="submit">Ask for a price</button></form>
@@ -38,7 +39,7 @@
   {% elif quote %}
     {% set total = [quote.final_per_team_paise * est.teams, quote.min_fee_paise]|max %}
     <p class="lede"><b>{{ (quote.final_per_team_paise / 100)|rupees }} per team</b> (minimum {{ (quote.min_fee_paise / 100)|rupees }}) ·
-      about <b>{{ (total / 100)|rupees }}</b> for {{ est.teams }} teams. Deep reviews for up to {{ quote.shortlist_size }} shortlisted teams included.</p>
+      about <b>{{ (total / 100)|rupees }}</b> for {{ est.teams }} teams. Every team is read, tested and ranked; the top {{ quote.shortlist_size }} get a deep review. All included.</p>
     {% if (quote.detail|fromjson).note %}<p class="muted">{{ (quote.detail|fromjson).note }}</p>{% endif %}
     {% if e.status == 'quoted' %}
     <form method="post" style="margin-top:14px"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="accept_quote">

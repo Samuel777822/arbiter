@@ -4,13 +4,24 @@ a team's repository. One token (ARBITER_GITHUB_TOKEN) gives 5,000 requests an ho
 All HTTP goes through `request()`, which tests replace with a fake GitHub."""
 from __future__ import annotations
 
+import hashlib
 import os
+import threading
 import time
+from collections import Counter
+from pathlib import Path
 from urllib.parse import quote
 
 import httpx
 
 API = "https://api.github.com"
+CALLS: Counter = Counter()            # GitHub API calls made by this process, by kind (to stay inside 5,000 an hour)
+_calls_lock = threading.Lock()
+
+
+def _count(kind: str) -> None:
+    with _calls_lock:
+        CALLS[kind] += 1
 
 
 class GitHubError(RuntimeError):
@@ -29,6 +40,7 @@ def _headers() -> dict:
 
 def request(method: str, url: str, *, params=None, json=None, raw: bool = False):
     """One GitHub call. Returns parsed JSON, or bytes when raw. Raises GitHubError with the status on failure."""
+    _count(method)
     try:
         with httpx.Client(headers=_headers(), timeout=httpx.Timeout(60, connect=10), follow_redirects=raw) as client:
             resp = client.request(method, url if url.startswith("http") else API + url, params=params, json=json)
@@ -88,8 +100,31 @@ def commit_stats(owner: str, repo: str, sha: str) -> dict:
             "patch": "\n".join(f"--- {f.get('filename')}\n{(f.get('patch') or '')[:3000]}" for f in (d.get("files") or [])[:40])[:40000]}
 
 
+def _tarball_path(owner: str, repo: str, sha: str) -> Path:
+    safe = lambda x: "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in x.lower())[:80]
+    return Path(os.getenv("ARBITER_UPLOADS", "uploads")) / "_code" / f"{safe(owner)}__{safe(repo)}__{safe(sha)}.tgz"
+
+
 def tarball(owner: str, repo: str, ref: str) -> bytes:
-    return request("GET", _r(owner, repo) + f"/tarball/{quote(ref, safe='')}", raw=True)
+    """The code at one commit. A commit never changes, so the download is kept on disk for the review and the deep review
+    (two GitHub calls saved per team) and deleted when the event's reports are ready (engine.job_finish)."""
+    exact = len(ref) == 40 and all(ch in "0123456789abcdef" for ch in ref.lower())
+    path = _tarball_path(owner, repo, ref) if exact else None
+    if path and path.is_file():
+        return path.read_bytes()
+    data = request("GET", _r(owner, repo) + f"/tarball/{quote(ref, safe='')}", raw=True)
+    if path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(f".{threading.get_ident()}.part")
+        tmp.write_bytes(data)
+        tmp.replace(path)
+    return data
+
+
+def forget_tarball(sha: str) -> None:
+    root = Path(os.getenv("ARBITER_UPLOADS", "uploads")) / "_code"
+    for p in root.glob(f"*__{sha.lower()}.tgz") if root.is_dir() else []:
+        p.unlink(missing_ok=True)
 
 
 def code_download_url(owner: str, repo: str, ref: str) -> str:
@@ -116,14 +151,39 @@ def dispatch_check(*, run_id: str, repo_url: str, sha: str, live_url: str, code_
     request("POST", f"/repos/{owner_repo}/actions/workflows/arbiter-check.yml/dispatches", json={"ref": "main", "inputs": inputs})
 
 
+_runs_cache = {"at": 0.0, "runs": []}
+_runs_lock = threading.Lock()
+RUNS_FRESH_S = 15
+
+
+def _list_runs() -> list[dict]:
+    """The runner's recent check runs, newest first: up to 300 (200 teams' checks can be in flight at once)."""
+    owner_repo, runs = runner_repo(), []
+    for page in (1, 2, 3):
+        got = request("GET", f"/repos/{owner_repo}/actions/workflows/arbiter-check.yml/runs",
+                      params={"per_page": 100, "page": page}).get("workflow_runs") or []
+        runs += got
+        if len(got) < 100:
+            break
+    return runs
+
+
 def find_check(run_id: str) -> dict | None:
-    """The workflow run named 'arbiter <run_id>': {id, status, conclusion} or None while GitHub hasn't started it."""
-    owner_repo = runner_repo()
-    runs = request("GET", f"/repos/{owner_repo}/actions/workflows/arbiter-check.yml/runs", params={"per_page": 30}).get("workflow_runs") or []
-    for r in runs:
-        if (r.get("name") or r.get("display_title") or "").endswith(run_id) or (r.get("display_title") or "").endswith(run_id):
-            return {"id": r["id"], "status": r.get("status"), "conclusion": r.get("conclusion")}
-    return None
+    """The workflow run named 'arbiter <run_id>': {id, status, conclusion} or None while GitHub hasn't started it.
+    Every team's poll shares one list of runs, fetched at most every 15 seconds, instead of one GitHub call per team per poll."""
+    def match(runs):
+        for r in runs:
+            if (r.get("name") or r.get("display_title") or "").endswith(run_id) or (r.get("display_title") or "").endswith(run_id):
+                return {"id": r["id"], "status": r.get("status"), "conclusion": r.get("conclusion")}
+        return None
+    with _runs_lock:
+        age = time.time() - _runs_cache["at"]
+        found = match(_runs_cache["runs"]) if age <= RUNS_FRESH_S else None
+        # refresh when the list is old, or when this check is missing from it (it may have started after the list was read)
+        if age > RUNS_FRESH_S or (found is None and age > RUNS_FRESH_S / 5):
+            _runs_cache["runs"], _runs_cache["at"] = _list_runs(), time.time()
+            found = match(_runs_cache["runs"])
+    return found
 
 
 def delete_check_logs(gh_run_id: int) -> None:

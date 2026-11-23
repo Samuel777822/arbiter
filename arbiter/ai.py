@@ -111,6 +111,7 @@ def call(db: DB, *, event: dict, team_id: str, step: str, role: str, system: str
                                            "model": model if transport is not None else "", "tokens_in": 0, "tokens_cached": 0,
                                            "tokens_out": 0, "cost_paise": 0, "status": "running", "error": "", "started_at": now(),
                                            "finished_at": ""})
+            db.commit()                                  # a model can take a minute: other workers must keep writing meanwhile
             try:
                 out = transport(model, messages, max_tokens, json_mode)
             except AIUnavailable as exc:
