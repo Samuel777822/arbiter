@@ -49,10 +49,11 @@ def connect():
         return psycopg.connect(database_url(), row_factory=dict_row, connect_timeout=10)
     if os.getenv("APP_ENV", "development").lower() == "production":
         raise RuntimeError("DATABASE_URL must point to PostgreSQL in production")
-    conn = sqlite3.connect(os.getenv("ARBITER_DB_PATH", "arbiter.db"), timeout=20)
+    conn = sqlite3.connect(os.getenv("ARBITER_DB_PATH", "arbiter.db"), timeout=60, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA busy_timeout = 5000")
+    conn.execute("PRAGMA busy_timeout = 60000")         # many workers write at once: wait for each other, never fail
+    conn.execute("PRAGMA journal_mode = WAL")           # pages keep reading while workers write
     return conn
 
 
@@ -117,6 +118,17 @@ class DB:
             pass
 
 
+ADDED_COLUMNS = [
+    ("jobs", "started_at", "TEXT NOT NULL DEFAULT ''"),     # when a worker took the job: measured step times for the ETA
+]
+
+
+def _columns(db: DB, table: str) -> set[str]:
+    if is_postgres():
+        return {r["column_name"] for r in db.all("SELECT column_name FROM information_schema.columns WHERE table_name = ?", (table,))}
+    return {r["name"] for r in db.all(f"PRAGMA table_info({table})")}
+
+
 def init_db() -> None:
     db = DB()
     try:
@@ -124,6 +136,9 @@ def init_db() -> None:
         for statement in text.split(";"):                   # comments are gone first, so a ';' in a comment can't split
             if statement.strip():
                 db.run(statement.strip())
+        for table, column, ddl in ADDED_COLUMNS:            # columns added after a database was first made
+            if column not in _columns(db, table):
+                db.run(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
         db.commit()
     finally:
         db.close()

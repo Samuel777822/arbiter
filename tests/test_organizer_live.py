@@ -39,7 +39,11 @@ def test_results_combine_judges_and_arbiter_then_publish_with_awards(app, monkey
     team_page = c.get(f"/org/{org['slug']}/e/{slug}/t/{farm['slug']}").get_data(as_text=True)
     assert "The judges' scores" in team_page and "ritika@judges.org" in team_page and "What Arbiter checked" in team_page
     results = c.get(f"/org/{org['slug']}/e/{slug}/results").get_data(as_text=True)
-    assert results.index("CampusCarbon") < results.index("FarmAssist")          # the judges decide the order (90 vs 60)
+    assert results.index("FarmAssist") < results.index("CampusCarbon")          # Arbiter's order until a person changes it
+    assert "Order by the judges" in results
+    c.post(f"/org/{org['slug']}/e/{slug}/move", data={"csrf": token, "do": "by_judges"})
+    results = c.get(f"/org/{org['slug']}/e/{slug}/results").get_data(as_text=True)
+    assert results.index("CampusCarbon") < results.index("FarmAssist")          # the judges' scores now set the order (90 vs 60)
     winners = one("SELECT * FROM prizes WHERE event_id = ?", (farm["event_id"],))
     c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish", f"award_{carbon['id']}": winners["id"]})
     assert one("SELECT status FROM events WHERE slug = ?", (slug,))["status"] == "results"

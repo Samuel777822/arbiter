@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from flask import abort, flash, g, redirect, render_template, request, send_file
 
-from .. import people, reports, teams as tm
+from .. import people, ranking, reports, teams as tm
 from ..auth import login_required
 from ..db import new_id, now
 
@@ -85,6 +85,12 @@ def register(app):
         flash("Your scores are saved.")
         return redirect(f"/judge/{slug}/t/{team_slug}#score")
 
+    @app.post("/judge/<slug>/move")
+    @login_required
+    def judge_move(slug):
+        event = room(slug)
+        return move_team(g.db, event, request.form, g.user["email"], "judge", f"/judge/{slug}")
+
     @app.get("/screens/<team_id>/<view>")
     @login_required
     def screen(team_id, view):
@@ -97,3 +103,33 @@ def register(app):
         if not path or not path.is_file():
             abort(404)
         return send_file(path, mimetype="image/png")
+
+
+def move_team(db, event, form, email, role, back):
+    """Shared by judges and organizers: move one team to a place, or go back to Arbiter's order."""
+    if event["status"] in ("results", "closed"):
+        abort(403, "Results are out; the order can no longer change.")
+    if form.get("do") == "reset":
+        ranking.reset(db, event, email, role)
+        flash("Back to Arbiter's order. Earlier moves stay in the history.")
+        return redirect(back + "#ranking")
+    if form.get("do") == "by_judges":
+        from .org_event import judges_view
+        averages = {tid: v["average"] for tid, v in judges_view(db, event).items()}
+        if not averages:
+            flash("No judge has scored a team yet.")
+            return redirect(back + "#ranking")
+        ranking.order_by_judges(db, event, averages, email, role)
+        flash(f"The order now follows the judges' scores ({len(averages)} teams scored). You can still move any team.")
+        return redirect(back + "#ranking")
+    team = db.one("SELECT * FROM teams WHERE id = ? AND event_id = ?", (form.get("team_id", ""), event["id"]))
+    try:
+        to = int(form.get("to", ""))
+    except ValueError:
+        to = 0
+    if not team or to < 1:
+        flash("Choose a team and a place (1 or more).")
+        return redirect(back + "#ranking")
+    frm, to = ranking.move(db, event, team["id"], to, email, role)
+    flash(f"{team['project_name'] or team['name']} moved from #{frm} to #{to}. Your order now decides.")
+    return redirect(back + f"#team-{team['slug']}")

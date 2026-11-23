@@ -2,8 +2,8 @@
 
   tick():  ready -> live when the event starts · every 30 min while live: 'watch' each team · each deadline: 'freeze' each team
            at its deadline commit · after the last deadline: live -> judging and 'facts' for every team
-  facts -> build (GitHub Actions) -> build_poll -> vision (Haiku) -> review (DeepSeek) -> when all reviewed: shortlist (Sonnet)
-  -> deep (Sonnet) for each shortlisted team -> finish: reports ready, organizers and judges told.
+  facts -> build (GitHub Actions) -> build_poll -> vision (Haiku) -> review (DeepSeek) -> when all reviewed: rank (Sonnet ranks
+  every team) -> deep (Sonnet) for the organizer's top N -> finish: reports ready, organizers and judges told.
 
 Fairness: code is judged exactly as it was at the deadline commit; anything later is shown separately. The score is computed
 here from the organizer's weights, never made up by a model."""
@@ -407,7 +407,7 @@ def job_review(db: DB, job: dict) -> None:
         save_report(db, event, setup, team, "base", out["data"], out["model"])
     if not db.one("SELECT 1 AS x FROM teams t WHERE t.event_id = ? AND t.status = 'active' AND NOT EXISTS "
                   "(SELECT 1 FROM reports r WHERE r.team_id = t.id AND r.kind = 'base')", (event["id"],)):
-        enqueue(db, "shortlist", event["id"], dedupe=f"shortlist:{event['id']}")
+        enqueue(db, "rank", event["id"], dedupe=f"rank:{event['id']}")
 
 
 def empty_report(summary: str, flag: str) -> dict:
@@ -458,54 +458,73 @@ def latest_report(db: DB, team_id: str) -> dict | None:
     return r
 
 
-# ---------------------------------------------------------------- the shortlist (Sonnet reads every report)
+# ---------------------------------------------------------------- the ranking (Sonnet reads every report)
+RANK_GROUP = 25          # cards Sonnet ranks in one go
+RANK_SHIFT = 15          # Sonnet may move a team's ranking score at most this far from its first-report score
+MERGE_WINDOW = 25        # teams each side of the deep-review cut-off that Sonnet ranks again side by side
+
+
 def shortlist_size(db: DB, event: dict, eligible: int) -> int:
+    """N, the organizer's number of deep reviews (or the default from their prizes). Only limited by how many teams there are."""
     from . import quote
-    n = event["max_deep_reviews"] or quote.shortlist_size(ev.load(db, event), eligible)
-    return max(1, min(eligible, n))
+    return max(1, min(eligible, quote.deep_count(ev.load(db, event), eligible)))
 
 
-def job_shortlist(db: DB, job: dict) -> None:
+def _name(row: dict) -> str:
+    return (row.get("project_name") or row.get("name") or "").lower()
+
+
+def job_rank(db: DB, job: dict) -> None:
+    """Every team gets a place, 1 to the last. Teams are dealt into groups of 25 that each span the whole score range, Sonnet
+    ranks each group, the groups are merged by ranking score (ties: the first-report score, then the name), and the teams around
+    the deep-review cut-off are ranked once more together. Sonnet can move a score by at most RANK_SHIFT, so its order always
+    stays checked against the scores. The top N then get the deep review."""
+    from . import quote
     event = _event(db, job)
     setup = ev.load(db, event)
     rows = db.all("SELECT t.*, r.score, r.confidence, r.body FROM teams t JOIN reports r ON r.team_id = t.id AND r.kind = 'base' "
                   "WHERE t.event_id = ? AND t.status = 'active' AND r.version = (SELECT MAX(version) FROM reports WHERE team_id = t.id AND kind = 'base')",
                   (event["id"],))
-    eligible = [r for r in rows if r["repo_url"]]
-    if not eligible:
+    if not rows:
         enqueue(db, "finish", event["id"], dedupe=f"finish:{event['id']}")
         return
-    n = shortlist_size(db, event, len(eligible))
-    ranked = sorted(eligible, key=lambda r: -r["score"])
-    ids = {f"T{i + 1:03d}": r for i, r in enumerate(ranked)}
+    eligible = sorted([r for r in rows if r["repo_url"]], key=lambda r: (-r["score"], _name(r)))
+    no_repo = sorted([r for r in rows if not r["repo_url"]], key=_name)
+    ids = {f"T{i + 1:03d}": r for i, r in enumerate(eligible)}
+    keys = list(ids)
+    n = shortlist_size(db, event, len(eligible)) if eligible else 0
     rb = prompts.rulebook(setup, {}, _hours(event))
-    if len(ranked) <= n:
-        picks = {k: "" for k in ids}                          # everyone is reviewed: the page shows each team's own summary
-    else:
-        candidates: dict[str, str] = {}
-        keys = list(ids)
-        groups = [keys[i:i + 25] for i in range(0, len(keys), 25)]
-        per_group = max(1, math.ceil(n * 1.5 / len(groups)))
-        for group in groups:
-            cards = [_card(k, ids[k]) for k in group]
-            want = min(len(group), per_group)
-            got = _select(db, event, rb, cards, want, ranked=group)
-            candidates.update(got)
-        if len(candidates) > n:
-            cards = [_card(k, ids[k]) for k in candidates]
-            final = _select(db, event, rb, cards, n, ranked=list(candidates))
-            picks = {k: final.get(k) or candidates[k] for k in final}
-        else:
-            picks = candidates
-        for k in keys:                                          # top-scored teams fill any gap the model left
-            if len(picks) >= n:
-                break
-            picks.setdefault(k, "High score in the first report.")
+    adjusted: dict[str, tuple[int, str]] = {}
+    if keys:
+        groups = math.ceil(len(keys) / RANK_GROUP)
+        for gi in range(groups):
+            adjusted.update(_rank_group(db, event, rb, ids, keys[gi::groups]))       # every group spans the whole range
+    order = sorted(keys, key=lambda k: (-adjusted[k][0], -ids[k]["score"], _name(ids[k])))
+    if len(keys) > RANK_GROUP:                                                     # merge: the cut-off, decided side by side
+        lo, hi = max(0, n - MERGE_WINDOW), min(len(order), n + MERGE_WINDOW)
+        window = order[lo:hi]
+        again = _rank_group(db, event, rb, ids, window)
+        for k, v in again.items():
+            adjusted[k] = (v[0], v[1] or adjusted[k][1])
+        order[lo:hi] = sorted(window, key=lambda k: (-adjusted[k][0], -ids[k]["score"], window.index(k)))
+    k_picks = quote.top_picks(setup)
+    db.run("DELETE FROM ranking WHERE event_id = ?", (event["id"],))
     db.run("DELETE FROM shortlist WHERE event_id = ?", (event["id"],))
-    for rank, k in enumerate(sorted(picks, key=lambda k: -ids[k]["score"])[:n], start=1):
-        db.insert("shortlist", {"event_id": event["id"], "team_id": ids[k]["id"], "rank": rank, "reason": str(picks[k])[:400],
-                                "picked_by": "model", "created_at": now()})
-        enqueue(db, "deep", event["id"], ids[k]["id"], dedupe=f"deep:{ids[k]['id']}")
+    for rank, key in enumerate(order, start=1):
+        row, (score, reason) = ids[key], adjusted[key]
+        db.insert("ranking", {"event_id": event["id"], "team_id": row["id"], "ai_rank": rank, "ai_score": score, "base_score": row["score"],
+                              "reason": reason[:400], "deep": 1 if rank <= n else 0, "pick": 1 if rank <= k_picks else 0,
+                              "human_rank": 0, "moved_by": "", "moved_at": "", "created_at": now()})
+        if rank <= n:
+            db.insert("shortlist", {"event_id": event["id"], "team_id": row["id"], "rank": rank, "reason": reason[:400],
+                                    "picked_by": "model", "created_at": now()})
+            enqueue(db, "deep", event["id"], row["id"], dedupe=f"deep:{row['id']}")
+    for rank, row in enumerate(no_repo, start=len(order) + 1):
+        db.insert("ranking", {"event_id": event["id"], "team_id": row["id"], "ai_rank": rank, "ai_score": 0, "base_score": row["score"],
+                              "reason": "No GitHub repository was given, so nothing could be checked.", "deep": 0, "pick": 0,
+                              "human_rank": 0, "moved_by": "", "moved_at": "", "created_at": now()})
+    if not n:
+        enqueue(db, "finish", event["id"], dedupe=f"finish:{event['id']}")
 
 
 def _card(key: str, row: dict) -> dict:
@@ -517,12 +536,30 @@ def _card(key: str, row: dict) -> dict:
             "checks_passed": f"{sum(c.get('verdict') == 'pass' for c in checks)}/{len(checks)}"}
 
 
-def _select(db, event, rb, cards, want, ranked):
-    system, user = prompts.select_prompt(rb, cards, want)
-    out = ai.call(db, event=event, team_id="", step="shortlist", role="select", system=system, user=user, max_tokens=2500,
-                  demo=lambda: {"picks": [{"team": k, "reason": "High score in the first report."} for k in ranked[:want]]})
-    valid = {c["team"] for c in cards}
-    return {str(p.get("team")): str(p.get("reason", "")) for p in out["data"].get("picks", []) if str(p.get("team")) in valid}
+def clamp_shift(base: int, wanted) -> int:
+    """The ranking score the model asked for, held within RANK_SHIFT of the first report's score and within 0-100."""
+    try:
+        wanted = int(round(float(wanted)))
+    except (TypeError, ValueError):
+        return base
+    return max(0, min(100, base - RANK_SHIFT if wanted < base - RANK_SHIFT else min(wanted, base + RANK_SHIFT)))
+
+
+def _rank_group(db, event, rb, ids: dict, group: list[str]) -> dict[str, tuple[int, str]]:
+    """Sonnet's ranking score and reason for each team of the group. A team the model leaves out keeps its first score."""
+    cards = [_card(k, ids[k]) for k in group]
+    system, user = prompts.rank_prompt(rb, cards, RANK_SHIFT)
+    out = ai.call(db, event=event, team_id="", step="rank", role="select", system=system, user=user, max_tokens=300 + 80 * len(group),
+                  demo=lambda: {"ranking": [{"team": c["team"], "score": c["score"], "reason": "Ranked by the first report's score."}
+                                            for c in sorted(cards, key=lambda c: -c["score"])]})
+    got: dict[str, tuple[int, str]] = {}
+    for item in out["data"].get("ranking") or []:
+        key = str(item.get("team", ""))
+        if key in group and key not in got:
+            got[key] = (clamp_shift(int(ids[key]["score"]), item.get("score")), str(item.get("reason", ""))[:400])
+    for key in group:
+        got.setdefault(key, (int(ids[key]["score"]), ""))
+    return got
 
 
 # ---------------------------------------------------------------- the deep review (Sonnet) and the finish
@@ -542,10 +579,16 @@ def job_deep(db: DB, job: dict) -> None:
 
 
 def job_finish(db: DB, job: dict) -> None:
+    """The deep reviews' scores order the top N (ties keep the ranking's order); the first K of them are Arbiter's picks."""
+    from . import quote
     event = _event(db, job)
-    rows = db.all("SELECT s.team_id, r.score FROM shortlist s LEFT JOIN reports r ON r.team_id = s.team_id AND r.kind = 'deep' "
-                  "WHERE s.event_id = ? ORDER BY r.score DESC", (event["id"],))
-    for rank, r in enumerate(rows, start=1):
+    top = db.all("SELECT g.team_id, g.ai_rank, (SELECT r.score FROM reports r WHERE r.team_id = g.team_id AND r.kind = 'deep' "
+                 "ORDER BY r.version DESC LIMIT 1) AS deep_score FROM ranking g WHERE g.event_id = ? AND g.deep = 1", (event["id"],))
+    top.sort(key=lambda r: (-(r["deep_score"] if r["deep_score"] is not None else -1), r["ai_rank"]))
+    k_picks = quote.top_picks(ev.load(db, event))
+    for rank, r in enumerate(top, start=1):
+        db.run("UPDATE ranking SET ai_rank = ?, pick = ? WHERE event_id = ? AND team_id = ?",
+               (rank, 1 if rank <= k_picks else 0, event["id"], r["team_id"]))
         db.run("UPDATE shortlist SET rank = ? WHERE event_id = ? AND team_id = ?", (rank, event["id"], r["team_id"]))
     settings = json.loads(event.get("settings") or "{}")
     settings["reports_ready"] = now()
@@ -577,7 +620,7 @@ def _after_failure(db: DB, job: dict) -> None:
         save_report(db, event, ev.load(db, event), team, "base", body, "none")
         if not db.one("SELECT 1 AS x FROM teams t WHERE t.event_id = ? AND t.status = 'active' AND NOT EXISTS "
                       "(SELECT 1 FROM reports r WHERE r.team_id = t.id AND r.kind = 'base')", (job["event_id"],)):
-            enqueue(db, "shortlist", job["event_id"], dedupe=f"shortlist:{job['event_id']}")
+            enqueue(db, "rank", job["event_id"], dedupe=f"rank:{job['event_id']}")
     elif job["kind"] == "deep":
         if not db.one("SELECT 1 AS x FROM shortlist s WHERE s.event_id = ? AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.team_id = s.team_id "
                       "AND r.kind = 'deep') AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.team_id = s.team_id AND j.kind = 'deep' AND j.status = 'failed')",
@@ -613,4 +656,4 @@ def demo_report(db: DB, setup: dict, team: dict) -> dict:
 
 
 HANDLERS = {"watch": job_watch, "freeze": job_freeze, "facts": job_facts, "build": job_build, "build_poll": job_build_poll,
-            "vision": job_vision, "review": job_review, "shortlist": job_shortlist, "deep": job_deep, "finish": job_finish}
+            "vision": job_vision, "review": job_review, "rank": job_rank, "shortlist": job_rank, "deep": job_deep, "finish": job_finish}

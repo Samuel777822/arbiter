@@ -6,20 +6,22 @@
 <div class="hero" style="min-height:0">
   <div class="over">{{ event.name }}</div>
   <h1>Results</h1>
-  <p class="lede">Your judges' scores decide; Arbiter's score is shown beside them as a second opinion. Give each prize, then publish:
-    every project gets its permanent page, with its awards.</p>
+  <p class="lede">Teams in {{ 'your order (judges or organizers moved teams)' if moved else "Arbiter's recommended order" }}. You and your
+    judges decide: move any team to any place, then give each prize and publish. Every project gets its permanent page, with its awards.</p>
 </div>
 {% if event.status not in ('judging', 'results', 'closed') %}
 <div class="panel empty"><h3>Not yet</h3><p>Results open once judging has started.</p></div>
 {% else %}
-<form method="post" class="panel table-wrap" style="padding:8px 10px">
+{% for t in rows %}<form id="mv-{{ t.id }}" method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/move"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="team_id" value="{{ t.id }}"></form>{% endfor %}
+<form method="post" class="panel table-wrap" style="padding:8px 10px" id="ranking">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <table class="plain">
     <thead><tr><th>#</th><th>Team</th><th>Judges</th><th>Arbiter</th><th>Prizes</th></tr></thead>
     <tbody>{% for t in rows %}{% set given = (awards.get(t.id) or [])|map(attribute='prize_id')|list %}
     <tr>
-      <td class="small muted">{{ loop.index }}</td>
-      <td><b>{{ t.project_name or t.name }}</b><br><span class="small muted">{{ t.name }}</span></td>
+      <td id="team-{{ t.slug }}"><b>#{{ loop.index }}</b>{% if event.status == 'judging' %}<br><span class="move"><input form="mv-{{ t.id }}" name="to" type="number" min="1" max="{{ rows|length }}" aria-label="New place for {{ t.project_name or t.name }}" placeholder="#"><button form="mv-{{ t.id }}" class="btn link" type="submit">Move</button></span>{% endif %}</td>
+      <td><b>{{ t.project_name or t.name }}</b>{% if t.g and t.g.pick %} <span class="pill ok">Arbiter's pick</span>{% elif t.deep %} <span class="pill">Deep-reviewed</span>{% endif %}<br>
+        <span class="small muted">{% if t.name != t.project_name %}{{ t.name }} · {% endif %}{% if t.g and t.g.ai_rank %}Arbiter placed it #{{ t.g.ai_rank }}{% endif %}{% if t.g and t.g.moved_by %} · moved by {{ t.g.moved_by }} {{ t.g.moved_at[5:16].replace('T', ' ') }} UTC{% endif %}</span></td>
       <td>{% if t.judges %}<b>{{ t.judges.average }}</b> <span class="small muted">({{ t.judges.count }} judge{{ 's' if t.judges.count > 1 }})</span>{% else %}<span class="muted">—</span>{% endif %}</td>
       <td>{{ t.score if t.score is not none else '—' }}</td>
       <td>{% for p in prizes %}<label style="font-weight:400; display:inline-flex; gap:5px; margin-right:12px; white-space:nowrap">
@@ -32,5 +34,12 @@
     {% else %}<span class="pill ok" style="align-self:center">Published</span>{% endif %}
   </div>
 </form>
+{% if event.status == 'judging' %}<form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/move" class="inline">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="by_judges"><button class="btn quiet" type="submit">Order by the judges' scores</button></form>{% endif %}
+{% if moved and event.status == 'judging' %}<form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/move" class="inline" onsubmit="return confirm('Go back to Arbiter's order? The history of moves stays.')">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="reset"><button class="btn link" type="submit">Go back to Arbiter's order</button></form>{% endif %}
+{% if moves %}<div class="panel"><h3>Changes to the order</h3>
+  {% for m in moves %}<p class="small" style="margin:0 0 6px">{% if m.team_id %}<b>{{ m.project_name or m.name }}</b> #{{ m.from_rank }} → #{{ m.to_rank }}{% elif m.from_rank == -1 %}<b>Ordered by the judges' scores</b>{% else %}<b>Back to Arbiter's order</b>{% endif %}
+    <span class="muted">· {{ m.by_email }} ({{ m.role }}) · {{ m.created_at[5:16].replace('T', ' ') }} UTC</span></p>{% endfor %}</div>{% endif %}
 {% endif %}
 {% endblock %}

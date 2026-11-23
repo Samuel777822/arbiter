@@ -17,7 +17,7 @@ def event(db: DB, event_id: str) -> None:
         db.run("DELETE FROM checks WHERE report_id IN (SELECT id FROM reports WHERE team_id = ?)", (team_id,))
         for table in ("attachments", "submissions", "commits", "facts", "reports", "team_members"):
             db.run(f"DELETE FROM {table} WHERE team_id = ?", (team_id,))
-    for table in ("judge_scores", "awards", "shortlist", "jobs", "agent_runs", "announcements", "form_fields", "phases", "criteria",
+    for table in ("judge_scores", "awards", "shortlist", "ranking", "rank_moves", "jobs", "agent_runs", "announcements", "form_fields", "phases", "criteria",
                   "prizes", "problem_statements", "tracks", "event_judges", "quotes", "outbox"):
         db.run(f"DELETE FROM {table} WHERE event_id = ?", (event_id,))
     db.run("DELETE FROM payments WHERE event_id = ?", (event_id,))

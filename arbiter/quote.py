@@ -26,8 +26,20 @@ COSTS = {                         # rupees
 }
 
 
+def top_picks(setup: dict) -> int:
+    """K: how many winners Arbiter recommends at the very top (the organizer's biggest 'winners' level, else 3)."""
+    return max([p["places"] for p in setup["prizes"] if p["kind"] == "winner"] or [3])
+
+
+def deep_count(setup: dict, teams: int) -> int:
+    """N: how many teams get the Sonnet deep review. The organizer's own number when they chose one (never shrunk to save
+    money: only limited by how many teams there are), else the default worked out from their prize levels."""
+    chosen = int(setup["event"].get("max_deep_reviews") or 0)
+    return max(1, min(teams, chosen)) if chosen else shortlist_size(setup, teams)
+
+
 def shortlist_size(setup: dict, teams: int) -> int:
-    """How many teams need the deep review: the biggest recognition level + a border buffer + track/sponsor winners + flags."""
+    """The default N: the biggest recognition level + a border buffer + track/sponsor winners + flags."""
     prizes = setup["prizes"]
     top = max([p["places"] for p in prizes if p["kind"] in ("winner", "mention", "special")] or [3])
     track_places = sum(p["places"] for p in prizes if p["kind"] in ("track", "sponsor"))
@@ -39,7 +51,7 @@ def estimate(setup: dict) -> dict:
     e = setup["event"]
     teams = int(e.get("expected_teams_max") or e.get("expected_teams_min") or 50)
     hours = ev.hours_between(e.get("starts_at", ""), e.get("ends_at", ""))
-    deep = shortlist_size(setup, teams)
+    deep = deep_count(setup, teams)
     extra_hours = max(0.0, hours - 24)
     base_typ = COSTS["base_typical"] * max(1.0, hours / 24) ** 0.5
     base_worst = COSTS["base_worst"] + COSTS["watch_per_hour_worst"] * extra_hours

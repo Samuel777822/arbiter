@@ -94,10 +94,10 @@ class FakeModels:
         elif "screenshots of one team's LIVE site" in system:
             data = {"loads": True, "first_impression": "A clean upload page.", "looks_finished": "yes", "what_is_visible": "An upload button.",
                     "matches_project": "yes", "problems": [], "mobile_ok": "partly", "notes_for_judges": "Works."}
-        elif "Choose the" in system:
+        elif "rank these teams from best to worst" in system:
             cards = json.loads(text.split("<team_data>")[1].split("</team_data>")[0])
-            want = int(system.split("Choose the ")[1].split(" ")[0])
-            data = {"picks": [{"team": c["team"], "reason": "Strong and working."} for c in sorted(cards, key=lambda c: -c["score"])[:want]]}
+            data = {"ranking": [{"team": c["team"], "score": c["score"], "reason": "Strong and working."}
+                                for c in sorted(cards, key=lambda c: -c["score"])]}
         else:
             project = text.split("Project: ")[1].split(" ")[0] if "Project: " in text else "?"
             score = self.scores.get(project, 7)

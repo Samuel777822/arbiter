@@ -149,6 +149,10 @@ def register(app):
         extra = {}
         if section == "judges":
             extra["pool"] = g.db.all("SELECT * FROM org_judges WHERE org_id = ? ORDER BY name, email", (org["id"],))
+        if section == "judging":
+            teams = int(event["expected_teams_max"] or event["expected_teams_min"] or 50)
+            extra.update(deep_default=quote.shortlist_size(setup, teams), deep_now=quote.deep_count(setup, teams), teams=teams,
+                         top_k=quote.top_picks(setup), deep_cost=quote.COSTS["deep_typical"])
         if section == "review":
             extra["est"] = quote.estimate(setup)
             extra["quote"] = g.db.one("SELECT * FROM quotes WHERE event_id = ? AND status IN ('sent', 'accepted') "
@@ -304,6 +308,12 @@ def register(app):
             elif do == "delete_prize":
                 if ev.delete_row(g.db, "prizes", f.get("id", ""), event):
                     needs_new_quote(event)
+            elif do == "save_deep":
+                n = _form_int("deep_reviews", 0, 0, 5000)                # 0 = the default from the prize levels
+                if n != event["max_deep_reviews"]:
+                    g.db.update("events", {"id": eid}, {"max_deep_reviews": n, "updated_at": now()})
+                    needs_new_quote(event)
+                flash(f"Deep reviews: the top {n} teams." if n else "Deep reviews: the default for your prize levels.")
             return back_to(org, event, section)
 
         if section == "rules":

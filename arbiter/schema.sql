@@ -458,3 +458,34 @@ CREATE TABLE IF NOT EXISTS awards (
   created_at TEXT NOT NULL,
   PRIMARY KEY (event_id, team_id, prize_id)
 );
+
+-- The full ranking of every team (1 = best), made by Sonnet from all the first reports, checked against the score.
+-- ai_rank is Arbiter's recommendation; human_rank (0 = not moved) is the judges' and organizers' order, which decides.
+CREATE TABLE IF NOT EXISTS ranking (
+  event_id TEXT NOT NULL REFERENCES events(id),
+  team_id TEXT NOT NULL REFERENCES teams(id),
+  ai_rank INTEGER NOT NULL DEFAULT 0,
+  ai_score INTEGER NOT NULL DEFAULT 0,         -- the ranking score: the first-report score moved at most 15 points by Sonnet
+  base_score INTEGER NOT NULL DEFAULT 0,
+  reason TEXT NOT NULL DEFAULT '',
+  deep INTEGER NOT NULL DEFAULT 0,             -- 1 = in the organizer's top N, gets the Sonnet deep review
+  pick INTEGER NOT NULL DEFAULT 0,             -- 1 = one of Arbiter's top K recommended winners
+  human_rank INTEGER NOT NULL DEFAULT 0,
+  moved_by TEXT NOT NULL DEFAULT '',
+  moved_at TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (event_id, team_id)
+);
+
+-- Every change a person made to the order: who, when, from where to where.
+CREATE TABLE IF NOT EXISTS rank_moves (
+  id TEXT PRIMARY KEY,
+  event_id TEXT NOT NULL REFERENCES events(id),
+  team_id TEXT NOT NULL DEFAULT '',
+  from_rank INTEGER NOT NULL DEFAULT 0,
+  to_rank INTEGER NOT NULL DEFAULT 0,
+  by_email TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT '',               -- judge | organizer
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_rank_moves ON rank_moves(event_id, created_at);

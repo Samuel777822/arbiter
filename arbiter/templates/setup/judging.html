@@ -57,5 +57,19 @@
   </form>
   {% endif %}
 </div>
+<form method="post" class="panel" id="deep">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="save_deep">
+  <h2>How many teams get the deep review?</h2>
+  <p class="hint">Arbiter writes a report and a score for <b>every</b> team and ranks them all. The best teams then get a second,
+    much closer look by a stronger AI (the deep review). Choose how many. Each deep review costs us about ₹{{ deep_cost|round|int }}, and it's in your price.</p>
+  <div style="display:flex; gap:14px; align-items:end; flex-wrap:wrap">
+    <div class="field" style="margin:0; max-width:160px"><label for="deep_reviews">Top</label>
+      <input id="deep_reviews" name="deep_reviews" type="number" min="0" max="5000" value="{{ event.max_deep_reviews or deep_default }}" {{ 'disabled' if locked }}></div>
+    <span class="muted small" style="padding-bottom:12px">teams{% if deep_now >= teams %} (all your {{ teams }} expected teams){% endif %}</span>
+    {% if not locked %}<button class="btn quiet" type="submit">Save</button>{% endif %}
+  </div>
+  <p class="small muted" style="margin:12px 0 0">Suggested for your prize levels: top {{ deep_default }}. Arbiter then recommends the top {{ top_k }} as winners.
+    Your judges and you can move any team to any place; your order decides.</p>
+</form>
 <p><a class="btn" href="/org/{{ org.slug }}/e/{{ event.slug }}/setup/rules">Continue</a></p>
 {% endblock %}

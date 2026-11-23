@@ -8,7 +8,7 @@ import json
 
 from flask import Response, abort, flash, g, redirect, render_template, request
 
-from .. import engine, mail, people, reports, teams as tm
+from .. import engine, mail, people, ranking, reports, teams as tm
 from ..auth import login_required
 from ..db import new_id, now
 
@@ -134,13 +134,23 @@ def register(app):
     @login_required
     def org_results(slug, event_slug):
         org, event = mine(slug, event_slug)
-        rows = [r for r in team_rows(event)]
-        rows.sort(key=lambda r: (-(r["judges"]["average"] if r["judges"] else -1), -(r["score"] if r["score"] is not None else -1)))
+        place = {r["team"]["id"]: r for r in ranking.order(g.db, event)}          # the human order decides (Arbiter's until moved)
+        rows = [{**r, "rank": place[r["id"]]["rank"] if r["id"] in place else 10**6, "g": (place.get(r["id"]) or {}).get("g")}
+                for r in team_rows(event)]
+        rows.sort(key=lambda r: r["rank"])
         prizes = g.db.all("SELECT * FROM prizes WHERE event_id = ? ORDER BY position", (event["id"],))
         awards = {}
         for a in g.db.all("SELECT * FROM awards WHERE event_id = ?", (event["id"],)):
             awards.setdefault(a["team_id"], []).append(a)
-        return render_template("org/results.html", org=org, event=event, rows=rows, prizes=prizes, awards=awards, tab="results")
+        return render_template("org/results.html", org=org, event=event, rows=rows, prizes=prizes, awards=awards, tab="results",
+                               moved=ranking.human_moved(g.db, event), moves=ranking.moves(g.db, event))
+
+    @app.post("/org/<slug>/e/<event_slug>/move")
+    @login_required
+    def org_move(slug, event_slug):
+        org, event = mine(slug, event_slug)
+        from .judge import move_team
+        return move_team(g.db, event, request.form, g.user["email"], "organizer", f"/org/{slug}/e/{event_slug}/results")
 
     @app.post("/org/<slug>/e/<event_slug>/results")
     @login_required
