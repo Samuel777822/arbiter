@@ -9,6 +9,17 @@ if env.exists():
             key, _, value = line.partition("=")
             os.environ.setdefault(key.strip(), value.strip())
 os.environ.setdefault("ARBITER_DEV_LOGIN", "1")
+if not os.getenv("ARBITER_GITHUB_TOKEN"):
+    # On this laptop only: borrow the GitHub sign-in git already has, in memory, so no token is ever written to a file.
+    import subprocess
+    try:
+        out = subprocess.run(["git", "credential", "fill"], input="protocol=https\nhost=github.com\n\n", capture_output=True,
+                             text=True, timeout=15).stdout
+        token = next((line[9:] for line in out.splitlines() if line.startswith("password=")), "")
+        if token:
+            os.environ["ARBITER_GITHUB_TOKEN"] = token
+    except (OSError, subprocess.SubprocessError):
+        pass
 os.environ.setdefault("ARBITER_DB_PATH", str(Path(__file__).with_name("arbiter.db")))
 
 from arbiter import create_app  # noqa: E402
@@ -20,4 +31,7 @@ init_db()
 if os.getenv("ARBITER_INLINE_WORKER", "1") == "1":
     import worker
     worker.start_in_background()
-create_app().run(host="127.0.0.1", port=int(os.getenv("PORT", "8800")))
+app = create_app()
+app.config["TEMPLATES_AUTO_RELOAD"] = True               # page changes show on refresh, without a restart
+app.jinja_env.auto_reload = True
+app.run(host="127.0.0.1", port=int(os.getenv("PORT", "8800")))

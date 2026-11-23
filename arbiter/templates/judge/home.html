@@ -4,7 +4,6 @@
 {% block nav %}{% include "judge/_nav.html" %}{% endblock %}
 {% block content %}
 <div class="hero">
-  <img class="art angel" src="{{ url_for('static', filename='art/angel-relief.webp') }}" alt="" aria-hidden="true">
   <div class="over">{{ event.name }}</div>
   <h1>Welcome,<br>{{ (me.name or me.email.split('@')[0]).split(' ')[0] }}.</h1>
   {% if o.ready %}
@@ -38,4 +37,12 @@
 {% else %}
 <div class="panel empty"><h3>Nothing to judge yet</h3><p>The recommended teams appear here once Arbiter has read them all.</p></div>
 {% endif %}
+<div class="panel" style="margin-top:26px">
+  <h3>How judging works</h3>
+  <ol class="steps">
+    <li><span><b>Open a recommended team</b><p>Start at the top. Each team has one calm page: what it is, whether it works, how it's built.</p></span><span></span></li>
+    <li><span><b>Read the five-minute brief, then ask the questions</b><p>Arbiter suggests three questions worth asking at the team's demo.</p></span><span></span></li>
+    <li><span><b>Score each criterion from 0 to 10</b><p>Your scores decide. Arbiter's score is only a second opinion, and you can look at every team, not just the recommended ones.</p></span><span></span></li>
+  </ol>
+</div>
 {% endblock %}

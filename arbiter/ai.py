@@ -92,14 +92,15 @@ def call(db: DB, *, event: dict, team_id: str, step: str, role: str, system: str
          max_tokens: int = 4000, json_mode: bool = True, demo=None) -> dict:
     """One model call, recorded with its cost. Returns {'data': dict, 'model': str, 'cost_paise': int}.
     Tries the role's models in order; a bad JSON answer gets one retry."""
-    transport = TRANSPORT
+    transport, demo_mode = TRANSPORT, False
     if transport is openrouter_transport and not os.getenv("OPENROUTER_API_KEY") and os.getenv("ARBITER_AI_DEMO") == "1" and demo:
+        demo_mode = True                                     # no key on this laptop: a free answer built from the facts
         transport = lambda model, messages, max_tokens, json_mode: {"text": json.dumps(demo()), "tokens_in": 0, "tokens_out": 0,
                                                                      "cached": 0, "cost_usd": 0.0}
     content = user if isinstance(user, list) else [{"type": "text", "text": user}]
     messages = [{"role": "system", "content": system}, {"role": "user", "content": content}]
     errors = []
-    for model in models_for(role):
+    for model in (["demo (no AI key)"] if demo_mode else models_for(role)):
         for attempt in range(2):
             run = db.insert("agent_runs", {"id": new_id(), "event_id": event["id"], "team_id": team_id, "step": step,
                                            "model": model if transport is not None else "", "tokens_in": 0, "tokens_cached": 0,

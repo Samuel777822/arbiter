@@ -4,7 +4,6 @@
 {% block nav %}<a href="/e/{{ event.slug }}" class="on">{{ event.name }}</a>{% if event.status in ('results', 'closed') %}<a href="/g/{{ event.slug }}">Gallery</a>{% endif %}{% endblock %}
 {% block content %}
 <div class="hero">
-  <img class="art angel" src="{{ url_for('static', filename='art/angel-relief.webp') }}" alt="" aria-hidden="true">
   <div class="over">{{ event.org_name }}</div>
   <h1>{{ event.name }}</h1>
   {% if event.tagline %}<p class="lede">{{ event.tagline }}</p>{% endif %}

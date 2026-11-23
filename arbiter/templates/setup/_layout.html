@@ -2,7 +2,7 @@
 {% block title %}{{ event.name }} · setup{% endblock %}
 {% block subtitle %}{{ org.name }}{% endblock %}
 {% block nav %}
-<a href="/org/{{ org.slug }}" style="color:var(--muted)">← {{ org.name }}</a>
+<a href="/org/{{ org.slug }}">All hackathons</a>
 {% if event.status not in ('draft', 'quote_requested', 'quoted') %}
 <a href="/org/{{ org.slug }}/e/{{ event.slug }}/teams">Teams</a>
 <a href="/org/{{ org.slug }}/e/{{ event.slug }}/results">Results</a>

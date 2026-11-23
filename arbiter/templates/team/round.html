@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ phase.name }} · {{ team.name }}{% endblock %}
 {% block subtitle %}{{ event.name }}{% endblock %}
-{% block nav %}<a href="/e/{{ event.slug }}/team">← My project</a>{% endblock %}
+{% block nav %}<a href="/e/{{ event.slug }}/team">My project</a>{% endblock %}
 {% block content %}
 <div class="hero" style="min-height:0">
   <div class="over">{{ team.name }} · {{ event.name }}</div>

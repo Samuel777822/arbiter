@@ -1,0 +1,18 @@
+{# The join code students need. Shown big, with a copy button and a WhatsApp message ready to send. #}
+{% set join_url = request.url_root.rstrip('/') ~ '/e/' ~ event.slug %}
+{% set share_text = 'Join ' ~ event.name ~ ' on Arbiter: open ' ~ join_url ~ ' , sign in with Google, and create or join your team. Event code: ' ~ event.join_code %}
+<div class="panel" id="share">
+  <div class="over" style="margin-bottom:12px">Share with your students</div>
+  <div class="code-card">
+    <span class="code" id="joincode">{{ event.join_code }}</span>
+    <div>
+      <div class="link">{{ join_url }}</div>
+      <p class="small muted" style="margin:6px 0 10px">Students open this link (or type the code after signing in), then create a team or join their friends'.
+        {% if event.status in ('draft', 'quote_requested', 'quoted') %}<br><b style="color:var(--partial)">Teams can join once the hackathon is ready, after you accept the price.</b>{% endif %}</p>
+      <span style="display:flex; gap:10px; flex-wrap:wrap">
+        <button class="btn quiet" type="button" data-t="{{ share_text }}" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>{this.textContent='Copied'})">Copy the message</button>
+        <a class="btn quiet" href="https://wa.me/?text={{ share_text|urlencode }}" target="_blank" rel="noopener">Send on WhatsApp</a>
+      </span>
+    </div>
+  </div>
+</div>

@@ -1,8 +1,9 @@
 {% extends "setup/_layout.html" %}
 {% block heading %}{{ event.name }}{% endblock %}
 {% block lede %}Set up your hackathon in ten short sections. We put sensible defaults in place; change anything you like.
-  Teams join with the code <b>{{ event.join_code }}</b>.{% endblock %}
+  When it's done, ask for a price in the last section.{% endblock %}
 {% block section_body %}
+{% include "org/_share_code.html" %}
 <ul class="list">
   {% for key, label, hint in sections %}
   <li><a class="row" href="/org/{{ org.slug }}/e/{{ event.slug }}/setup/{{ key }}">

@@ -4,7 +4,6 @@
 {% block subtitle %}{{ org.name }}{% endblock %}
 {% block nav %}{% include "org/_event_nav.html" %}{% endblock %}
 {% block content %}
-<a class="small muted" href="/org/{{ org.slug }}/e/{{ event.slug }}/teams" style="text-decoration:none">← All teams</a>
 <div class="hero" style="min-height:0">
   <div class="over">{{ t.name }}{% if v.track %} · {{ v.track.name }}{% endif %}{% if v.problem %} · {{ v.problem.code }}{% endif %}</div>
   <h1>{{ t.project_name or t.name }}</h1>

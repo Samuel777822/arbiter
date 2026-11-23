@@ -4,7 +4,6 @@
 {% block nav %}<a href="/g/{{ event.slug }}" class="on">Projects <small>{{ cards|length }}</small></a>{% endblock %}
 {% block content %}
 <div class="hero" style="min-height:240px">
-  <img class="art angel" src="{{ url_for('static', filename='art/angel-relief.webp') }}" alt="" aria-hidden="true">
   <div class="over">{{ event.org_name }}</div>
   <h1>{{ event.name }}</h1>
   <p class="lede">{{ cards|length }} projects built {{ event.starts_at[:10] }}{% if event.tagline %} · {{ event.tagline }}{% endif %}</p>

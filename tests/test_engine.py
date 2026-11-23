@@ -299,6 +299,8 @@ def test_demo_mode_makes_reports_without_any_model(app, monkeypatch):
     assert json.loads(e["settings"]).get("reports_ready")
     body = json.loads(one("SELECT body FROM reports WHERE kind = 'base'")["body"])
     assert "Demo" in body["plain_summary"] and any(f["kind"] == "prior_code" for f in body["flags"])
+    models = {r["model"] for r in all_("SELECT model FROM agent_runs")} | {r["model"] for r in all_("SELECT model FROM reports")}
+    assert models == {"demo (no AI key)"}                    # never labelled as a real model it was not
 
 
 def test_prompts_keep_team_text_as_data():

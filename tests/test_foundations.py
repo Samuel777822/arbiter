@@ -43,7 +43,7 @@ def test_every_form_needs_its_token(client):
 def test_a_new_person_lands_on_welcome_and_an_organizer_waits_for_approval(client, db):
     token = sign_in(client, "org@college.edu", "Asha Rao")
     assert client.get("/home").headers["Location"].endswith("/welcome")
-    resp = client.post("/organizations", data={"csrf": token, "name": "BMSCE Coding Club", "kind": "college", "phone": "+91 90000 00000"})
+    resp = client.post("/organizations", data={"csrf": token, "name": "BMSCE Coding Club", "kind": "college", "phone": "+91 90000 00000", "judges": "Ada Judge, ada@judges.org"})
     assert resp.headers["Location"].endswith("/org/bmsce-coding-club")
     page = client.get("/org/bmsce-coding-club").get_data(as_text=True)
     assert "waiting for approval" in page and "+91 90000 00000" in page
@@ -52,7 +52,7 @@ def test_a_new_person_lands_on_welcome_and_an_organizer_waits_for_approval(clien
 
 def test_founders_see_everything_approve_organizers_and_nobody_else_can(client, app):
     token = sign_in(client, "org@college.edu")
-    client.post("/organizations", data={"csrf": token, "name": "BMSCE Coding Club", "kind": "college"})
+    client.post("/organizations", data={"csrf": token, "name": "BMSCE Coding Club", "kind": "college", "judges": "ada@judges.org"})
     assert client.get("/founders").status_code == 404                 # not a founder: the page does not exist for them
 
     founder = app.test_client()
@@ -72,7 +72,7 @@ def test_founders_see_everything_approve_organizers_and_nobody_else_can(client, 
 def _approved_org_with_event(app, email, org_name, event_name):
     c = app.test_client()
     token = sign_in(c, email)
-    c.post("/organizations", data={"csrf": token, "name": org_name, "kind": "college"})
+    c.post("/organizations", data={"csrf": token, "name": org_name, "kind": "college", "judges": "ada@judges.org"})
     d = DB()
     org = d.one("SELECT * FROM organizations WHERE name = ?", (org_name,))
     people.set_org_status(d, org["id"], "approved", "founder@arbiter.test")

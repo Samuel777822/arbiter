@@ -1,0 +1,59 @@
+"""Where am I, and how do I get back? For every page: its sketch, whose view it is, and the page one step up.
+
+Every page shows one of the six sketches (never none), a 'Back to …' link to its parent page and a plain label saying whose
+view this is (organizer, judge, team, founder), so nobody wonders whether a page is meant for them."""
+from __future__ import annotations
+
+ARTS = ("herald", "guardian", "angel-relief", "wing", "seal", "emblem")
+
+ROLE_LABEL = {"organizer": "Organizer view", "judge": "Judge view", "team": "Team view", "founder": "Founder console",
+              "public": "Public page"}
+
+# endpoint -> (sketch, role, back label, back url pattern). The url pattern is filled from the page's own URL parts.
+PLACES = {
+    "landing": ("herald", None, None, None),
+    "login": ("guardian", None, "Home", "/"),
+    "welcome": ("angel-relief", None, None, None),
+    "choose": ("wing", None, None, None),
+    "founders": ("seal", "founder", None, None),
+    "founders_events": ("seal", "founder", "Founders' console", "/founders"),
+    "founders_outbox": ("wing", "founder", "Founders' console", "/founders"),
+    "founders_health": ("guardian", "founder", "Founders' console", "/founders"),
+    "founders_quote": ("seal", "founder", "Founders' console", "/founders"),
+    "org_home": ("herald", "organizer", None, None),
+    "org_judges": ("guardian", "organizer", "Your hackathons", "/org/{slug}"),
+    "org_people": ("wing", "organizer", "Your hackathons", "/org/{slug}"),
+    "setup_page": ("wing", "organizer", "Your hackathons", "/org/{slug}"),
+    "org_teams": ("seal", "organizer", "Your hackathons", "/org/{slug}"),
+    "org_team": ("guardian", "organizer", "All teams", "/org/{slug}/e/{event_slug}/teams"),
+    "org_results": ("angel-relief", "organizer", "All teams", "/org/{slug}/e/{event_slug}/teams"),
+    "judge_home": ("angel-relief", "judge", None, None),
+    "judge_teams": ("wing", "judge", "Recommended teams", "/judge/{slug}"),
+    "judge_flags": ("seal", "judge", "Recommended teams", "/judge/{slug}"),
+    "judge_team": ("guardian", "judge", "Recommended teams", "/judge/{slug}"),
+    "event_public": ("herald", None, None, None),
+    "team_join_page": ("wing", "team", "The hackathon", "/e/{slug}"),
+    "team_home": ("herald", "team", "The hackathon", "/e/{slug}"),
+    "team_round": ("wing", "team", "Your team", "/e/{slug}/team"),
+    "gallery": ("angel-relief", "public", None, None),
+    "project_page": ("guardian", "public", "All projects", "/g/{slug}"),
+}
+SETUP_ART = ("herald", "wing", "seal", "guardian", "angel-relief", "wing", "seal", "guardian", "herald", "angel-relief", "seal")
+
+
+def place(endpoint: str | None, args: dict | None) -> dict:
+    args = dict(args or {})
+    art, role, label, pattern = PLACES.get(endpoint or "", ("emblem", None, "Home", "/home"))
+    if endpoint == "setup_page" and args.get("section"):
+        from . import events as ev
+        keys = list(ev.SECTION_KEYS)
+        index = keys.index(args["section"]) + 1 if args["section"] in keys else 0
+        art = SETUP_ART[index % len(SETUP_ART)]
+        label, pattern = "Setup overview", "/org/{slug}/e/{event_slug}/setup"
+    back = None
+    if label and pattern:
+        try:
+            back = {"label": label, "url": pattern.format(**args)}
+        except KeyError:
+            back = {"label": "Home", "url": "/home"}
+    return {"art": art, "role": role, "role_label": ROLE_LABEL.get(role or "", ""), "back": back}

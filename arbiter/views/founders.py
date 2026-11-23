@@ -98,7 +98,33 @@ def register(app):
                         "FROM events e JOIN organizations o ON o.id = e.org_id ORDER BY e.created_at DESC")
         by_model = g.db.all("SELECT model, step, COUNT(*) AS calls, SUM(cost_paise) AS paise FROM agent_runs WHERE status = 'ok' "
                             "GROUP BY model, step ORDER BY paise DESC")
-        return render_template("founders/events.html", rows=rows, by_model=by_model)
+        from ..auth import dev_login_allowed
+        return render_template("founders/events.html", rows=rows, by_model=by_model, test_controls=dev_login_allowed())
+
+    @app.post("/founders/events/<event_id>/end-now")
+    @founders_only
+    def founders_end_now(event_id):
+        """Laptop only, for testing: the hackathon's deadline becomes this minute and judging starts at once."""
+        from .. import clock, engine
+        from ..auth import dev_login_allowed
+        if not dev_login_allowed():
+            abort(404)
+        e = g.db.one("SELECT * FROM events WHERE id = ?", (event_id,))
+        if not e or e["status"] not in ("ready", "live"):
+            flash("Only a hackathon that is open or running can be ended.")
+            return redirect("/founders/events")
+        stamp = clock.local_now(e["timezone"] or "Asia/Kolkata")
+        for p in g.db.all("SELECT * FROM phases WHERE event_id = ?", (e["id"],)):
+            if not p["deadline"] or p["deadline"] > stamp:
+                g.db.update("phases", {"id": p["id"]}, {"deadline": stamp})
+        changes = {"ends_at": stamp, "status": "live", "updated_at": now()}
+        if not e["starts_at"] or e["starts_at"] > stamp:
+            changes["starts_at"] = stamp
+        g.db.update("events", {"id": e["id"]}, changes)
+        g.db.audit("test_ended_now", g.user["email"], org_id=e["org_id"], event_id=e["id"], at=stamp)
+        engine.start_judging(g.db, {**e, **changes})
+        flash(f"{e['name']} ended at {stamp.replace('T', ' ')} (test). Arbiter is reading and testing every team now.")
+        return redirect("/founders/events")
 
     @app.get("/founders/health")
     @founders_only

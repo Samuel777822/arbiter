@@ -83,7 +83,7 @@ const { chromium } = require("playwright");
 })();
 '''
 
-WORKFLOW = """# arbiter-check v1: managed by Arbiter. Runs one team's code on GitHub's machines. Read-only, no secrets.
+WORKFLOW = """# arbiter-check v2: managed by Arbiter. Runs one team's code on GitHub's machines. Read-only, no secrets.
 name: arbiter check
 run-name: arbiter ${{ inputs.run_id }}
 on:
@@ -93,6 +93,7 @@ on:
       repo: {description: "Team repository URL", required: true}
       sha: {description: "Commit to check", required: true}
       live_url: {description: "Live site", required: false, default: ""}
+      code_url: {description: "Private repositories only: GitHub's short-lived download link", required: false, default: ""}
 permissions:
   contents: read
 jobs:
@@ -110,8 +111,14 @@ jobs:
         with: {python-version: "3.12"}
       - name: the team's code at the frozen commit
         continue-on-error: true
+        env:
+          CODE_URL: ${{ inputs.code_url }}
         run: |
-          git clone --quiet --filter=blob:none "$REPO" team && cd team && git checkout --quiet "$SHA"
+          if [ -n "$CODE_URL" ]; then
+            mkdir -p team && curl -sSfL "$CODE_URL" | tar -xz --strip-components=1 -C team
+          else
+            git clone --quiet --filter=blob:none "$REPO" team && cd team && git checkout --quiet "$SHA"
+          fi
       - name: install, build and test
         continue-on-error: true
         run: |

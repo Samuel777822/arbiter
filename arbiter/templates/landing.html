@@ -3,7 +3,6 @@
 {% block nav %}<a href="/login" class="on">Sign in</a>{% endblock %}
 {% block content %}
 <div class="hero">
-  <img class="art angel" src="{{ url_for('static', filename='art/angel-relief.webp') }}" alt="" aria-hidden="true">
   <div class="over">For hackathon organizers and judges</div>
   <h1>Every project, read.<br>Every app, tested.</h1>
   <p class="lede">Arbiter watches each team's work through the event, runs and tests what they built, and gives your judges a calm,
@@ -11,10 +10,16 @@
   <p style="margin-top:28px"><a class="btn" href="/login">Sign in with Google</a></p>
 </div>
 <div class="rule" aria-hidden="true"><svg><use href="#diamond"/></svg></div>
-<div class="grid2">
-  <div class="panel"><h3>For organizers</h3><p class="muted">Set up any kind of hackathon: an open theme, problem statements, tracks
-    or sponsor challenges. Teams join with your event link and submit in one place.</p></div>
-  <div class="panel"><h3>For judges</h3><p class="muted">Understand a team in five minutes: what they built, whether it works, how
-    it is made, and what to ask them. Arbiter recommends; the judges decide.</p></div>
+<h2 style="text-align:center; margin-bottom:18px">Who is Arbiter for?</h2>
+<div class="who-for">
+  <div class="panel"><h3>Organizers <small>sign up</small></h3>
+    <p class="muted small">Register your college, company or club <b>with your judges' emails</b>. We approve you, you set up the
+      hackathon, and you get a <b>join code</b> to share with your students.</p></div>
+  <div class="panel"><h3>Judges <small>no sign-up</small></h3>
+    <p class="muted small">Your organizer adds your email. Sign in with Google using that same email and your <b>judging room</b> opens:
+      the teams to see first, a five-minute brief on each, and the questions to ask. You decide.</p></div>
+  <div class="panel"><h3>Students <small>join code</small></h3>
+    <p class="muted small">Your organizer gives you a code. Sign in, enter the code, create your team or join your friends', then add
+      your GitHub repository and live link, and submit each round.</p></div>
 </div>
 {% endblock %}

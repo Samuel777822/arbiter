@@ -21,6 +21,10 @@ Put your settings in `.env` (see `.env.example`; never commit it). On a laptop:
 
 Tests: `.venv/Scripts/python -m pytest -q`
 
+A full rehearsal through the real pages (organizer with 3 judges, founder, two teams from real repositories, "end it now",
+the engine with the real GitHub runner) on its own database: `.venv/Scripts/python rehearse.py` (`--report` reprints the last
+one). On the laptop, founders also get an **End it now (test)** button on each open hackathon; it never exists on the real site.
+
 ## How a hackathon flows
 
 1. An organizer asks to join; a founder approves. The organization keeps its own **judge list** and **co-organizers**.

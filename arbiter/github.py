@@ -92,15 +92,28 @@ def tarball(owner: str, repo: str, ref: str) -> bytes:
     return request("GET", _r(owner, repo) + f"/tarball/{quote(ref, safe='')}", raw=True)
 
 
+def code_download_url(owner: str, repo: str, ref: str) -> str:
+    """For a private repository: GitHub's own short-lived download link (it expires in minutes), so the runner can fetch
+    the code without us storing any token there. '' if GitHub gives none."""
+    try:
+        with httpx.Client(headers=_headers(), timeout=httpx.Timeout(30, connect=10), follow_redirects=False) as client:
+            resp = client.get(API + _r(owner, repo) + f"/tarball/{quote(ref, safe='')}")
+    except httpx.HTTPError:
+        return ""
+    return resp.headers.get("location", "") if resp.status_code in (301, 302, 307) else ""
+
+
 # ---------------------------------------------------------------- checks on GitHub Actions (our own runner repository)
 def runner_repo() -> str:
     return os.getenv("ARBITER_RUNNER_REPO", "").strip()            # e.g. "Samuel777822/arbiter-runner"
 
 
-def dispatch_check(*, run_id: str, repo_url: str, sha: str, live_url: str) -> None:
+def dispatch_check(*, run_id: str, repo_url: str, sha: str, live_url: str, code_url: str = "") -> None:
     owner_repo = runner_repo()
-    request("POST", f"/repos/{owner_repo}/actions/workflows/arbiter-check.yml/dispatches",
-            json={"ref": "main", "inputs": {"run_id": run_id, "repo": repo_url, "sha": sha, "live_url": live_url or ""}})
+    inputs = {"run_id": run_id, "repo": repo_url, "sha": sha, "live_url": live_url or ""}
+    if code_url:
+        inputs["code_url"] = code_url
+    request("POST", f"/repos/{owner_repo}/actions/workflows/arbiter-check.yml/dispatches", json={"ref": "main", "inputs": inputs})
 
 
 def find_check(run_id: str) -> dict | None:
@@ -111,6 +124,14 @@ def find_check(run_id: str) -> dict | None:
         if (r.get("name") or r.get("display_title") or "").endswith(run_id) or (r.get("display_title") or "").endswith(run_id):
             return {"id": r["id"], "status": r.get("status"), "conclusion": r.get("conclusion")}
     return None
+
+
+def delete_check_logs(gh_run_id: int) -> None:
+    """Once the results are read, the run's log goes: it may show a private repository's short-lived download link."""
+    try:
+        request("DELETE", f"/repos/{runner_repo()}/actions/runs/{int(gh_run_id)}/logs")
+    except GitHubError:
+        pass
 
 
 def check_artifact(gh_run_id: int) -> bytes | None:

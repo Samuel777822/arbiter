@@ -57,7 +57,17 @@ def create_app(test_config: dict | None = None) -> Flask:
     def _template_helpers():
         if "csrf" not in session:
             session["csrf"] = secrets.token_urlsafe(32)
-        return {"csrf": session["csrf"], "me": getattr(g, "user", None)}
+        from .wayfinding import place
+        here = place(request.endpoint, request.view_args)
+        me = getattr(g, "user", None)
+        if me and not here["back"] and request.endpoint not in ("landing", "choose"):
+            try:
+                from .people import roles_for
+                if len(roles_for(g.db, me).items) > 1:
+                    here["back"] = {"label": "All your places", "url": "/choose"}
+            except Exception:                                    # wayfinding must never break a page
+                pass
+        return {"csrf": session["csrf"], "me": me, "here": here}
 
     import json as _json
 

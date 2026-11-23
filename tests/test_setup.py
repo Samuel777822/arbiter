@@ -12,7 +12,7 @@ FULL = {"starts_at": "2026-12-05T09:00", "ends_at": "2026-12-06T09:00", "teams_m
 def approved_org(app, email="asha@club.edu", name="Coding Club"):
     c = app.test_client()
     token = sign_in(c, email, "Asha Rao")
-    c.post("/organizations", data={"csrf": token, "name": name, "kind": "college"})
+    c.post("/organizations", data={"csrf": token, "name": name, "kind": "college", "judges": "ada@judges.org"})
     d = DB()
     org = d.one("SELECT * FROM organizations WHERE name = ?", (name,))
     people.set_org_status(d, org["id"], "approved", "founder@arbiter.test")
@@ -80,11 +80,13 @@ def test_judges_belong_to_the_organization_and_are_assigned_per_hackathon(app):
     slug, base = new_event(c, token, org)
     c.post(f"/org/{org['slug']}/judges", data={"csrf": token, "email": "Ritika@Judges.org", "name": "Ritika Kapoor", "expertise": "AI/ML"})
     assert "Ritika Kapoor" in c.get(f"/org/{org['slug']}/judges").get_data(as_text=True)
+    assert [j["email"] for j in setup_of(slug)["judges"]] == ["ada@judges.org"]          # registered with the org: on it already
+    c.post(f"{base}/judges", data={"csrf": token, "do": "unassign", "email": "ada@judges.org"})
     c.post(f"{base}/judges", data={"csrf": token, "do": "assign", "email": "stranger@x.org"})       # not on the list: refused
     assert setup_of(slug)["judges"] == []
     c.post(f"{base}/judges", data={"csrf": token, "do": "assign", "email": "ritika@judges.org"})
     assert [j["email"] for j in setup_of(slug)["judges"]] == ["ritika@judges.org"]
-    mail = outbox("judge_assigned")[0]
+    mail = [m for m in outbox("judge_assigned") if m["to_email"] == "ritika@judges.org"][0]
     assert mail["to_email"] == "ritika@judges.org" and "CodeFest 2026" in mail["subject"] and "/login" in mail["body"]
     judge = app.test_client()
     sign_in(judge, "ritika@judges.org")

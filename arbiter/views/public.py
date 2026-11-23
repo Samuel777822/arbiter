@@ -89,9 +89,14 @@ def register(app):
         if len(name) < 2:
             flash("Please give your organization's name.")
             return redirect("/welcome")
+        judges = people.parse_judges(request.form.get("judges", ""))
+        if not judges:
+            flash("Please list at least one judge (name and email): judges belong to your organization.")
+            return redirect("/welcome#organize")
         org = people.request_organization(g.db, g.user, name=name, kind=request.form.get("kind", "other"),
                                           website=request.form.get("website", ""), city=request.form.get("city", ""),
-                                          contact_phone=request.form.get("phone", ""), about=request.form.get("about", ""))
+                                          contact_phone=request.form.get("phone", ""), about=request.form.get("about", ""),
+                                          judges=judges)
         return redirect(f"/org/{org['slug']}")
 
     @app.post("/join")

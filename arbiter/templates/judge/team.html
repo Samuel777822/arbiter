@@ -4,9 +4,7 @@
 {% block subtitle %}the judging room{% endblock %}
 {% block nav %}{% include "judge/_nav.html" %}{% endblock %}
 {% block content %}
-<a class="small muted" href="/judge/{{ event.slug }}" style="text-decoration:none">← Recommended for you</a>
 <div class="hero" style="min-height:280px">
-  <img class="art guardian" src="{{ url_for('static', filename='art/guardian.webp') }}" alt="" aria-hidden="true">
   <div class="over">{% if v.shortlist %}Recommended #{{ v.shortlist.rank }}{% else %}Team{% endif %}{% if v.track %} · {{ v.track.name }}{% endif %}{% if v.problem %} · {{ v.problem.code }}{% endif %}</div>
   <h1>{{ t.project_name or t.name }}</h1>
   <div class="muted">{{ t.name }} · {% for m in v.members %}{{ m.name or m.email.split('@')[0] }}{{ ', ' if not loop.last }}{% endfor %}</div>

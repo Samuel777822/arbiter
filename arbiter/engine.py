@@ -299,8 +299,12 @@ def job_build(db: DB, job: dict) -> None:
         enqueue(db, "review", event["id"], team["id"], dedupe=f"review:{team['id']}")
         return
     run_id = f"{team['id'][:8]}-{sha[:7]}-{new_id()[:6]}"
-    github.dispatch_check(run_id=run_id, repo_url=team["repo_url"], sha=sha, live_url=team["live_url"])
-    enqueue(db, "build_poll", event["id"], team["id"], {"run_id": run_id, "tries": 0}, delay_s=60)
+    code_url = ""
+    if (get_facts(db, team["id"], "repo").get("info") or {}).get("private"):
+        owner, repo = _repo(team)
+        code_url = github.code_download_url(owner, repo, sha)        # expires in minutes; no token is stored on the runner
+    github.dispatch_check(run_id=run_id, repo_url=team["repo_url"], sha=sha, live_url=team["live_url"], code_url=code_url)
+    enqueue(db, "build_poll", event["id"], team["id"], {"run_id": run_id, "tries": 0, "private": bool(code_url)}, delay_s=60)
 
 
 def job_build_poll(db: DB, job: dict) -> None:
@@ -315,6 +319,8 @@ def job_build_poll(db: DB, job: dict) -> None:
         enqueue(db, "build_poll", event["id"], team["id"], {**payload, "tries": payload["tries"] + 1}, delay_s=60)
         return
     art = runner.read_artifact(github.check_artifact(run["id"]) or b"")
+    if payload.get("private"):
+        github.delete_check_logs(run["id"])
     put_facts(db, team["id"], "build", runner.summarize_build(art["results"]) if art["results"] else
               {"ran": False, "why": "The check ran but produced no results."})
     browser = dict(art["browser"])

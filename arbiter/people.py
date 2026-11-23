@@ -5,6 +5,8 @@ organization), a judge (invited by email to an event) and a student (member of a
 student may see is reached through these memberships, so one organization never sees another's data."""
 from __future__ import annotations
 
+import re
+
 import os
 from dataclasses import dataclass, field
 
@@ -52,8 +54,22 @@ def sign_in(db: DB, email: str, name: str = "", google_sub: str = "", photo_url:
 
 
 # ---------------------------------------------------------------- organizations
+def parse_judges(text: str) -> list[dict]:
+    """'Name, email, expertise' per line (only the email is required, in any position). Bad lines are skipped."""
+    found, seen = [], set()
+    for line in (text or "").splitlines()[:200]:
+        parts = [p.strip() for p in re.split(r"[,;\t]", line) if p.strip()]
+        email = next((p.lower() for p in parts if re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", p)), "")
+        if not email or email in seen:
+            continue
+        seen.add(email)
+        rest = [p for p in parts if p.lower() != email]
+        found.append({"email": email, "name": rest[0][:120] if rest else "", "expertise": ", ".join(rest[1:])[:200]})
+    return found
+
+
 def request_organization(db: DB, user: dict, *, name: str, kind: str, website: str = "", city: str = "",
-                         contact_phone: str = "", about: str = "") -> dict:
+                         contact_phone: str = "", about: str = "", judges: list[dict] | None = None) -> dict:
     """An organizer asks to join Arbiter. The organization waits for a founder's approval; its creator becomes the owner."""
     base = slugify(name, "org")
     slug, n = base, 2
@@ -66,6 +82,8 @@ def request_organization(db: DB, user: dict, *, name: str, kind: str, website: s
         "status": "pending", "created_by": user["id"], "created_at": now(), "approved_by": "", "approved_at": ""})
     db.insert("org_members", {"org_id": org["id"], "user_id": user["id"], "role": "owner", "added_by": user["id"], "created_at": now()})
     db.audit("org_requested", user["email"], org_id=org["id"], name=org["name"])
+    for j in judges or []:                                   # the organization's judges come with it
+        add_org_judge(db, org, j["email"], name=j.get("name", ""), expertise=j.get("expertise", ""), added_by=user["email"])
     from . import mail
     for founder in sorted(founder_emails()):
         mail.send(db, founder, f"New organizer waiting: {org['name']}",
@@ -166,6 +184,8 @@ def create_event(db: DB, org: dict, user: dict, *, name: str, starts_at: str = "
     db.audit("event_created", user["email"], org_id=org["id"], event_id=event["id"], name=event["name"])
     from . import events
     events.apply_defaults(db, event)
+    for j in db.all("SELECT email FROM org_judges WHERE org_id = ? ORDER BY created_at", (org["id"],)):
+        assign_judge(db, org, event, j["email"], user)       # every judge on the list judges it; the organizer can remove any
     return event
 
 

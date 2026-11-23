@@ -7,7 +7,7 @@
   <div class="over">{{ event.name }} · {{ {'draft':'Setting up','quote_requested':'Waiting for a price','quoted':'Price ready','ready':'Open for teams',
                                            'live':'Running','judging':'Judging','results':'Results out','closed':'Closed'}[event.status] }}</div>
   <h1>Teams</h1>
-  <p class="lede">{{ rows|length }} teams. Join code <b>{{ event.join_code }}</b> · link <span class="small">/e/{{ event.slug }}</span>
+  <p class="lede">{{ rows|length }} teams. Join code <b style="font-family:var(--mono); color:var(--wine); letter-spacing:.12em">{{ event.join_code }}</b>{% if rows %} · <a href="#share">share it</a>{% endif %}
     {% if event.status == 'judging' and not ready %}<br>Arbiter is reading and testing: {{ progress.reviewed }} of {{ rows|length }} done{% if progress.failed %}, {{ progress.failed }} step{{ 's' if progress.failed > 1 }} needed a fallback{% endif %}.{% endif %}</p>
   <p style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap">
     <a class="btn quiet" href="/org/{{ org.slug }}/e/{{ event.slug }}/export.csv">Download as a spreadsheet</a>
@@ -43,8 +43,10 @@
 </table>
 </div>
 {% else %}
-<div class="panel empty"><h3>No teams yet</h3><p>Share the join code <b>{{ event.join_code }}</b> with your participants.</p></div>
+<div class="panel empty"><h3>No teams yet</h3><p>Share the join code below with your students.</p></div>
+{% include "org/_share_code.html" %}
 {% endif %}
+{% if rows %}{% include "org/_share_code.html" %}{% endif %}
 <form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/announce" class="panel" style="max-width:640px">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>Tell every team</h2>
