@@ -80,7 +80,8 @@ def register(app):
     @app.get("/welcome")
     @login_required
     def welcome():
-        return render_template("welcome.html", roles=people.roles_for(g.db, g.user), kinds=people.ORG_KINDS)
+        return render_template("welcome.html", roles=people.roles_for(g.db, g.user), kinds=people.ORG_KINDS,
+                               open_events=people.open_hackathons(g.db, g.user) if people.is_student(g.db, g.user) else [])
 
     @app.post("/organizations")
     @login_required

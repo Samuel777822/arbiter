@@ -27,14 +27,14 @@ a{color:inherit}
 :focus-visible{outline:2px solid var(--wine); outline-offset:2px; border-radius:4px}
 
 /* the engraved frame */
-.frame{position:fixed; inset:12px; border:1px solid rgba(110,85,65,.18); pointer-events:none; z-index:0}
+.frame{position:fixed; inset:12px; border:1px solid rgba(110,85,65,.18); pointer-events:none; z-index:3}
 .frame::after{content:""; position:absolute; inset:5px; border:1px solid rgba(110,85,65,.09)}
-.corner{position:fixed; width:84px; height:84px; color:rgba(95,72,55,.42); pointer-events:none; z-index:1}
+.corner{position:fixed; width:84px; height:84px; color:rgba(95,72,55,.42); pointer-events:none; z-index:3}
 .corner.tl{top:7px; left:7px} .corner.tr{top:7px; right:7px; transform:scaleX(-1)}
 .corner.bl{bottom:7px; left:7px; transform:scaleY(-1)} .corner.br{bottom:7px; right:7px; transform:scale(-1,-1)}
 
 /* layout */
-.app{position:relative; z-index:2; display:grid; grid-template-columns:232px 1fr; min-height:100vh; padding:24px; overflow-x:clip}
+.app{position:relative; display:grid; grid-template-columns:232px 1fr; min-height:100vh; padding:24px; overflow-x:clip}
 .app > *{min-width:0}
 .app.solo{grid-template-columns:1fr}
 .side{padding:26px 18px; display:flex; flex-direction:column; gap:30px}
@@ -74,6 +74,8 @@ h3{font-family:var(--serif); font-weight:600; font-size:22px; margin:0 0 4px}
 .page-art{position:absolute; top:-18px; right:-34px; width:min(600px,60%); opacity:.95; pointer-events:none; z-index:0; user-select:none}
 .page-art.art-seal,.page-art.art-emblem{width:min(380px,40%); right:10px; top:0}
 .page-art.art-wing{width:min(520px,52%)}
+/* the angels are reliefs: a light-and-shadow layer that presses into this page's own paper (no parchment, no rectangle) */
+.page-art.art-angel-relief,.page-art.art-guardian,.page-art.art-herald{mix-blend-mode:soft-light; opacity:1}
 main > *:not(.page-art){position:relative; z-index:1}
 .topbar{display:flex; justify-content:space-between; align-items:center; gap:12px; margin:4px 0 6px; min-height:30px}
 .back{display:inline-flex; align-items:center; gap:8px; padding:6px 14px 6px 10px; border:1px solid var(--line); border-radius:20px;

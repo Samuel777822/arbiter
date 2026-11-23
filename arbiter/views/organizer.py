@@ -124,6 +124,19 @@ def register(app):
         my_event(slug, event_slug)                       # check it is yours before sending you anywhere
         return redirect(f"/org/{slug}/e/{event_slug}/setup")
 
+    @app.post("/org/<slug>/e/<event_slug>/open-join")
+    @login_required
+    def org_open_join(slug, event_slug):
+        """Whether every student who signs in to Arbiter gets this hackathon's join code by email (on by default)."""
+        org, event = my_event(slug, event_slug)
+        settings = json.loads(event.get("settings") or "{}")
+        settings["open_join"] = request.form.get("open_join") == "1"
+        g.db.update("events", {"id": event["id"]}, {"settings": json.dumps(settings), "updated_at": now()})
+        flash("Every student who signs in now gets the join code by email." if settings["open_join"]
+              else "Only students you share the code with can join.")
+        page = "teams" if request.form.get("back") == "teams" else "setup"
+        return redirect(f"/org/{slug}/e/{event_slug}/{page}#share")
+
     @app.get("/org/<slug>/e/<event_slug>/setup")
     @app.get("/org/<slug>/e/<event_slug>/setup/<section>")
     @login_required

@@ -10,7 +10,19 @@
 <div class="who-for" style="align-items:start">
   <div class="panel">
     <h3>I'm a student <small>join</small></h3>
+    {% if open_events %}
+    <p class="hint">Open for teams now. We've also emailed you these codes.</p>
+    {% for e in open_events %}
+    <form method="post" action="/join" style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 0; border-top:1px solid var(--hair)">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="code" value="{{ e.join_code }}">
+      <span><b>{{ e.name }}</b><br><span class="small muted">{{ e.org_name }} · code <b style="font-family:var(--mono); color:var(--wine); letter-spacing:.1em">{{ e.join_code }}</b></span></span>
+      <button class="btn" type="submit">Join</button>
+    </form>
+    {% endfor %}
+    <p class="hint" style="margin-top:14px">Got a different code?</p>
+    {% else %}
     <p class="hint">Your organizers gave you an event code.</p>
+    {% endif %}
     <form method="post" action="/join">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <div class="field"><label for="code">Event code</label><input id="code" name="code" type="text" required maxlength="12" placeholder="e.g. 7KQ2MXPA" autocapitalize="characters" style="font-family:var(--mono); letter-spacing:.15em"></div>

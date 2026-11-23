@@ -53,7 +53,7 @@ def test_the_organizer_sees_the_steps_and_a_big_join_code(app):
     setup = c.get(f"/org/{org['slug']}/e/{event['slug']}/setup").get_data(as_text=True)
     assert f'<span class="code" id="joincode">{event["join_code"]}</span>' in setup
     assert "Send on WhatsApp" in setup and f"/e/{event['slug']}" in setup
-    assert "Teams can join once the hackathon is ready" in setup                 # not yet priced
+    assert "from the moment the hackathon is ready" in setup                    # not yet priced
     home = c.get(f"/org/{org['slug']}").get_data(as_text=True)
     assert event["join_code"] in home and "Continue setup" in home
 
@@ -145,3 +145,67 @@ def test_the_runner_workflow_fetches_private_code_without_any_stored_token():
     clone_step = WORKFLOW.split("the team's code at the frozen commit")[1].split("- name:")[0]
     assert "CODE_URL: ${{ inputs.code_url }}" in clone_step                   # only this step sees the link
     assert "${{ secrets" not in WORKFLOW
+
+
+# ---------------------------------------------------------------- join codes reach students by email at sign-in
+def ready_event(app, name="Spring Hack"):
+    c, token, org = approved_org(app)
+    c.post(f"/org/{org['slug']}/events", data={"csrf": token, "name": name})
+    d = DB()
+    d.run("UPDATE events SET status = 'ready' WHERE name = ?", (name,))
+    d.commit()
+    return c, token, org, d.one("SELECT * FROM events WHERE name = ?", (name,))
+
+
+def codes_sent_to(email):
+    return DB().all("SELECT * FROM outbox WHERE kind = 'join_code' AND to_email = ?", (email,))
+
+
+def test_a_student_gets_every_open_hackathons_code_by_email_when_signing_in(app):
+    c, token, org, event = ready_event(app)
+    s = app.test_client()
+    sign_in(s, "riya@student.edu", "Riya Sharma")
+    mails = codes_sent_to("riya@student.edu")
+    assert len(mails) == 1 and event["join_code"] in mails[0]["subject"] and event["join_code"] in mails[0]["body"]
+    assert f"/e/{event['slug']}" in mails[0]["body"] and mails[0]["body"].startswith("Hello Riya,")
+    welcome = s.get("/welcome").get_data(as_text=True)
+    assert event["name"] in welcome and event["join_code"] in welcome and "emailed you these codes" in welcome
+    sign_in(app.test_client(), "riya@student.edu")
+    assert len(codes_sent_to("riya@student.edu")) == 1                    # never the same code twice
+
+
+def test_founders_organizers_and_judges_do_not_get_student_codes(app):
+    c, token, org, event = ready_event(app)
+    for email in ("founder@arbiter.test", "owner@college.edu", "asha@judges.org", "vikram@judges.org"):
+        sign_in(app.test_client(), email)
+        assert codes_sent_to(email) == [], email
+    assert "Join</button>" not in c.get("/welcome").get_data(as_text=True)
+
+
+def test_only_open_hackathons_and_never_ones_the_student_is_already_in(app):
+    c, token, org, event = ready_event(app)
+    d = DB()
+    d.run("UPDATE events SET status = 'draft' WHERE id = ?", (event["id"],))
+    d.commit()
+    sign_in(app.test_client(), "early@student.edu")
+    assert codes_sent_to("early@student.edu") == []                       # not open for teams yet
+    d.run("UPDATE events SET status = 'live' WHERE id = ?", (event["id"],))
+    d.commit()
+    s = app.test_client()
+    stoken = sign_in(s, "early@student.edu")
+    assert len(codes_sent_to("early@student.edu")) == 1                   # next sign-in, once it is open
+    s.post(f"/e/{event['slug']}/join", data={"csrf": stoken, "do": "create", "name": "Team A", "github": ""})
+    assert people.open_hackathons(DB(), DB().one("SELECT * FROM users WHERE email = 'early@student.edu'")) == []
+
+
+def test_an_organizer_can_make_a_hackathon_invite_only(app):
+    c, token, org, event = ready_event(app)
+    setup = c.get(f"/org/{org['slug']}/e/{event['slug']}/setup").get_data(as_text=True)
+    assert "Sent automatically." in setup and "Stop emailing it" in setup
+    c.post(f"/org/{org['slug']}/e/{event['slug']}/open-join", data={"csrf": token, "open_join": "0"})
+    assert "Only by hand." in c.get(f"/org/{org['slug']}/e/{event['slug']}/setup").get_data(as_text=True)
+    sign_in(app.test_client(), "quiet@student.edu")
+    assert codes_sent_to("quiet@student.edu") == []
+    other = app.test_client()
+    sign_in(other, "stranger@other.org")
+    assert other.post(f"/org/{org['slug']}/e/{event['slug']}/open-join", data={"csrf": "x", "open_join": "1"}).status_code in (403, 404)

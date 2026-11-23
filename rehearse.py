@@ -133,7 +133,7 @@ def rehearse():
     login(ORGANIZER, "Priya Organizer")
     post(f"{base}/review", do="accept_quote")
     event = db.one("SELECT * FROM events WHERE id = ?", (event["id"],))
-    page(f"{base}", [event["join_code"], "Share with your students"])
+    page(f"{base}", [event["join_code"], "Sent automatically."])
     print("   status:", event["status"], "| AI budget: Rs", event["ai_budget_paise"] // 100)
     assert event["status"] == "ready"
 
@@ -167,6 +167,11 @@ def rehearse():
         members = db.value("SELECT COUNT(*) AS n FROM team_members WHERE team_id = ?", (team["id"],))
         print(f"   team {team['slug']}: {members} people, submission {sub['status'] if sub else 'none'}")
         page(f"/e/{event['slug']}/team", ["Submit each round"])
+
+    mails = db.all("SELECT to_email, subject FROM outbox WHERE kind = 'join_code' ORDER BY created_at")
+    print()
+    print(f"   join codes emailed at sign-in: {len(mails)} (to {', '.join(m['to_email'] for m in mails)})")
+    assert {m["to_email"] for m in mails} == {e for t in TEAMS for _, e in t["people"]}, "every student, and only students"
 
     step("Founder ends the hackathon now (test button)")
     login(FOUNDER, "Founder")
