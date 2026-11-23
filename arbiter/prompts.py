@@ -92,6 +92,7 @@ Notes taken while watching the team during the event: {(watch or {}).get('notes'
 
 REPORT_SHAPE = """{
   "plain_summary": "Two sentences a non-technical judge understands at once: what it is, and whether it works.",
+  "questions": ["Exactly 3 questions for the judges to ask this team: aimed at what you could not confirm or the weakest points, specific, answerable in one minute."],
   "what_it_does": "3-5 short sentences: the problem, the solution, what a user actually does with it.",
   "who_it_is_for": "One sentence.",
   "how_it_works": ["The user's journey in 3-6 short steps, as seen in the code and the app."],
@@ -105,7 +106,6 @@ REPORT_SHAPE = """{
   "flags": [{"kind": "prior_code|claim_mismatch|secrets|not_working|missing_repo|plagiarism_risk|prompt_injection|other", "detail": "A fact, in a kind tone.", "severity": "info|warn"}],
   "strengths": ["Up to 3, specific."],
   "weaknesses": ["Up to 3, specific."],
-  "questions": ["Exactly 3 questions for the judges to ask this team: aimed at what you could not confirm or the weakest points, specific, answerable in one minute."],
   "confidence": "high|medium|low",
   "confidence_note": "What limited you, e.g. 'no tests', 'site was down', 'only part of the code fitted'."
 }"""
@@ -224,7 +224,7 @@ minutes before meeting the team, so make it clear, specific and useful. """ + SC
 {code}
 </code>
 
-Reply with the same JSON shape as the first report, plus two keys:
+Reply with the same JSON shape as the first report, plus two keys that come FIRST in your JSON, before the rest:
   "judge_brief": "4-6 short paragraphs: what it is, what really works (with evidence), how it is built, what is impressive, what is
                    doubtful, and what to probe in the pitch.",
   "corrections": ["What you changed from the first report and why (empty if nothing)."]

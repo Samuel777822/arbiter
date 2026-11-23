@@ -62,13 +62,18 @@ def openrouter_transport(model: str, messages: list, max_tokens: int, json_mode:
         body["response_format"] = {"type": "json_object"}
     if model.startswith("anthropic/"):
         body["cache_control"] = {"type": "ephemeral"}            # the big shared prefix is billed at ~0.1x when reused
+    if model.startswith("deepseek/"):
+        # Found in the 23 Nov live test: with thinking on, DeepSeek spent all 6,000 answer tokens thinking and returned
+        # nothing. Our prompts already say exactly what to write, so it answers directly: faster, cheaper, valid JSON.
+        body["reasoning"] = {"enabled": False}
     resp = httpx.post("https://openrouter.ai/api/v1/chat/completions", json=body, timeout=httpx.Timeout(240, connect=15),
                       headers={"Authorization": f"Bearer {key}", "HTTP-Referer": "https://arbiter.agentdaemon.xyz", "X-Title": "Arbiter"})
     if resp.status_code >= 400:
         raise AIUnavailable(f"{model}: HTTP {resp.status_code} {resp.text[:200]}")
     data = resp.json()
     usage = data.get("usage") or {}
-    return {"text": ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "",
+    choice = (data.get("choices") or [{}])[0]
+    return {"text": (choice.get("message") or {}).get("content") or "", "finish": choice.get("finish_reason") or "",
             "tokens_in": usage.get("prompt_tokens", 0), "tokens_out": usage.get("completion_tokens", 0),
             "cached": (usage.get("prompt_tokens_details") or {}).get("cached_tokens", 0) or 0, "cost_usd": usage.get("cost")}
 
@@ -120,6 +125,16 @@ def call(db: DB, *, event: dict, team_id: str, step: str, role: str, system: str
                                                         "tokens_out": out.get("tokens_out", 0), "cost_paise": paise,
                                                         "finished_at": now()})
             db.run("UPDATE events SET ai_spent_paise = ai_spent_paise + ? WHERE id = ?", (paise, event["id"]))
+            if out.get("finish") == "length":
+                # Found in the 23 Nov live test: answers cut off at the limit lost their last parts (the judges' questions,
+                # strengths, weaknesses), and DeepSeek once spent the whole limit thinking. Never keep a cut-off answer:
+                # ask once more with twice the room, then move to the next model.
+                db.update("agent_runs", {"id": run["id"]}, {"status": "failed", "error": "answer ran out of room (max tokens)"})
+                errors.append(f"{model}: ran out of room at {max_tokens} tokens")
+                if attempt == 0:
+                    max_tokens = min(max_tokens * 2, 32000)
+                    continue
+                break                                            # try the next model
             try:
                 data = parse_json(out["text"]) if json_mode else {"text": out["text"]}
             except ValueError:

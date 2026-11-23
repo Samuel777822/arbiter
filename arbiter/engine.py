@@ -350,7 +350,7 @@ def job_vision(db: DB, job: dict) -> None:
     if parts:
         system, text = prompts.vision_prompt(prompts.rulebook(ev.load(db, event), team, _hours(event)), _project_line(team), browser)
         out = ai.call(db, event=event, team_id=team["id"], step="vision", role="vision", system=system,
-                      user=[{"type": "text", "text": text}] + parts, max_tokens=700,
+                      user=[{"type": "text", "text": text}] + parts, max_tokens=1500,
                       demo=lambda: {"loads": browser.get("ok", True), "first_impression": "The site opens.", "looks_finished": "partly",
                                     "what_is_visible": (browser.get("text") or "")[:200], "matches_project": "unclear", "problems": [],
                                     "mobile_ok": "partly", "notes_for_judges": "Demo mode: screenshots not read by a model."})
@@ -402,7 +402,7 @@ def job_review(db: DB, job: dict) -> None:
     else:
         files, omitted = _code(team, repo, REVIEW_CODE_CHARS)
         system, user = prompts.review_prompt(rb, tb, fb, files, omitted)
-        out = ai.call(db, event=event, team_id=team["id"], step="review", role="review", system=system, user=user, max_tokens=6000,
+        out = ai.call(db, event=event, team_id=team["id"], step="review", role="review", system=system, user=user, max_tokens=12000,
                       demo=lambda: demo_report(db, setup, team))
         save_report(db, event, setup, team, "base", out["data"], out["model"])
     if not db.one("SELECT 1 AS x FROM teams t WHERE t.event_id = ? AND t.status = 'active' AND NOT EXISTS "
@@ -532,7 +532,7 @@ def job_deep(db: DB, job: dict) -> None:
     first = latest_report(db, team["id"])
     files, omitted = _code(team, repo, DEEP_CODE_CHARS)
     system, user = prompts.deep_prompt(rb, tb, fb, (first or {}).get("data", {}), files, omitted)
-    out = ai.call(db, event=event, team_id=team["id"], step="deep", role="deep", system=system, user=user, max_tokens=9000,
+    out = ai.call(db, event=event, team_id=team["id"], step="deep", role="deep", system=system, user=user, max_tokens=16000,
                   demo=lambda: {**(first or {}).get("data", {}), "judge_brief": "Demo mode: the deep review was not run by a model.",
                                 "corrections": []})
     save_report(db, event, setup, team, "deep", out["data"], out["model"])
