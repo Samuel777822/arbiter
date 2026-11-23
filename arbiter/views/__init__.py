@@ -2,6 +2,6 @@
 
 
 def register(app):
-    from . import founders, gallery, judge, org_event, organizer, public, team
-    for module in (public, founders, organizer, org_event, judge, team, gallery):
+    from . import founders, gallery, judge, org_event, organizer, progress_view, public, team
+    for module in (public, founders, organizer, org_event, judge, team, gallery, progress_view):
         module.register(app)

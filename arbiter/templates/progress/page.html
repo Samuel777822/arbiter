@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Progress · {{ event.name }}{% endblock %}
+{% block subtitle %}{{ {'founder': "founders' console", 'organizer': org.name if org else '', 'judge': 'the judging room'}[role] }}{% endblock %}
+{% block nav %}{% if role == 'judge' %}{% include "judge/_nav.html" %}{% elif role == 'organizer' %}{% include "org/_event_nav.html" %}{% else %}{% include "founders/_nav.html" %}{% endif %}{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">{{ event.name }}</div>
+  <h1>Judging progress</h1>
+  <p class="lede">Every team goes through the same steps. A moving step is being worked on right now; ticks are done; a red cross
+    needs a look (the team still gets a report). <span id="live-dot" class="live-dot" data-state="on">● Live</span></p>
+</div>
+<div id="board" data-live="/progress/{{ event.slug }}/live">{{ board_html|safe }}</div>
+<script>
+(function () {
+  // Asks for the board every 5 seconds (15 after a failure), sending the fingerprint of what it shows; 204 = nothing changed.
+  var box = document.getElementById('board'), dot = document.getElementById('live-dot');
+  var url = box.getAttribute('data-live'), hash = '', failures = 0, timer = null;
+  function setDot(ok) { dot.setAttribute('data-state', ok ? 'on' : 'off'); dot.textContent = ok ? '● Live' : '● Reconnecting…'; }
+  function schedule() { clearTimeout(timer); timer = setTimeout(tick, failures ? 15000 : 5000); }
+  function tick() {
+    if (document.hidden) { schedule(); return; }
+    fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Live-Hash': hash } })
+      .then(function (r) {
+        if (r.redirected || r.status === 401) { window.location.href = '/login'; return null; }
+        if (r.status === 204) { return null; }
+        if (!r.ok) { throw new Error('bad status'); }
+        hash = r.headers.get('X-Live-Hash') || '';
+        return r.text();
+      })
+      .then(function (text) { failures = 0; setDot(true); if (text !== null) { box.innerHTML = text; } })
+      .catch(function () { failures++; setDot(false); })
+      .then(schedule);
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { clearTimeout(timer); tick(); } });
+  schedule();
+})();
+</script>
+{% endblock %}

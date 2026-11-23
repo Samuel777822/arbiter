@@ -43,7 +43,7 @@ def run_due(db: DB, max_jobs: int = 50) -> int:
         job = db.one("SELECT * FROM jobs WHERE status = 'queued' AND run_at <= ? ORDER BY run_at, created_at LIMIT 1", (stamp,))
         if not job:
             break
-        db.update("jobs", {"id": job["id"]}, {"status": "running", "attempts": job["attempts"] + 1,
+        db.update("jobs", {"id": job["id"]}, {"status": "running", "attempts": job["attempts"] + 1, "started_at": now(),
                                               "lease_until": (clock.utcnow() + timedelta(minutes=30)).isoformat(timespec="seconds")})
         db.commit()
         try:

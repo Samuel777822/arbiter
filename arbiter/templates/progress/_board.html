@@ -1,0 +1,38 @@
+{# The live board (also what /progress/<slug>/live returns). b = progress.board(); money = show the AI spend (not to judges). #}
+{% set icon = {'done': '✓', 'failed': '×', 'skipped': '–', 'active': '', 'queued': '', 'waiting': ''} %}
+<div class="pb-head panel" data-active="{{ 1 if b.counts.active else 0 }}">
+  <div class="pb-top">
+    <div>
+      <div class="over">{% if b.finished %}Finished{% elif b.judging %}Judging in progress{% else %}Waiting for the deadline{% endif %}</div>
+      <div class="pb-pct"><b>{{ b.percent }}%</b><span>of {{ b.teams }} team{{ 's' if b.teams != 1 }}' steps done</span></div>
+    </div>
+    <div class="pb-eta">{% if b.finished %}<b>All done</b><span>reports, ranking and deep reviews are ready</span>
+      {% elif b.eta %}<b>{{ b.eta.text }}</b><span>{{ b.eta.most_text }} · {{ b.workers }} jobs at once</span>
+      {% else %}<b>Not started</b><span>starts when the last deadline passes</span>{% endif %}</div>
+  </div>
+  <div class="pb-bar{{ ' moving' if b.counts.active }}" role="progressbar" aria-valuenow="{{ b.percent }}" aria-valuemin="0" aria-valuemax="100"><i style="width:{{ b.percent }}%"></i></div>
+  <div class="figures pb-figs">
+    <div><b>{{ b.counts.done }}</b><span>done</span></div>
+    <div><b>{{ b.counts.active }}</b><span>working now</span></div>
+    <div><b>{{ b.counts.waiting }}</b><span>waiting</span></div>
+    <div><b{% if b.counts.failed %} style="color:var(--fail)"{% endif %}>{{ b.counts.failed }}</b><span>need a look</span></div>
+    {% if money %}<div><b>₹{{ '{:,.0f}'.format(b.spent_paise / 100) }}</b><span>AI spent{% if b.budget_paise %} of ₹{{ '{:,.0f}'.format(b.budget_paise / 100) }}{% endif %}</span></div>{% endif %}
+  </div>
+</div>
+
+<ol class="flow" aria-label="Where the teams are">{% for key, label in b.steps %}{% set n = b.at_step[key] %}
+  <li class="{{ 'busy' if n and key != 'done' else '' }}{{ ' end' if key == 'done' }}"><span class="fl-n">{{ b.counts.done if key == 'done' else n }}</span><span class="fl-l">{{ label }}</span></li>{% endfor %}
+</ol>
+
+<div class="pb-rows">
+  <div class="pb-legend" aria-hidden="true"><span></span>{% for key, label in b.steps %}<span>{{ label }}</span>{% endfor %}</div>
+  {% for r in b.rows %}{% set t = r.team %}
+  <div class="pb-row {{ r.status }}">
+    <div class="pb-name"><b>{{ t.project_name or t.name }}</b>{% if r.rank %}<small>#{{ r.rank }}</small>{% endif %}
+      <span class="pb-line">{{ r.line }}</span></div>
+    <ol class="track">{% for key, label, state, why in r.steps %}
+      <li class="s-{{ state }}" title="{{ label }}: {{ {'done':'done','failed':'failed','skipped':'skipped','active':'working now','queued':'next in line','waiting':'not yet'}[state] }}{% if why %} · {{ why }}{% endif %}"><i>{{ icon[state] }}</i></li>{% endfor %}
+    </ol>
+  </div>
+  {% else %}<div class="panel empty"><h3>No teams yet</h3></div>{% endfor %}
+</div>

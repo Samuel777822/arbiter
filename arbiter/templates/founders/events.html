@@ -20,7 +20,7 @@
     <td class="small">{{ (e.ai_spent_paise / 100)|rupees }} / {{ (e.ai_budget_paise / 100)|rupees if e.ai_budget_paise else '—' }}
       {% if e.ai_budget_paise %}<div style="height:4px; background:var(--paper-deep); border-radius:2px; margin-top:4px; max-width:140px">
         <div style="height:100%; width:{{ [pct, 100]|min }}%; background:{{ 'var(--fail)' if pct >= 100 else 'var(--wine)' }}; border-radius:2px"></div></div>{% endif %}</td>
-    <td class="small">{% if e.waiting %}{{ e.waiting }} working{% endif %}{% if e.failed %} <span style="color:var(--fail)">{{ e.failed }} failed</span>{% endif %}{% if not e.waiting and not e.failed %}—{% endif %}</td>
+    <td class="small">{% if e.waiting %}{{ e.waiting }} working{% endif %}{% if e.failed %} <span style="color:var(--fail)">{{ e.failed }} failed</span>{% endif %}{% if not e.waiting and not e.failed %}—{% endif %}{% if e.status in ('judging', 'results', 'closed') %}<br><a href="/progress/{{ e.slug }}">Progress board</a>{% endif %}</td>
     <td>{% if test_controls and e.status in ('ready', 'live') %}<form method="post" action="/founders/events/{{ e.id }}/end-now" style="margin-bottom:8px"
         onsubmit="return confirm('Test only: end {{ e.name }} now and start judging?')"><input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="btn" type="submit">End it now (test)</button></form>{% endif %}

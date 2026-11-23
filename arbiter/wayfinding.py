@@ -37,6 +37,7 @@ PLACES = {
     "team_round": ("wing", "team", "Your team", "/e/{slug}/team"),
     "gallery": ("angel-relief", "public", None, None),
     "project_page": ("guardian", "public", "All projects", "/g/{slug}"),
+    "progress_page": ("seal", None, "Home", "/home"),          # the page passes its own back link and label (it serves three roles)
 }
 SETUP_ART = ("herald", "wing", "seal", "guardian", "angel-relief", "wing", "seal", "guardian", "herald", "angel-relief", "seal")
 
