@@ -1,4 +1,4 @@
-"""24 Nov: the price uses the costs measured in the live test, watching is capped for long events, N deep reviews are charged
+"""23 Nov: the price uses the costs measured in the live test, watching is capped for long events, N deep reviews are charged
 at ~₹25 each, and the shorter deep review is only an option (with its saving), never used silently."""
 import json
 

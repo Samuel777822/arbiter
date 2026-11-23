@@ -1,4 +1,4 @@
-"""24 Nov: the report judges read: every score shown with its weight, points and reason; a four-part brief in plain words;
+"""23 Nov: the report judges read: every score shown with its weight, points and reason; a four-part brief in plain words;
 the user's journey as steps; an architecture diagram drawn top to bottom that stays readable."""
 import re
 

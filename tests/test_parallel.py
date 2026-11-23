@@ -95,7 +95,7 @@ def test_github_calls_per_team_stay_inside_the_hourly_limit_for_200_teams(app, m
     tarballs = [p for p in team_calls if "/tarball/" in p]
     assert len(tarballs) == 4                                                   # downloaded once, reused by the review and deep review
     runner_calls = len(fake.calls) - len(team_calls)
-    assert per_team <= 13, per_team                                             # was ~34 before 24 Nov
+    assert per_team <= 13, per_team                                             # was ~34 before 23 Nov
     # 200 teams: team calls plus the runner's (dispatch, artifact, download per team, plus the shared runs list every 15 s for 40 min)
     total_for_200 = 200 * per_team + 200 * 3 + (40 * 60 / github.RUNS_FRESH_S) * 2
     assert total_for_200 < 5000 * 0.8, total_for_200                            # with a fifth spare for watching and retries
