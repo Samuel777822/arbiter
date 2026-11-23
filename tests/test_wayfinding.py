@@ -209,3 +209,11 @@ def test_an_organizer_can_make_a_hackathon_invite_only(app):
     other = app.test_client()
     sign_in(other, "stranger@other.org")
     assert other.post(f"/org/{org['slug']}/e/{event['slug']}/open-join", data={"csrf": "x", "open_join": "1"}).status_code in (403, 404)
+
+
+def test_sign_out_shows_on_phones():
+    """Found in the 23 Nov live test: on a narrow screen the sign-out button was hidden, so people could not switch accounts."""
+    import pathlib, re
+    css = (pathlib.Path(__file__).resolve().parents[1] / "arbiter" / "static" / "arbiter.css").read_text(encoding="utf-8")
+    for block in re.findall(r"@media \(max-width:\d+px\)\{(.*?)\n\}", css, re.S):
+        assert not re.search(r"\.who\{[^}]*display:none", block), "the sign-out box must stay visible on small screens"
