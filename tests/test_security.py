@@ -103,3 +103,14 @@ def test_founders_ask_brevo_what_happened_to_an_email(app, monkeypatch):
     stranger = app.test_client()
     sign_in(stranger, "nobody@x.org")
     assert stranger.get("/founders/outbox/track?email=naveena@x.com").status_code == 404
+
+
+def test_founders_write_an_email_and_others_cannot(app):
+    founder = app.test_client()
+    token = sign_in(founder, "founder@arbiter.test")
+    founder.post("/founders/outbox/write", data={"csrf": token, "to": "Mate@Example.com", "subject": "Check Arbiter", "body": "Hi, have a look."})
+    m = one("SELECT * FROM outbox WHERE kind = 'founder_note'")
+    assert m["to_email"] == "mate@example.com" and m["subject"] == "Check Arbiter" and m["body"] == "Hi, have a look."
+    stranger = app.test_client()
+    stoken = sign_in(stranger, "nobody@x.org")
+    assert stranger.post("/founders/outbox/write", data={"csrf": stoken, "to": "a@b.co", "subject": "x", "body": "spam"}).status_code == 404

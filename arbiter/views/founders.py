@@ -156,6 +156,24 @@ def register(app):
         result = mail.brevo_events(email) if email else {}
         return render_template("founders/track.html", email=email, result=result)
 
+    @app.post("/founders/outbox/write")
+    @founders_only
+    def founders_mail_write():
+        """A founder writes one email (to a teammate, an organizer...). It goes through Brevo and stays in this log."""
+        import re as _re
+        from .. import mail
+        to = request.form.get("to", "").strip().lower()[:200]
+        subject = request.form.get("subject", "").strip()[:200]
+        body = request.form.get("body", "").strip()[:20000]
+        if not _re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", to) or not subject or len(body) < 2:
+            flash("Write an address, a subject and a message.")
+            return redirect("/founders/outbox#write")
+        row = mail.send(g.db, to, subject, body, kind="founder_note")
+        g.db.audit("mail_written", g.user["email"], to=to, subject=subject[:120])
+        ok = g.db.one("SELECT status, error FROM outbox WHERE id = ?", (row["id"],))
+        flash(f"Sent to {to}." if ok["status"] == "sent" else f"Not delivered: {ok['error'] or 'email is not set up'}.")
+        return redirect("/founders/outbox")
+
     @app.post("/founders/outbox/test")
     @founders_only
     def founders_mail_test():

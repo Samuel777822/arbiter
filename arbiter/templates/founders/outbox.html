@@ -24,6 +24,16 @@
     <form method="post" action="/founders/outbox/test"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn quiet" type="submit">Send me a test email</button></form>
   </div>
 </div>
+<details class="panel mail-write" id="write">
+  <summary><b>Write an email</b> <span class="muted small">sent from {{ sender or 'Arbiter' }} through Brevo, and kept below</span></summary>
+  <form method="post" action="/founders/outbox/write">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="field"><label for="w-to">To</label><input id="w-to" name="to" type="email" required placeholder="name@example.com"></div>
+    <div class="field"><label for="w-sub">Subject</label><input id="w-sub" name="subject" type="text" required maxlength="200"></div>
+    <div class="field"><label for="w-body">Message</label><textarea id="w-body" name="body" required rows="10"></textarea></div>
+    <button class="btn" type="submit">Send</button>
+  </form>
+</details>
 {% if mails %}
 <div class="mail-list">
   {% for m in mails %}

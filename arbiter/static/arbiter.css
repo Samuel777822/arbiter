@@ -986,3 +986,5 @@ main .page-art.quiet{opacity:.32; width:min(620px, 46%)}
 .pay-panel h3{margin:0 0 4px} .pay-panel p{margin:0} .pay-actions{display:flex; flex-wrap:wrap; gap:10px; align-items:center}
 .ok-flash{background:#E9EFE4; border-color:#CFDDC6; color:#3F5A37}
 .pay-wait{text-align:center; padding:40px 20px}
+
+.mail-write > summary{cursor:pointer} .mail-write form{margin-top:14px}
