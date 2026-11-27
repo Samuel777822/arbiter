@@ -1,3 +1,4 @@
+import os
 import re
 
 import pytest
@@ -14,8 +15,16 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setenv("ARBITER_UPLOADS", str(tmp_path / "uploads"))
     from arbiter import clock
     clock.set_now(None)
-    monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("APP_ENV", raising=False)
+    pg = os.getenv("ARBITER_TEST_DATABASE_URL", "")       # run every test on PostgreSQL too (an empty, throwaway database)
+    if pg:
+        monkeypatch.setenv("DATABASE_URL", pg)
+        import psycopg
+        with psycopg.connect(pg, autocommit=True) as conn:
+            conn.execute("DROP SCHEMA public CASCADE")
+            conn.execute("CREATE SCHEMA public")
+    else:
+        monkeypatch.delenv("DATABASE_URL", raising=False)
     init_db()
     return create_app({"TESTING": True})
 

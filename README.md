@@ -77,10 +77,13 @@ paused). Prompts are in `arbiter/prompts.py`: team content is data, never instru
 | `ARBITER_RUNNER_REPO` | our runner repository for build/test/screenshot checks, e.g. `you/arbiter-runner`; install its workflow once with `python -m arbiter.runner setup` (token needs `repo` + `workflow`) |
 | `BREVO_API_KEY`, `EMAIL_FROM` | sending email |
 | `ARBITER_BASE_URL` | links in emails |
-| `ARBITER_UPLOADS` | where files and screenshots are stored |
+| `ARBITER_UPLOADS` | a disk cache of teams' code (files and screenshots are kept in the database, table `stored_files`) |
 | `ARBITER_WORKERS` | how many jobs run at once (default 10) |
+| `ARBITER_ROLE` | in the container: `all` (website + worker in one), `web` or `worker` |
+| `ARBITER_REST_MIN` | with nothing to do, the worker looks once every this many minutes (default 30) so a free database can sleep |
 
-Deploying: `render.yaml` describes the web service, the worker and the database (prepared, not deployed yet).
+Deploying: **[DEPLOY.md](DEPLOY.md)**, step by step, for free: Northflank (or Render) with a Neon database, from the `Dockerfile`.
+`render.yaml` describes a later, paid Render setup. Tests can run on PostgreSQL too: set `ARBITER_TEST_DATABASE_URL`.
 
 ## Who sees what
 

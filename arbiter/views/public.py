@@ -111,6 +111,11 @@ def register(app):
             return redirect("/welcome")
         return redirect(f"/e/{event['slug']}/join")
 
+    @app.get("/alive")
+    def alive():
+        """For a free pinger that keeps the host awake. Never touches the database, so the database can still sleep."""
+        return {"ok": True}
+
     @app.get("/healthz")
     def healthz():
         g.db.value("SELECT 1 AS x")

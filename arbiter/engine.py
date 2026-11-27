@@ -16,7 +16,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
-from . import ai, clock, events as ev, github, mail, prompts, runner, snapshot, teams as tm
+from . import ai, clock, events as ev, files, github, mail, prompts, runner, snapshot, teams as tm
 from .db import DB, new_id, now
 
 REVIEW_CODE_CHARS = 220_000          # ≈ 55K tokens: fits DeepSeek cheaply and stays under Haiku's 100K fallback limit
@@ -40,6 +40,22 @@ def enqueue(db: DB, kind: str, event_id: str, team_id: str = "", payload: dict |
 LEASE_MIN = 30
 BUILD_POLL_S = 60                    # how often a GitHub check is asked whether it has finished
 ADVANCE_LOCK = threading.Lock()      # "is everyone done? then start the next stage" is decided by one worker at a time
+WAKE = threading.Event()             # set after a form is sent in this process: a resting worker looks for new jobs at once
+SOON_MIN = 35                        # a hackathon starting this soon keeps the worker awake
+
+
+def has_work(db: DB) -> bool:
+    """Is there anything for the worker to do now or soon? When not, it rests and the free database can sleep."""
+    if db.one("SELECT 1 AS x FROM jobs WHERE status IN ('queued', 'running') LIMIT 1"):
+        return True
+    if db.one("SELECT 1 AS x FROM events WHERE status = 'live' LIMIT 1"):    # watching commits every 30 minutes
+        return True
+    soon = clock.utcnow() + timedelta(minutes=SOON_MIN)
+    for e in db.all("SELECT starts_at, timezone FROM events WHERE status = 'ready' AND starts_at != ''"):
+        start = clock.to_utc(e["starts_at"], e["timezone"] or "Asia/Kolkata")
+        if start and start <= soon:
+            return True
+    return False
 
 
 def claim(db: DB) -> dict | None:
@@ -383,9 +399,7 @@ def job_build_poll(db: DB, job: dict) -> None:
     browser = dict(art["browser"])
     for view, png in art["screens"].items():
         key = f"{event['id']}/{team['id']}/screen-{view}.png"
-        path = tm.upload_root() / key
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(png)
+        files.put(db, key, png, "image/png")
         browser.setdefault("screens", {})[view] = key
     put_facts(db, team["id"], "browser", browser)
     if browser.get("screens"):
@@ -401,9 +415,10 @@ def job_vision(db: DB, job: dict) -> None:
     parts = []
     for view in ("desktop", "mobile"):
         key = (browser.get("screens") or {}).get(view)
-        if key and (tm.upload_root() / key).is_file():
+        png = files.get(db, key)
+        if png:
             parts.append({"type": "text", "text": f"{view} screenshot:"})
-            parts.append(ai.image_part((tm.upload_root() / key).read_bytes()))
+            parts.append(ai.image_part(png))
     if parts:
         system, text = prompts.vision_prompt(prompts.rulebook(ev.load(db, event), team, _hours(event)), _project_line(team), browser)
         out = ai.call(db, event=event, team_id=team["id"], step="vision", role="vision", system=system,

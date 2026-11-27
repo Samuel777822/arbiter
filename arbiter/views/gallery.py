@@ -2,11 +2,12 @@
 to show: never code, private answers, scores, flags or contact details. Visible once results are published."""
 from __future__ import annotations
 
+import io
 import json
 
 from flask import abort, g, render_template, send_file
 
-from .. import auth, engine, teams as tm
+from .. import auth, engine, files, teams as tm
 from ..db import DB
 
 PUBLIC_STATUSES = ("results", "closed")
@@ -65,7 +66,7 @@ def register(app):
         if not t:
             abort(404)
         key = (engine.get_facts(g.db, t["id"], "browser").get("screens") or {}).get("desktop")
-        path = tm.upload_root() / key if key else None
-        if not path or not path.is_file():
+        data = files.get(g.db, key)
+        if data is None:
             abort(404)
-        return send_file(path, mimetype="image/png", max_age=86400)
+        return send_file(io.BytesIO(data), mimetype="image/png", max_age=86400)

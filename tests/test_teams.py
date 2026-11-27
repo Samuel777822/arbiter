@@ -155,6 +155,9 @@ def test_files_are_checked_and_only_the_right_people_can_open_them(app):
               content_type="multipart/form-data")
     att = DB().one("SELECT * FROM attachments")
     assert lead.get(f"/files/{att['id']}").data == b"%PDF-1.4 deck"
+    from arbiter import teams as tm
+    assert DB().one("SELECT size_bytes FROM stored_files WHERE key = ?", (att["storage_key"],))["size_bytes"] == 13
+    assert not tm.upload_root().exists() or not list(tm.upload_root().rglob("*.pdf"))   # nothing written to disk
     assert c.get(f"/files/{att['id']}").status_code == 200                    # the organizer
     stranger, _ = student(app, "other@college.edu")
     assert stranger.get(f"/files/{att['id']}").status_code == 404

@@ -1,0 +1,16 @@
+.git
+.venv
+.idea
+.claude
+.env
+*.db
+*.db-*
+__pycache__
+*.pyc
+.pytest_cache
+uploads
+uploads-*
+rehearsal-uploads
+tests
+*.md
+!README.md

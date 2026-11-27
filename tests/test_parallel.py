@@ -1,14 +1,19 @@
 """Parallel jobs: many workers never take the same job, the next stage starts exactly once, and the GitHub calls per team stay
 far inside the 5,000-an-hour limit for 200 teams."""
 import json
+import os
 import threading
 import time
+
+import pytest
 
 import worker
 from arbiter import ai, engine, github
 from arbiter.db import DB, new_id, now
 from tests.fake_http import FakeGitHubHTTP, SlowModels
 from tests.test_engine import live_event, one, all_
+
+sqlite_only = pytest.mark.skipif(bool(os.getenv("ARBITER_TEST_DATABASE_URL")), reason="checks SQLite itself")
 
 
 def wait_until(check, timeout=60):
@@ -109,6 +114,7 @@ def test_the_runs_list_is_shared_between_teams(app, monkeypatch):
     assert sum(1 for m, p in fake.calls if p.endswith("/runs")) == 1
 
 
+@sqlite_only
 def test_a_model_call_never_holds_the_database(app, monkeypatch):
     """While one worker waits for a model, another worker can still write."""
     c, token, org, slug = live_event(app, n_teams=1)

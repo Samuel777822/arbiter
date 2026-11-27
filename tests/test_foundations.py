@@ -1,4 +1,8 @@
 """Step 1, foundations: the database, signing in, roles and who may see what."""
+import os
+
+import pytest
+
 from arbiter import people
 from arbiter.db import DB, init_db
 from tests.conftest import csrf_of, sign_in
@@ -8,7 +12,10 @@ ALL_TABLES = {"users", "organizations", "org_members", "org_judges", "org_invite
               "agent_runs", "reports", "checks", "shortlist", "judge_scores", "quotes", "payments", "announcements", "reviews",
               "audit_log"}
 
+sqlite_only = pytest.mark.skipif(bool(os.getenv("ARBITER_TEST_DATABASE_URL")), reason="checks SQLite itself")
 
+
+@sqlite_only
 def test_every_table_exists_and_creating_them_twice_is_safe(app):
     init_db()                                                     # second run must not fail or duplicate anything
     d = DB()

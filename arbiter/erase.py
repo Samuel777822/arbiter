@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import shutil
 
-from . import teams as tm
+from . import files, teams as tm
 from .db import DB
 
 TEAM_TABLES = ["answers", "attachments", "submissions", "commits", "facts", "judge_scores", "awards", "shortlist", "team_members"]
@@ -25,7 +25,8 @@ def event(db: DB, event_id: str) -> None:
     db.run("DELETE FROM teams WHERE event_id = ?", (event_id,))
     db.run("DELETE FROM audit_log WHERE event_id = ?", (event_id,))
     db.run("DELETE FROM events WHERE id = ?", (event_id,))
-    shutil.rmtree(tm.upload_root() / event_id, ignore_errors=True)
+    files.delete_event(db, event_id)
+    shutil.rmtree(tm.upload_root() / event_id, ignore_errors=True)      # files saved on disk before they moved to the database
 
 
 def organization(db: DB, org_id: str) -> None:

@@ -46,7 +46,8 @@ def connect():
     if is_postgres():
         import psycopg                                  # only needed on the server
         from psycopg.rows import dict_row
-        return psycopg.connect(database_url(), row_factory=dict_row, connect_timeout=10)
+        return psycopg.connect(database_url(), row_factory=dict_row, connect_timeout=10,
+                               prepare_threshold=None)   # safe behind Neon's connection pooler too
     if os.getenv("APP_ENV", "development").lower() == "production":
         raise RuntimeError("DATABASE_URL must point to PostgreSQL in production")
     conn = sqlite3.connect(os.getenv("ARBITER_DB_PATH", "arbiter.db"), timeout=60, check_same_thread=False)
@@ -133,6 +134,8 @@ def init_db() -> None:
     db = DB()
     try:
         text = "\n".join(line.split("--", 1)[0] for line in SCHEMA_PATH.read_text(encoding="utf-8").splitlines())
+        if is_postgres():
+            text = text.replace(" BLOB ", " BYTEA ")          # the one type the two databases name differently
         for statement in text.split(";"):                   # comments are gone first, so a ';' in a comment can't split
             if statement.strip():
                 db.run(statement.strip())

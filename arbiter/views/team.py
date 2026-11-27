@@ -1,9 +1,11 @@
 """Students: the event page, joining or creating a team, the project page, and submissions per round."""
 from __future__ import annotations
 
+import io
+
 from flask import abort, flash, g, redirect, render_template, request, send_file
 
-from .. import auth, teams as tm
+from .. import auth, files, teams as tm
 from ..auth import login_required
 
 
@@ -135,7 +137,8 @@ def register(app):
                    or g.db.one("SELECT 1 AS x FROM event_judges WHERE event_id = ? AND user_id = ?", (att["event_id"], uid)))
         if not allowed:
             abort(404)
-        path = tm.upload_root() / att["storage_key"]
-        if not path.is_file():
+        data = files.get(g.db, att["storage_key"])
+        if data is None:
             abort(404)
-        return send_file(path, mimetype=att["mime"], download_name=att["filename"], as_attachment=not att["mime"].startswith("image/"))
+        return send_file(io.BytesIO(data), mimetype=att["mime"], download_name=att["filename"],
+                         as_attachment=not att["mime"].startswith("image/"))

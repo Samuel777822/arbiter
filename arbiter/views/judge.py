@@ -1,9 +1,11 @@
 """The judging room: the recommended teams, every team's report, flags, and the judge's own scores."""
 from __future__ import annotations
 
+import io
+
 from flask import abort, flash, g, redirect, render_template, request, send_file
 
-from .. import people, ranking, reports, teams as tm
+from .. import files, people, ranking, reports
 from ..auth import login_required
 from ..db import new_id, now
 
@@ -100,10 +102,10 @@ def register(app):
             abort(404)
         from .. import engine
         key = (engine.get_facts(g.db, team_id, "browser").get("screens") or {}).get(view)
-        path = tm.upload_root() / key if key else None
-        if not path or not path.is_file():
+        data = files.get(g.db, key)
+        if data is None:
             abort(404)
-        return send_file(path, mimetype="image/png")
+        return send_file(io.BytesIO(data), mimetype="image/png")
 
 
 def move_team(db, event, form, email, role, back):

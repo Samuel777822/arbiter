@@ -273,7 +273,7 @@ CREATE TABLE IF NOT EXISTS attachments (
   filename TEXT NOT NULL,
   mime TEXT NOT NULL,
   size_bytes INTEGER NOT NULL,
-  storage_key TEXT NOT NULL,                   -- where the file lives in file storage (never in the database)
+  storage_key TEXT NOT NULL,                   -- the file's key in stored_files
   created_at TEXT NOT NULL
 );
 
@@ -489,3 +489,13 @@ CREATE TABLE IF NOT EXISTS rank_moves (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_rank_moves ON rank_moves(event_id, created_at);
+
+-- Uploaded files and live-site screenshots. Kept in the database, because free hosts wipe their disk on every restart.
+-- (BLOB becomes BYTEA on PostgreSQL.) Files are small: 2 MB at most, 10 MB a team.
+CREATE TABLE IF NOT EXISTS stored_files (
+  key TEXT PRIMARY KEY,                        -- {event_id}/{team_id}/...
+  mime TEXT NOT NULL DEFAULT '',
+  size_bytes INTEGER NOT NULL DEFAULT 0,
+  data BLOB NOT NULL,
+  created_at TEXT NOT NULL
+);

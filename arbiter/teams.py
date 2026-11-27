@@ -233,9 +233,8 @@ def save_upload(db: DB, event: dict, team: dict, phase: dict, field: dict, stora
         return "Your team has used its 10 MB of files."
     sub = submission(db, team, phase)
     key = f"{event['id']}/{team['id']}/{new_id()}{ext}"
-    path = upload_root() / key
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
+    from . import files
+    files.put(db, key, data, ALLOWED_UPLOADS[ext])
     db.insert("attachments", {"id": new_id(), "team_id": team["id"], "submission_id": sub["id"], "field_id": field["id"],
                               "filename": name, "mime": ALLOWED_UPLOADS[ext], "size_bytes": len(data), "storage_key": key,
                               "created_at": now()})

@@ -29,6 +29,8 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     @app.before_request
     def _open_db_and_check_forms():
+        if request.endpoint in ("alive", "static"):
+            return                                      # no database: a keep-awake ping must let the free database sleep
         g.db = dbmod.DB()
         if request.method == "POST":
             sent = request.form.get("csrf") or request.headers.get("X-CSRF-Token", "")
@@ -43,6 +45,9 @@ def create_app(test_config: dict | None = None) -> Flask:
                 db.rollback() if exc else db.commit()
             finally:
                 db.close()
+            if not exc and request.method == "POST":
+                from .engine import WAKE
+                WAKE.set()                              # a form may have queued work: a resting worker starts at once
 
     @app.after_request
     def _security_headers(resp):

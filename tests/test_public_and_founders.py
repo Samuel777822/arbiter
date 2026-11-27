@@ -62,8 +62,8 @@ def test_founders_see_spending_and_engine_health_and_can_retry(app, monkeypatch)
 def test_delete_on_request_needs_the_exact_name_and_removes_everything(app, monkeypatch):
     c, token, org, slug, carbon, winners = published(app, monkeypatch)
     event = one("SELECT * FROM events WHERE slug = ?", (slug,))
-    shots = tm.upload_root() / event["id"]
-    assert shots.exists()
+    shots = all_("SELECT key FROM stored_files WHERE key LIKE ?", (event["id"] + "/%",))
+    assert shots                                                                         # its screenshots, in the database
     founder = app.test_client()
     ftoken = sign_in(founder, "founder@arbiter.test")
     founder.post("/founders/delete", data={"csrf": ftoken, "kind": "event", "id": event["id"], "confirm": "wrong name"})
@@ -72,7 +72,7 @@ def test_delete_on_request_needs_the_exact_name_and_removes_everything(app, monk
     assert one("SELECT id FROM events WHERE id = ?", (event["id"],)) is None
     for table in ("teams", "jobs", "agent_runs", "criteria", "phases", "event_judges"):
         assert not all_(f"SELECT 1 AS x FROM {table} WHERE event_id = ?", (event["id"],)), table
-    assert not all_("SELECT 1 AS x FROM reports") and not all_("SELECT 1 AS x FROM commits") and not shots.exists()
+    assert not all_("SELECT 1 AS x FROM reports") and not all_("SELECT 1 AS x FROM commits") and not all_("SELECT 1 AS x FROM stored_files")
     assert one("SELECT * FROM audit_log WHERE action = 'event_deleted_on_request'")["detail"].count(event["name"]) == 1
     founder.post("/founders/delete", data={"csrf": ftoken, "kind": "org", "id": org["id"], "confirm": org["name"]})
     assert one("SELECT id FROM organizations WHERE id = ?", (org["id"],)) is None
