@@ -8,7 +8,8 @@
   <div class="over">Price · {{ event.org_name }} · {{ event.status|replace('_', ' ')|capitalize }}</div>
   <h1>{{ event.name }}</h1>
   <p class="lede"><b>Each team pays to join; the organizer pays nothing.</b> Below: what the organizer told us, what one team
-    really costs us, the price with {{ p.profit_pct }}% profit on top, and what we keep if fewer or more teams join.</p>
+    really costs us, a suggested price, and what we keep. <b>You decide the price.</b></p>
+  <p class="founders-only">Founders only. Our costs and profit never leave this page: the organizer sees only the price per team.</p>
 </div>
 
 {# ---------------------------------------------------------------- 1. what they told us #}
@@ -48,7 +49,8 @@
 {# ---------------------------------------------------------------- 3. the price #}
 <section class="panel calc" id="price">
   <div class="calc-step"><span class="part-n">3</span><div><h2>The price per team</h2>
-    <p class="hint">Worst-case cost per team, plus {{ p.profit_pct }}% profit, rounded up to the next ₹5. Never below our ₹{{ p.floor }} floor.</p></div></div>
+    <p class="hint">A suggestion: worst-case cost per team, plus {{ p.profit_pct }}% profit, rounded up to the next ₹5, never below our
+      ₹{{ p.floor }} floor. Type any price you decide on.</p></div></div>
   <div class="price-math">
     <div><span>Worst-case cost per team</span><b>₹{{ '%.2f'|format(p.cost_worst) }}</b></div>
     <div class="op">+ {{ p.profit_pct }}%</div>
@@ -84,7 +86,8 @@
 
     {# ------------------------------------------------------------ 5. the message #}
     <div class="calc-step" style="margin-top:22px"><span class="part-n">5</span><div><h3>The message to the organizer</h3>
-      <p class="hint">Copy it to send yourself, or press the button below: Arbiter emails exactly this to {{ event.contact_email or 'them' }} and they accept on their setup page.</p></div></div>
+      <p class="hint"><b>Edit anything you like.</b> It tells them only the price each team pays and what Arbiter does, never our costs.
+        Copy it to send yourself, or press the button: Arbiter emails exactly what is in this box to {{ event.contact_email or 'them' }}.</p></div></div>
     <textarea id="org-message" name="message" rows="16" class="message-box">{{ message }}</textarea>
     <div class="share-actions">
       <button class="btn quiet" type="button" onclick="navigator.clipboard.writeText(document.getElementById('org-message').value).then(()=>{this.textContent='Message copied ✓'})">Copy the message</button>

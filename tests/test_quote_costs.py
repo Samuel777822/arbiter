@@ -107,3 +107,13 @@ def test_the_price_is_the_worst_cost_per_team_at_the_fewest_teams_plus_20_percen
     assert few["from_costs"] >= 40 and all(x["margin_worst"] >= 20 for x in few["scenarios"])
     msg = quote.organizer_message({"name": "Test", "starts_at": "", "ends_at": ""}, {"contact_name": "Asha Rao"}, p, "https://x/review")
     assert msg.startswith("Hi Asha,") and "Your organization pays nothing." in msg and "Each team pays ₹40 once" in msg
+
+
+def test_the_organizer_message_never_shows_our_costs_or_profit():
+    s = {"event": {"name": "RevHack", "expected_teams_min": 10, "expected_teams_max": 10, "starts_at": "2026-12-05T09:00",
+                   "ends_at": "2026-12-06T09:00", "max_deep_reviews": 5}, "prizes": [{"places": 3, "kind": "winner"}], "settings": {}}
+    p = quote.team_plan(s, price=55)
+    msg = quote.organizer_message(s["event"], {"contact_name": "Asha"}, p, "https://x/review")
+    assert "₹55" in msg
+    for secret in (f"{p['cost_worst']:.2f}", f"{p['cost_typ']:.2f}", f"{p['exact']:.2f}", "20%", "profit", "costs us", "worst", "typical"):
+        assert secret not in msg, secret

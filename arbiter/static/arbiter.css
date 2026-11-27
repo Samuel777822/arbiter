@@ -637,3 +637,4 @@ input:disabled{opacity:.7}
 .pay-note{margin:4px 0 0; padding:12px 16px; border-radius:12px; background:var(--wine-soft); color:var(--ink-2); font-size:14px; line-height:1.5}
 @media (max-width:900px){ .told{grid-template-columns:1fr 1fr} .told > div:nth-child(n+7){grid-column:1 / -1} .price-card{grid-template-columns:1fr} .price-math > .op{display:none} }
 .calc-table tr.loss td[data-k=keep],.calc-table tr.loss td[data-k=margin]{color:var(--fail)}
+.founders-only{display:inline-block; margin:12px 0 0; padding:6px 12px; border-radius:20px; background:var(--wine-soft); border:1px solid #E5CFC8; color:var(--wine); font-size:13px; font-weight:500}
