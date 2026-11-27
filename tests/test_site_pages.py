@@ -88,3 +88,11 @@ def test_the_angels_are_embossed_with_no_rectangle(app):
                 [a.getpixel((0, y)) for y in range(0, h, 7)] + [a.getpixel((w - 1, y)) for y in range(0, h, 7)]
         assert max(edges) <= 2, name
         assert sum(a.get_flattened_data()) / (w * h) < 110, name                  # mostly paper showing through
+
+
+def test_the_demo_page_plays_the_video_and_it_is_small(client):
+    page = client.get("/demo").get_data(as_text=True)
+    assert "<video" in page and "arbiter-demo.webm" in page and "poster.png" in page
+    video = Path(__file__).resolve().parent.parent / "arbiter" / "static" / "demo" / "arbiter-demo.webm"
+    assert video.stat().st_size < 5_000_000                                     # loads quickly on a phone
+    assert client.get("/static/demo/arbiter-demo.webm").status_code == 200
