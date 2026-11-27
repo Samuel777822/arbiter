@@ -289,7 +289,7 @@ How to write:
 
 Reply with ONLY a JSON object of this shape (plain prose, no markdown; separate paragraphs with a blank line inside a string):
 {
-  "one_line": "One plain sentence: what it is and who it is for.",
+  "one_line": "At most 15 words: what it is and who it is for. Shown in the list of all teams.",
   "verdict": "4-6 sentences for the judge's first 30 seconds: what it is, whether it works, its strongest point, the biggest open
               question, and where Arbiter places it (use the place you are given) and why.",
   "at_a_glance": [{"label": "Does it work?", "answer": "at most 4 words", "tone": "good | mixed | bad | unknown",
@@ -319,7 +319,10 @@ The questions are the judge's most useful tool. Write 12-20 of them, the way an 
 of the app, how the parts connect, what happens with unusual input, what happens when a service is down or the internet drops,
 the choices they made and the trade-offs, how they handle people's data, how it would cope with many users, and what they
 really built during this event. Fair questions the team can answer if they built it and understand it, never gotchas.
-Order them from warm-up to deep. Keep the timeline to the most telling 6-12 changes. Write in clear international English."""
+Order them from warm-up to deep. Put each in the category it is really about (a question about tests is about quality, so
+"How it works" or "What comes next", not "What was built during the event").
+When there is little or nothing to judge (an empty repository, no code, no live site), say so plainly and keep the whole page
+short: no invented walkthrough, and only 3-5 questions that help the judge find out what the team has. Keep the timeline to the most telling 6-12 changes. Write in clear international English."""
 
 
 def writer_prompt(findings: dict) -> tuple[str, str]:

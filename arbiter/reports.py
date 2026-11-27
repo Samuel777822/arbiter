@@ -294,10 +294,13 @@ def room(db: DB, event: dict) -> dict:
     for f in db.all("SELECT f.team_id, f.data FROM facts f JOIN teams tm ON tm.id = f.team_id WHERE tm.event_id = ? AND f.kind = 'story'",
                     (event["id"],)):
         try:
-            lines[f["team_id"]] = (json.loads(f["data"]) or {}).get("one_line") or ""
+            story = json.loads(f["data"]) or {}
+            lines[f["team_id"]] = (story.get("one_line") or "",
+                                   any(x.get("label") == "Built during the event?" and x.get("tone") == "bad"
+                                       for x in story.get("at_a_glance") or [] if isinstance(x, dict)))
         except ValueError:
             pass
     for r in t["all"]:
-        r["one_line"] = lines.get(r["team"]["id"], "")
+        r["one_line"], r["rule_break"] = lines.get(r["team"]["id"], ("", False))
     t["total"] = len(t["all"])
     return t

@@ -923,3 +923,5 @@ main .page-art.quiet{opacity:.32; width:min(620px, 46%)}
 }
 
 .story-use{display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px} .story-use p{margin:0}
+
+.tc-warn{margin:14px 0 0; padding:10px 14px; border-radius:10px; background:#F6E6E2; border:1px solid #EBCFC9; color:#6E2F27; font-size:14px; line-height:1.5; max-width:62ch}

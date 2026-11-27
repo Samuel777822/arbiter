@@ -57,6 +57,16 @@ def test_every_team_gets_its_story_after_the_ranking_and_judges_read_it_first(ap
                  "Full findings", "Judges' scores"):           # seen as the organizer: no score form
         assert text in page, text
     assert page.index("FarmAssist is a website") < page.index("The investigators' own notes")
+    assert "Ask about this first" not in page
+    d = DB()                                         # a possible rule break is said at the top of the page and in the list
+    writer.engine.put_facts(d, teams[0]["id"], "story", {**STORY, "at_a_glance": [
+        {"label": "Built during the event?", "answer": "No", "tone": "bad", "why": "Every change is dated before the start."}]})
+    d.commit()
+    d.close()
+    page = c.get(f"/judge/{slug}/t/{teams[0]['slug']}").get_data(as_text=True)
+    assert "Ask about this first:</b> Every change is dated before the start." in page
+    room = c.get(f"/judge/{slug}").get_data(as_text=True)
+    assert room.count("Built before the event?") == 1 and "wrote each one a plain explanation" in room
 
 
 def test_founders_can_try_each_writer_on_one_team(app, monkeypatch):

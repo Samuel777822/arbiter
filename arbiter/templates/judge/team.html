@@ -18,6 +18,8 @@
     <h1>{{ t.project_name or t.name }}</h1>
     <p class="tc-team">{% set by_team = t.project_name and t.project_name != t.name %}{% if by_team %}by <b>{{ t.name }}</b>{% endif %}{% if v.members %}{{ ' · ' if by_team }}{% for m in v.members %}{{ m.name or m.email.split('@')[0] }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}</p>
     {% if s.one_line or t.tagline %}<p class="tc-line">{{ s.one_line or t.tagline }}</p>{% endif %}
+    {% for x in s.at_a_glance or [] if x.label == 'Built during the event?' and x.tone == 'bad' %}
+    <p class="tc-warn"><b>Ask about this first:</b> {{ x.why }} Arbiter's place and score assume the team can explain it.</p>{% endfor %}
     <div class="tc-links">
       {% if t.live_url %}<a class="link-btn" href="{{ t.live_url }}" target="_blank" rel="noopener"><span aria-hidden="true">◉</span> Open their live site ↗</a>{% endif %}
       {% if t.repo_url %}<a class="link-btn" href="{{ t.repo_url }}" target="_blank" rel="noopener"><span aria-hidden="true">⌥</span> Their code on GitHub ↗</a>{% endif %}
@@ -195,12 +197,20 @@
   function show(key, scroll) {
     tabs.forEach(function (t) { t.classList.toggle('on', t.dataset.tab === key); });
     panels.forEach(function (p) { p.hidden = p.dataset.panel !== key; });
-    if (scroll) { document.querySelector('.tabbar').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    if (scroll) {                                   // the bar is sticky, so scroll to the section itself, just under the bar
+      var bar = document.querySelector('.tabbar'), panel = document.querySelector('[data-panel="' + key + '"]');
+      var y = panel.getBoundingClientRect().top + window.pageYOffset - bar.offsetHeight - 12;
+      window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+    }
   }
   tabs.forEach(function (t) { t.addEventListener('click', function (e) { e.preventDefault(); show(t.dataset.tab, true); history.replaceState(null, '', '#tab-' + t.dataset.tab); }); });
   document.querySelectorAll('[data-goto]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); show(a.dataset.goto, true); }); });
   var start = (location.hash.match(/^#tab-(\w+)/) || [])[1];
   show(start && document.querySelector('[data-panel="' + start + '"]') ? start : 'overview', false);
+  window.addEventListener('hashchange', function () {
+    var k = (location.hash.match(/^#tab-(\w+)/) || [])[1];
+    if (k && document.querySelector('[data-panel="' + k + '"]')) { show(k, true); }
+  });
 
   // questions: filter by topic; the judge's own list is remembered on this device for this team
   var list = document.querySelector('.q-list[data-team]'); if (!list) return;

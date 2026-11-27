@@ -10,6 +10,7 @@
     <span class="jr-name"><b>{{ t.project_name or t.name }}</b>{% if t.project_name and t.project_name != t.name %}<span class="muted"> · {{ t.name }}</span>{% endif %}</span>
     <span class="jr-line">{{ r.one_line or r.summary or 'Arbiter is still writing this report.' }}</span>
     <span class="jr-tags">{% if tier == 'pick' %}<i class="tag-pick">Arbiter's pick</i>{% elif r.kind == 'deep' or tier == 'deep' %}<i class="tag-deep">Looked at closely</i>{% endif %}
+      {% if r.rule_break %}<i class="jr-flag">Built before the event?</i>{% endif %}
       {% if r.flags %}<i class="jr-flag">{{ r.flags|length }} thing{{ 's' if r.flags|length != 1 }} to check</i>{% endif %}
       {% if r.g and r.g.moved_by %}<i class="tag-soft">Moved by {{ r.g.moved_by.split('@')[0] }}</i>{% endif %}</span>
   </a>
@@ -34,8 +35,11 @@
   <div class="over">{{ event.name }}</div>
   <h1>Welcome,<br>{{ first }}.</h1>
   {% if o.ready %}
+  {% set written = room.all|selectattr('one_line')|list|length %}
   <p class="lede">Arbiter has read every submission, opened every app and checked every team's code. It ranked {{ 'both' if room.total == 2 else 'all ' ~ room.total }} teams
-    and wrote each one a plain explanation and questions to ask. <span class="accent">It's a recommendation: your order decides.</span></p>
+    {%- if written >= room.total %} and wrote each one a plain explanation and questions to ask.{% else %}. It is writing each one a plain
+    explanation and questions to ask: {{ written }} of {{ room.total }} ready so far.{% endif %}
+    <span class="accent">It's a recommendation: your order decides.</span></p>
   {% else %}
   <p class="lede">{% if event.status in ('ready', 'live') %}The hackathon is still running. When the deadline passes, Arbiter reads every
     submission, tests every app and ranks every team here.{% else %}Arbiter is reading and testing the submissions:
