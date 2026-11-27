@@ -13,7 +13,7 @@
 {% if result.error %}<div class="flash">{{ result.error }}</div>
 {% elif email %}
   {% if result.events %}
-  <div class="panel"><table class="my-table"><thead><tr><th>When (UTC)</th><th>What happened</th><th>Email</th><th>Why</th></tr></thead><tbody>
+  <div class="panel"><table class="my-table"><thead><tr><th>When</th><th>What happened</th><th>Email</th><th>Why</th></tr></thead><tbody>
   {% for e in result.events %}<tr><td class="small">{{ e.when }}</td>
     <td><b style="color:{{ 'var(--pass)' if e.event in ('delivered', 'opened', 'clicks', 'loadedByProxy') else ('var(--fail)' if e.event in ('hardBounces', 'softBounces', 'blocked', 'spam', 'invalid', 'error') else 'var(--ink)') }}">{{ e.what }}</b></td>
     <td class="small">{{ e.subject }}</td><td class="small muted">{{ e.reason }}</td></tr>{% endfor %}

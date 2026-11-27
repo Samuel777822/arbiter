@@ -15,7 +15,7 @@
 {% endif %}
 <div class="panel mail-tools">
   <div class="mail-counts">
-    <span><b>{{ counts.get('sent', 0) }}</b> delivered</span><span><b style="color:var(--fail)">{{ counts.get('failed', 0) }}</b> failed</span>
+    <span><b>{{ counts.get('sent', 0) }}</b> accepted by Brevo</span><span><b style="color:var(--fail)">{{ counts.get('failed', 0) }}</b> failed</span>
     <span><b>{{ counts.get('local', 0) }}</b> not sent (written before email was set up)</span>
     {% if sender %}<span class="muted small">from {{ sender }}</span>{% endif %}
   </div>
@@ -29,10 +29,10 @@
   {% for m in mails %}
   <details class="mail">
     <summary>
-      <span class="mail-pill {{ m.status }}">{{ {'sent':'Delivered','local':'Not sent','failed':'Failed','queued':'Sending'}[m.status] }}</span>
+      <span class="mail-pill {{ m.status }}">{{ {'sent':'Accepted by Brevo','local':'Not sent','failed':'Failed','queued':'Sending'}[m.status] }}</span>
       <span class="mail-main"><b>{{ m.subject }}</b><span class="small muted">to {{ m.to_email }} · {{ m.created_at.replace('T', ' ')[:16] }} UTC</span></span>
       <span class="caret" aria-hidden="true">▾</span></summary>
-    {% if m.status == 'sent' %}<p class="small muted" style="margin:10px 0 0">“Delivered” here means Brevo accepted it. Press “Check with Brevo” to see whether the inbox got it.</p>{% endif %}
+    {% if m.status == 'sent' %}<p class="small muted" style="margin:10px 0 0">Brevo accepted it. Press “Check with Brevo” to see whether it reached the inbox.</p>{% endif %}
     {% if m.status == 'failed' and m.error %}<p class="small" style="color:var(--fail); margin:10px 0 0">Why it failed: {{ m.error }}</p>{% endif %}
     <pre class="mail-body">{{ m.body }}</pre>
     <div class="mail-again">

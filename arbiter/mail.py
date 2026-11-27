@@ -38,7 +38,7 @@ def brevo_events(email: str, days: int = 7) -> dict:
         return {"error": f"Brevo answered {resp.status_code}: {resp.text[:200]}"}
     events = []
     for e in (resp.json() or {}).get("events") or []:
-        events.append({"when": str(e.get("date", ""))[:19].replace("T", " "), "subject": str(e.get("subject", ""))[:160],
+        events.append({"when": str(e.get("date", ""))[:25].replace("T", " "),          # with Brevo's time zone "subject": str(e.get("subject", ""))[:160],
                        "event": e.get("event", ""), "what": EVENT_WORDS.get(e.get("event", ""), e.get("event", "")),
                        "reason": str(e.get("reason", ""))[:300], "from": e.get("from", "")})
     return {"events": events}
