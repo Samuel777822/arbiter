@@ -40,7 +40,7 @@ def test_students_find_the_event_create_a_team_and_teammates_join(app):
     c, token, org, slug, code = ready_event(app)
     lead, ltoken = student(app, "ananya@college.edu", "Ananya R")
     assert lead.post("/join", data={"csrf": ltoken, "code": code}).headers["Location"].endswith(f"/e/{slug}/join")
-    lead.post(f"/e/{slug}/join", data={"csrf": ltoken, "do": "create", "name": "Team Lumen", "github": "ananya-r"})
+    lead.post(f"/e/{slug}/join", data={"csrf": ltoken, "do": "create", "event_code": code, "name": "Team Lumen", "github": "ananya-r"})
     assert lead.get("/home").headers["Location"].endswith(f"/e/{slug}/team")
     home = lead.get(f"/e/{slug}/team").get_data(as_text=True)
     assert "Welcome aboard, Team Lumen." in home
@@ -52,7 +52,7 @@ def test_students_find_the_event_create_a_team_and_teammates_join(app):
     assert "No team with that code" in page
     mate.post(f"/e/{slug}/join", data={"csrf": mtoken, "do": "join", "code": invite.lower(), "github": "vikram-s"})
     assert "vikram@college.edu" in lead.get(f"/e/{slug}/team").get_data(as_text=True)
-    page = mate.post(f"/e/{slug}/join", data={"csrf": mtoken, "do": "create", "name": "Second"}, follow_redirects=True)
+    page = mate.post(f"/e/{slug}/join", data={"csrf": mtoken, "do": "create", "event_code": code, "name": "Second"}, follow_redirects=True)
     assert "already in a team" in page.get_data(as_text=True)
 
     third, ttoken = student(app, "divya@college.edu")
@@ -65,15 +65,16 @@ def test_students_find_the_event_create_a_team_and_teammates_join(app):
 def test_teams_cannot_join_before_the_hackathon_is_ready(app):
     c, token, org = approved_org(app)
     slug, base = new_event(c, token, org)                    # still a draft
+    code = DB().one("SELECT join_code FROM events WHERE slug = ?", (slug,))["join_code"]
     s, stoken = student(app, "kid@college.edu")
-    page = s.post(f"/e/{slug}/join", data={"csrf": stoken, "do": "create", "name": "Too Early"}, follow_redirects=True)
+    page = s.post(f"/e/{slug}/join", data={"csrf": stoken, "do": "create", "event_code": code, "name": "Too Early"}, follow_redirects=True)
     assert "not open" in page.get_data(as_text=True)
 
 
 def test_the_project_page_checks_links_and_keeps_good_answers(app):
     c, token, org, slug, code = ready_event(app)
     lead, ltoken = student(app, "ananya@college.edu")
-    lead.post(f"/e/{slug}/join", data={"csrf": ltoken, "do": "create", "name": "Team Lumen"})
+    lead.post(f"/e/{slug}/join", data={"csrf": ltoken, "do": "create", "event_code": code, "name": "Team Lumen"})
     page = lead.post(f"/e/{slug}/team", data={"csrf": ltoken, "project_name": "FarmAssist", "tagline": "Crop disease from a photo",
                                               "repo_url": "gitlab.com/x/y", "live_url": "https://farmassist.app", "github_username": "ananya-r"},
                      follow_redirects=True).get_data(as_text=True)
@@ -87,7 +88,7 @@ def test_the_project_page_checks_links_and_keeps_good_answers(app):
 def test_a_round_saves_every_kind_of_answer_and_submits_on_time(app):
     c, token, org, slug, code = ready_event(app)
     lead, ltoken = student(app, "ananya@college.edu")
-    lead.post(f"/e/{slug}/join", data={"csrf": ltoken, "do": "create", "name": "Team Lumen"})
+    lead.post(f"/e/{slug}/join", data={"csrf": ltoken, "do": "create", "event_code": code, "name": "Team Lumen"})
     lead.post(f"/e/{slug}/team", data={"csrf": ltoken, "repo_url": "https://github.com/lumen/farmassist"})
     s = setup_of(slug)
     phase = s["phases"][0]
@@ -118,7 +119,7 @@ def test_a_round_saves_every_kind_of_answer_and_submits_on_time(app):
 def test_deadlines_close_rounds_or_mark_them_late(app):
     c, token, org, slug, code = ready_event(app)
     lead, ltoken = student(app, "ananya@college.edu")
-    lead.post(f"/e/{slug}/join", data={"csrf": ltoken, "do": "create", "name": "Team Lumen"})
+    lead.post(f"/e/{slug}/join", data={"csrf": ltoken, "do": "create", "event_code": code, "name": "Team Lumen"})
     lead.post(f"/e/{slug}/team", data={"csrf": ltoken, "repo_url": "https://github.com/lumen/farmassist"})
     s = setup_of(slug)
     phase, f = s["phases"][0], {x["key"]: x for x in s["fields"]}
@@ -139,7 +140,7 @@ def test_deadlines_close_rounds_or_mark_them_late(app):
 def test_files_are_checked_and_only_the_right_people_can_open_them(app):
     c, token, org, slug, code = ready_event(app)
     lead, ltoken = student(app, "ananya@college.edu")
-    lead.post(f"/e/{slug}/join", data={"csrf": ltoken, "do": "create", "name": "Team Lumen"})
+    lead.post(f"/e/{slug}/join", data={"csrf": ltoken, "do": "create", "event_code": code, "name": "Team Lumen"})
     s = setup_of(slug)
     phase, deck = s["phases"][0], next(x for x in s["fields"] if x["type"] == "file")
     at("2026-12-05T20:00")
@@ -166,9 +167,30 @@ def test_files_are_checked_and_only_the_right_people_can_open_them(app):
 def test_another_teams_round_and_page_are_out_of_reach(app):
     c, token, org, slug, code = ready_event(app)
     a, atoken = student(app, "a@college.edu")
-    a.post(f"/e/{slug}/join", data={"csrf": atoken, "do": "create", "name": "Alpha"})
+    a.post(f"/e/{slug}/join", data={"csrf": atoken, "do": "create", "event_code": code, "name": "Alpha"})
     b, btoken = student(app, "b@college.edu")
-    b.post(f"/e/{slug}/join", data={"csrf": btoken, "do": "create", "name": "Beta"})
+    b.post(f"/e/{slug}/join", data={"csrf": btoken, "do": "create", "event_code": code, "name": "Beta"})
     a.post(f"/e/{slug}/team", data={"csrf": atoken, "project_name": "Mine"})
     assert DB().one("SELECT project_name FROM teams WHERE name = 'Beta'")["project_name"] == ""
     assert "Alpha" not in b.get(f"/e/{slug}/team").get_data(as_text=True)
+
+
+def test_only_the_hackathons_code_lets_a_student_create_a_team(app):
+    """27 Nov: knowing (or guessing) a hackathon's address is not enough. Students never see other hackathons or their codes."""
+    c, token, org, slug, code = ready_event(app)
+    s, stoken = student(app, "guesser@college.edu")
+    page = s.get(f"/e/{slug}/join").get_data(as_text=True)
+    assert "Enter your hackathon's code" in page and 'value="create"' not in page
+    page = s.post(f"/e/{slug}/join", data={"csrf": stoken, "do": "create", "name": "Sneaky"}, follow_redirects=True).get_data(as_text=True)
+    assert "code first. Your organizers give it to you." in page
+    s.post(f"/e/{slug}/join", data={"csrf": stoken, "do": "create", "event_code": "WRONG123", "name": "Sneaky"})
+    assert DB().one("SELECT 1 AS x FROM teams WHERE name = 'Sneaky'") is None
+    welcome = s.get("/welcome").get_data(as_text=True)
+    assert code not in welcome and "Enter the code your hackathon's organizers gave you" in welcome
+    assert s.post("/join", data={"csrf": stoken, "code": code.lower()}).headers["Location"].endswith(f"/e/{slug}/join")
+    assert 'value="create"' in s.get(f"/e/{slug}/join").get_data(as_text=True)          # with the code: create a team
+    s.post(f"/e/{slug}/join", data={"csrf": stoken, "do": "create", "name": "Honest"})
+    assert DB().one("SELECT 1 AS x FROM teams WHERE name = 'Honest'")
+    welcome = s.get("/welcome").get_data(as_text=True)
+    assert "Your hackathons:" in welcome and "team Honest" in welcome
+    assert DB().all("SELECT * FROM outbox WHERE kind = 'join_code'") == []                # codes are never emailed to students

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import io
 
-from flask import abort, flash, g, redirect, render_template, request, send_file
+from flask import abort, flash, g, redirect, render_template, request, send_file, session
 
 from .. import auth, files, teams as tm
 from ..auth import login_required
@@ -23,13 +23,18 @@ def register(app):
         team = tm.my_team(g.db, event["id"], g.user["id"]) if g.user else None
         return render_template("team/event.html", event=event, team=team)
 
+    def has_code(event):
+        """Did this person enter the hackathon's code (or send it with the form)? Knowing the address is not enough."""
+        typed = request.form.get("event_code", "").strip().upper()
+        return event["slug"] in session.get("event_ok", []) or (typed and typed == (event["join_code"] or "").upper())
+
     @app.get("/e/<slug>/join")
     @login_required
     def team_join_page(slug):
         event = event_or_404(slug)
         if tm.my_team(g.db, event["id"], g.user["id"]):
             return redirect(f"/e/{slug}/team")
-        return render_template("team/join.html", event=event, code=request.args.get("team", ""))
+        return render_template("team/join.html", event=event, code=request.args.get("team", ""), has_code=has_code(event))
 
     @app.post("/e/<slug>/join")
     @login_required
@@ -37,6 +42,8 @@ def register(app):
         event = event_or_404(slug)
         try:
             if request.form.get("do") == "create":
+                if not has_code(event):
+                    raise ValueError("Enter your hackathon's code first. Your organizers give it to you.")
                 tm.create_team(g.db, event, g.user, name=request.form.get("name", ""), github_username=request.form.get("github", ""))
             else:
                 tm.join_team(g.db, event, g.user, request.form.get("code", ""), request.form.get("github", ""))

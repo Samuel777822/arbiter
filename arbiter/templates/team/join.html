@@ -11,6 +11,16 @@
 {% if event.status not in ('ready', 'live') %}
 <div class="panel empty"><h3>Not open yet</h3><p>Your organizers haven't opened registration. Check back soon.</p></div>
 {% else %}
+{% if not has_code %}
+<form method="post" action="/join" class="panel code-first">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>Enter your hackathon's code</h2>
+  <p class="hint">Your organizers gave every registered team a code for {{ event.name }}. Without it, you can only join a team
+    that already exists, with the team code your team lead sends you.</p>
+  <div class="field"><label for="ecode">Hackathon code</label><input id="ecode" name="code" type="text" required maxlength="12" autocapitalize="characters" autocomplete="off" style="font-family:var(--mono); letter-spacing:.15em"></div>
+  <button class="btn" type="submit">Continue</button>
+</form>
+{% endif %}
 <div class="grid2">
   <form method="post" class="panel">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="join">
@@ -20,6 +30,7 @@
     <div class="field"><label for="gh1">Your GitHub username</label><input id="gh1" name="github" type="text" maxlength="39" placeholder="e.g. ananya-r"><small>So judges can see who built what.</small></div>
     <button class="btn" type="submit">Join</button>
   </form>
+  {% if has_code %}
   <form method="post" class="panel">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="create">
     <h2>Create a team</h2>
@@ -28,6 +39,7 @@
     <div class="field"><label for="gh2">Your GitHub username</label><input id="gh2" name="github" type="text" maxlength="39"></div>
     <button class="btn quiet" type="submit">Create</button>
   </form>
+  {% endif %}
 </div>
 {% endif %}
 {% endblock %}

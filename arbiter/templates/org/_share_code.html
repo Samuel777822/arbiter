@@ -1,7 +1,6 @@
-{# The join code. By default Arbiter emails it to every student who signs in; it can also be shared by hand. #}
+{# The join code. Only the organizer gives it out (27 Nov): Arbiter never lists it or emails it to students. #}
 {% set join_url = request.url_root.rstrip('/') ~ '/e/' ~ event.slug %}
 {% set share_text = 'Join ' ~ event.name ~ ' on Arbiter: open ' ~ join_url ~ ' , sign in with Google, and create or join your team. Event code: ' ~ event.join_code %}
-{% set st = (event.settings or '{}')|fromjson %}{% set open_join = st.get('open_join', true) if st is mapping else true %}
 <div class="panel" id="share">
   <div class="over" style="margin-bottom:6px">Invite your students</div>
   <h3 style="margin-bottom:4px">Send this code to every student taking part</h3>
@@ -16,17 +15,8 @@
         <button class="btn quiet" type="button" data-t="{{ share_text }}" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>{this.textContent='Invitation copied ✓'})">Copy the invitation</button>
       </span>
       <p class="small muted" style="margin:10px 0 0">The invitation reads: “{{ share_text }}”</p>
-      {% if open_join %}
-      <p class="small muted" style="margin:8px 0 0">Arbiter also emails this code to every student who signs in{% if event.status in ('draft', 'quote_requested', 'quoted') %},
-        once the hackathon is ready (after you accept the price){% endif %}.
-      {% else %}
-      <p class="small muted" style="margin:8px 0 0">Invite-only: students join only with the code you send them.
-      {% endif %}
-        <form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/open-join" class="inline">
-          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="{{ 'teams' if request.endpoint == 'org_teams' else 'setup' }}">
-          <input type="hidden" name="open_join" value="{{ '0' if open_join else '1' }}">
-          <button class="btn link" type="submit">{{ 'Make it invite-only' if open_join else 'Email it to every student who signs in' }}</button>
-        </form></p>
+      <p class="small muted" style="margin:8px 0 0">Only people you give this code to can create a team. Arbiter never shows it or emails it
+        to anyone else. Give it to each team once they have registered{% if event.payer == 'teams' %} and paid{% endif %}.</p>
     </div>
   </div>
 </div>

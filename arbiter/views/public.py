@@ -82,7 +82,7 @@ def register(app):
     @login_required
     def welcome():
         return render_template("welcome.html", roles=people.roles_for(g.db, g.user), kinds=people.ORG_KINDS,
-                               open_events=people.open_hackathons(g.db, g.user) if people.is_student(g.db, g.user) else [])
+                               mine=people.my_hackathons(g.db, g.user))
 
     KIND_LABELS = {"college": "College or university", "company": "Company", "community": "Community or club",
                    "government": "Government body", "other": "Something else"}
@@ -163,8 +163,11 @@ def register(app):
         event = g.db.one("SELECT e.name, e.slug FROM events e JOIN organizations o ON o.id = e.org_id "
                          "WHERE e.join_code = ? AND o.status = 'approved'", (code,))
         if not event:
-            flash("That event code was not found. Check it with your organizers.")
+            flash("That code was not found. Check it with your organizers.")
             return redirect("/welcome")
+        from flask import session
+        ok = [x for x in session.get("event_ok", []) if x != event["slug"]][-9:] + [event["slug"]]
+        session["event_ok"] = ok                       # this person entered this hackathon's code (27 Nov: the only way in)
         return redirect(f"/e/{event['slug']}/join")
 
     @app.get("/alive")

@@ -10,7 +10,7 @@
   <p class="muted" style="margin-top:14px">{{ event.starts_at|when }} → {{ event.ends_at|when }}{% if event.venue %} · {{ event.venue }}{% endif %}</p>
   <p style="margin-top:24px">
   {% if team %}<a class="btn" href="/e/{{ event.slug }}/team">Go to your team</a>
-  {% elif event.status in ('ready', 'live') %}<a class="btn" href="/e/{{ event.slug }}/join">Join or create a team</a>
+  {% elif event.status in ('ready', 'live') %}<a class="btn" href="/e/{{ event.slug }}/join">I have the code: join</a>
   {% elif event.status in ('results', 'closed') %}<a class="btn quiet" href="/g/{{ event.slug }}">See the projects</a>
   {% else %}<span class="muted">Registration opens soon.</span>{% endif %}
   </p>

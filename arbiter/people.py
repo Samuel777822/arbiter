@@ -50,7 +50,6 @@ def sign_in(db: DB, email: str, name: str = "", google_sub: str = "", photo_url:
             db.insert("org_members", {"org_id": inv["org_id"], "user_id": user["id"], "role": inv["role"],
                                       "added_by": inv["invited_by"], "created_at": now()})
         db.run("DELETE FROM org_invites WHERE org_id = ? AND email = ?", (inv["org_id"], email))
-    send_join_codes(db, user)
     return user
 
 
@@ -63,40 +62,12 @@ def is_student(db: DB, user: dict) -> bool:
                 or db.one("SELECT 1 AS x FROM event_judges WHERE lower(email) = ?", (email,)))
 
 
-def open_hackathons(db: DB, user: dict) -> list[dict]:
-    """Hackathons open for teams right now whose organizers let anyone who signs in see the code, minus ones the person
-    is already in."""
-    rows = db.all("SELECT e.*, o.name AS org_name FROM events e JOIN organizations o ON o.id = e.org_id "
-                  "WHERE o.status = 'approved' AND e.status IN ('ready', 'live') ORDER BY e.starts_at, e.created_at")
-    mine = {r["event_id"] for r in db.all("SELECT t.event_id FROM team_members m JOIN teams t ON t.id = m.team_id "
-                                          "WHERE m.user_id = ?", (user["id"],))}
-    import json as _json
-    return [e for e in rows if e["id"] not in mine and _json.loads(e.get("settings") or "{}").get("open_join", True)]
+def my_hackathons(db: DB, user: dict) -> list[dict]:
+    """The hackathons this person is in a team for (27 Nov: a student only ever sees their own; codes come from organizers)."""
+    return db.all("SELECT e.*, o.name AS org_name, t.name AS team_name FROM team_members m JOIN teams t ON t.id = m.team_id "
+                  "JOIN events e ON e.id = t.event_id JOIN organizations o ON o.id = e.org_id WHERE m.user_id = ? "
+                  "ORDER BY e.starts_at DESC", (user["id"],))
 
-
-def send_join_codes(db: DB, user: dict) -> int:
-    """When a student signs in, email them the join code of every open hackathon they haven't been sent yet."""
-    if not is_student(db, user):
-        return 0
-    from . import clock, mail
-    sent = 0
-    for e in open_hackathons(db, user):
-        if db.one("SELECT 1 AS x FROM outbox WHERE kind = 'join_code' AND event_id = ? AND to_email = ?", (e["id"], user["email"].lower())):
-            continue
-        hello = f"Hello {user['name'].split(' ')[0]}," if user.get("name") else "Hello,"
-        lines = [hello, "", f"{e['name']}, organized by {e['org_name']}, is open for teams on Arbiter.", "",
-                 f"Your join code: {e['join_code']}", "", f"Join here: {mail.base_url()}/e/{e['slug']}",
-                 f"Sign in with this email ({user['email']}), then create your team or join your friends' team."]
-        if e["starts_at"] and e["ends_at"]:
-            lines += ["", f"The hackathon runs {clock.pretty(e['starts_at'])} to {clock.pretty(e['ends_at'])}."]
-        body = chr(10).join(lines)
-        mail.send(db, user["email"], f"Your join code for {e['name']}: {e['join_code']}", body,
-                  kind="join_code", org_id=e["org_id"], event_id=e["id"])
-        sent += 1
-    return sent
-
-
-# ---------------------------------------------------------------- organizations
 def parse_judges(text: str) -> list[dict]:
     """'Name, email, expertise' per line (only the email is required, in any position). Bad lines are skipped."""
     found, seen = [], set()
