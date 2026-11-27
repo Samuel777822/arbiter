@@ -119,6 +119,7 @@ def test_founders_can_write_every_teams_explanation_again(app, monkeypatch):
     ftoken = sign_in(founder, "founder@arbiter.test")
     assert "Write the judges' explanations" in founder.get("/founders/events").get_data(as_text=True)
     founder.post(f"/founders/events/{event['id']}/write-all", data={"csrf": ftoken})
+    founder.post(f"/founders/events/{event['id']}/write-all", data={"csrf": ftoken})          # pressed twice: written once
     run_all("2026-12-06T09:40", rounds=10)
     assert len(asked) == first + 2 and set(asked) == {"anthropic/claude-haiku-5.5"}
     assert c.post(f"/founders/events/{event['id']}/write-all", data={"csrf": token}).status_code == 404     # founders only

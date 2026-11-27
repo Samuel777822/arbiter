@@ -234,12 +234,18 @@ def register(app):
             abort(404)
         teams = g.db.all("SELECT t.id FROM teams t WHERE t.event_id = ? AND t.status = 'active' "
                          "AND EXISTS (SELECT 1 FROM reports r WHERE r.team_id = t.id)", (event_id,))
+        busy = {r["team_id"] for r in g.db.all("SELECT team_id FROM jobs WHERE event_id = ? AND kind = 'write' "
+                                                "AND status IN ('queued', 'running')", (event_id,))}
+        teams = [t for t in teams if t["id"] not in busy]          # pressed twice: the teams already being written are skipped
         batch = new_id()
         for t in teams:
             engine.enqueue(g.db, "write", event_id, t["id"], {}, dedupe=f"write-all:{t['id']}:{batch}")
         g.db.audit("writer_all", g.user["email"], event_id=event_id, teams=len(teams))
-        flash(f"Writing the judges' explanation for {len(teams)} team{'s' if len(teams) != 1 else ''}. "
-              "Each takes about a minute; the engine works through them one by one.")
+        if teams:
+            flash(f"Writing the judges' explanation for {len(teams)} team{'s' if len(teams) != 1 else ''}, "
+                  "10 at a time. Each takes about a minute.")
+        else:
+            flash("Those explanations are already being written. Nothing new was started.")
         return redirect("/founders/events")
 
     @app.post("/founders/events/<event_id>/end-now")

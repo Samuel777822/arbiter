@@ -1,6 +1,6 @@
 """The price of a hackathon, worked out from its setup. Founders see the typical and the worst case and decide the price.
 
-The costs are MEASURED in the 23 Nov 2026 live test (real models on OpenRouter, in rupees, OpenRouter's fee included):
+The costs are MEASURED in the live tests (23 Nov, and Live Test 2 on 27 Nov) (real models on OpenRouter, in rupees, OpenRouter's fee included):
 DeepSeek's report on a team ₹0.4-0.7 (Haiku's ₹0.5-1.0 when DeepSeek fails), Haiku reading the screenshots ₹0.07, Sonnet's
 deep review ₹14.80-27.40. Watching commits during the event is estimated (≈ ₹0.06 a call) and counted for at most
 WATCH_HOURS_CAP hours, so a long event (or a wrong date: the test's 3,201 hours once made it ₹300 a team) cannot inflate it.
@@ -11,16 +11,18 @@ import math
 
 from . import events as ev
 
-COSTS = {                          # rupees
-    "review_typical": 0.6,         # DeepSeek's full report on one team (measured ₹0.4-0.7)
-    "review_worst": 1.5,           # a cut-off answer retried, then Haiku (measured ₹0.5-1.0) + spare
-    "vision": 0.1,                 # Haiku reads the live site's screenshots (measured ₹0.07)
+COSTS = {                          # rupees. 27 Nov: re-measured in Live Test 2 (58 real calls)
+    "review_typical": 0.7,         # DeepSeek's full report on one team (measured ₹0.14-2.03, most ₹0.4-0.9)
+    "review_worst": 3.0,           # the biggest repository (₹2.03 measured) with room for a retry
+    "vision": 0.1,                 # Haiku reads the live site's screenshots (measured ₹0.06-0.11)
     "vision_worst": 0.2,
-    "watch_per_call": 0.06,        # DeepSeek reads a team's new commits (estimated)
-    "watch_calls_per_hour": 1,     # typical: commits in half of the 30-minute checks
-    "watch_calls_per_hour_worst": 2,
-    "watch_hours_cap": 48,         # watching is counted for at most 48 hours, however long the event
-    "rank_per_team": 0.2,          # Sonnet ranking every team from the short reports
+    "watch_per_call": 0.15,        # DeepSeek reads a team's new commits (measured ₹0.07-0.23)
+    "watch_per_call_worst": 0.35,  # five big diffs at the 40,000-character limit
+    "watch_reads_max": 48,         # the engine reads a team's commits at most 48 times, at least an hour apart (engine.WATCH_AI_MAX)
+    "watch_share_typical": 0.5,    # typical: new commits at about half of the allowed reads
+    "writer_typical": 0.75,        # Haiku writes the judges' explanation for every team (measured ₹0.45-0.93)
+    "writer_worst": 2.0,           # one failed attempt and a second one
+    "rank_per_team": 0.2,          # Sonnet ranking every team from the short reports (measured ₹0.20)
     "rank_per_team_worst": 0.3,
     "deep_typical": 25.0,          # one Sonnet deep review (measured ₹14.70-34.10 on 27 Nov; capped at ~100K tokens: about ₹29)
     "deep_worst": 35.0,            # the cap (100K tokens in) plus the longest answer we allow, with room for one retry of it
@@ -32,6 +34,16 @@ COSTS = {                          # rupees
     "border_buffer": 0.2,          # check the teams just below the cut-off too
     "flag_reserve": 5,             # teams sent to a deep review because of a warning flag
 }
+
+
+def watch_reads(hours: float) -> float:
+    """How many times the AI can read a team's commits: once an hour, at most watch_reads_max, however long the event."""
+    return min(max(1.0, hours), COSTS["watch_reads_max"])
+
+
+def watch_cost(hours: float, worst: bool) -> float:
+    reads = watch_reads(hours)
+    return reads * COSTS["watch_per_call_worst"] if worst else reads * COSTS["watch_share_typical"] * COSTS["watch_per_call"]
 
 
 def top_picks(setup: dict) -> int:
@@ -64,11 +76,9 @@ def estimate(setup: dict) -> dict:
     teams = int(e.get("expected_teams_max") or e.get("expected_teams_min") or 50)
     hours = ev.hours_between(e.get("starts_at", ""), e.get("ends_at", ""))
     deep = deep_count(setup, teams)
-    watched = min(hours, COSTS["watch_hours_cap"])
-    watch_typ = COSTS["watch_per_call"] * COSTS["watch_calls_per_hour"] * watched
-    watch_worst = COSTS["watch_per_call"] * COSTS["watch_calls_per_hour_worst"] * watched
-    base_typ = COSTS["review_typical"] + COSTS["vision"] + watch_typ
-    base_worst = COSTS["review_worst"] + COSTS["vision_worst"] + watch_worst
+    watched = watch_reads(hours)
+    base_typ = COSTS["review_typical"] + COSTS["vision"] + watch_cost(hours, False) + COSTS["writer_typical"]
+    base_worst = COSTS["review_worst"] + COSTS["vision_worst"] + watch_cost(hours, True) + COSTS["writer_worst"]
     short = short_deep(setup)
     deep_typ = COSTS["deep_short"] if short else COSTS["deep_typical"]
     deep_worst = COSTS["deep_short"] * 1.25 if short else COSTS["deep_worst"]
@@ -81,7 +91,7 @@ def estimate(setup: dict) -> dict:
             "typical": round(typical), "worst": round(worst),
             "per_team": per_team, "min_fee": 0, "revenue": round(revenue),
             "profit_worst": round(revenue - worst), "profit_typical": round(revenue - typical), "short_saving": round(saving),
-            "lines": [("Every team: watching, testing and the full report", round(teams * base_worst * COSTS["safety"]),
+            "lines": [("Every team: watching, testing, the full report and the judges' explanation", round(teams * base_worst * COSTS["safety"]),
                        f"{teams} teams × ₹{base_worst:.2f}"),
                       ("Ranking every team", round(teams * COSTS["rank_per_team_worst"] * COSTS["safety"]),
                        f"{teams} short reports read"),
@@ -96,12 +106,13 @@ def cost_table(watched_hours: float) -> list[tuple[str, str, str]]:
     return [("Reading a team's code and writing its full report", "DeepSeek (Haiku if it fails)",
              f"₹{c['review_typical']:.2f} a team (up to ₹{c['review_worst']:.2f})"),
             ("Looking at the team's live site on a computer and a phone", "Haiku", f"₹{c['vision']:.2f} a team"),
-            ("Reading new commits every 30 minutes during the event", "DeepSeek",
-             f"₹{c['watch_per_call']:.2f} a check; about ₹{c['watch_per_call'] * c['watch_calls_per_hour'] * watched_hours:.2f} "
-             f"a team here (counted for at most {c['watch_hours_cap']} hours)"),
+            ("Reading a team's new commits during the event, at most once an hour", "DeepSeek",
+             f"₹{c['watch_per_call']:.2f} a read (up to ₹{c['watch_per_call_worst']:.2f}); at most {c['watch_reads_max']} reads a team, "
+             f"however long the event"),
+            ("Writing the explanation judges read", "Haiku", f"₹{c['writer_typical']:.2f} a team (up to ₹{c['writer_worst']:.2f})"),
             ("Ranking every team from its short report", "Sonnet", f"₹{c['rank_per_team']:.2f} a team"),
             ("The deep review: a closer look at a top team, every check verified, a five-minute brief", "Sonnet",
-             f"₹{c['deep_typical']:.0f} a team (measured ₹14.80-27.40)"),
+             f"₹{c['deep_typical']:.0f} a team (measured ₹14.70-34.10)"),
             ("Optional: a shorter deep review that checks the first report instead of rewriting it", "Sonnet",
              f"₹{c['deep_short']:.0f} a team (not used unless chosen)")]
 
@@ -128,7 +139,7 @@ def team_plan(setup: dict, price: int | None = None, deep: int | None = None) ->
     e = setup["event"]
     fewest, most = teams_range(setup)
     hours = ev.hours_between(e.get("starts_at", ""), e.get("ends_at", ""))
-    watched = min(hours, c["watch_hours_cap"])
+    watched = watch_reads(hours)
     n_deep = deep if deep is not None else deep_count(setup, most)
     short = short_deep(setup)
     deep_typ = c["deep_short"] if short else c["deep_typical"]
@@ -136,9 +147,10 @@ def team_plan(setup: dict, price: int | None = None, deep: int | None = None) ->
     own = [  # what each team costs by itself: (what, typical ₹, worst ₹, how)
         ("Reading its code and writing its report", c["review_typical"], c["review_worst"], "DeepSeek; Haiku if it fails"),
         ("Opening its live site on a computer and a phone", c["vision"], c["vision_worst"], "Haiku reads the screenshots"),
-        ("Reading its new commits during the event", c["watch_per_call"] * c["watch_calls_per_hour"] * watched,
-         c["watch_per_call"] * c["watch_calls_per_hour_worst"] * watched, f"every 30 minutes for {round(watched)} hours"),
+        ("Reading its new commits during the event", watch_cost(hours, False), watch_cost(hours, True),
+         f"at most {round(watched)} reads, an hour or more apart"),
         ("Its part in ranking every team", c["rank_per_team"], c["rank_per_team_worst"], "Sonnet ranks all teams together"),
+        ("The explanation its judges read", c["writer_typical"], c["writer_worst"], "Haiku writes it after the ranking"),
     ]
     own_typ = sum(x[1] for x in own)
     own_worst = sum(x[2] for x in own)

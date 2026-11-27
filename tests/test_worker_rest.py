@@ -77,3 +77,16 @@ def test_the_keep_awake_page_never_opens_the_database(app, client, monkeypatch):
     assert client.get("/static/arbiter.css").status_code == 200
     assert not opened
     assert client.get("/healthz").get_json() == {"ok": True} and opened         # the health check does use it
+
+
+def test_commit_reading_is_capped_however_long_the_event():
+    """27 Nov: the AI reads a team's commits at most 48 times, an hour or more apart, so a 7-day event costs no more than 2 days."""
+    from datetime import timedelta
+    from arbiter import clock, engine
+    assert engine.watch_gap_min(24) == 60 and engine.watch_gap_min(168) == 210          # 7 days: every 3.5 hours
+    assert engine.watch_read_due({}, 24)                                                # first read: at once
+    just = (clock.utcnow() - timedelta(minutes=30)).isoformat(timespec="seconds")
+    hour = (clock.utcnow() - timedelta(minutes=61)).isoformat(timespec="seconds")
+    assert not engine.watch_read_due({"reads": 3, "read_at": just}, 24)                # 30 minutes later: wait
+    assert engine.watch_read_due({"reads": 3, "read_at": hour}, 24)
+    assert not engine.watch_read_due({"reads": 48, "read_at": hour}, 24)              # the 48 reads are used up

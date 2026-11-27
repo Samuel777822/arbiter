@@ -19,7 +19,8 @@ def test_a_long_event_no_longer_inflates_the_price():
     est = quote.estimate(setup(10, 3201, deep=9))
     assert est["watched_hours"] == 48
     base_line = est["lines"][0]
-    assert base_line[1] / 10 < 10                                              # every team's own work: under ₹10 a team
+    assert base_line[1] / 10 == 26.4                     # every team's own work at worst, +20% safety: (3 + 0.2 + 48 reads × 0.35 + 2) × 1.2
+    assert quote.estimate(setup(10, 24, deep=9))["lines"][0][1] < base_line[1]          # a long event costs no more than 48 reads
     assert est["lines"][2][2] == "9 teams × ₹35"                              # the deep reviews are the real cost, shown
     assert est["per_team"] < 100
 
@@ -27,8 +28,8 @@ def test_a_long_event_no_longer_inflates_the_price():
 def test_200_teams_with_the_top_25_deep_reviewed():
     est = quote.estimate(setup(200, 24, deep=25))
     assert est["shortlist"] == 25
-    assert 1000 <= est["typical"] <= 1200                                     # 200 × ~₹2.3 + 25 × ₹25
-    assert est["per_team"] == 40 and est["revenue"] == 8000 and est["profit_worst"] > 5000
+    assert est["typical"] == 1335                                             # 200 × ₹3.55 (with the writer) + 25 × ₹25
+    assert est["per_team"] == 40 and est["revenue"] == 8000 and est["profit_worst"] > 3000
     bigger = quote.estimate(setup(200, 24, deep=50))
     assert bigger["typical"] - est["typical"] == 25 * 25                       # each extra deep review is charged ~₹25
     assert bigger["shortlist"] == 50                                           # never shrunk
@@ -39,8 +40,10 @@ def test_the_cost_table_is_in_plain_words_with_the_measured_numbers():
     whats = " ".join(row[0] for row in table)
     assert "Reading a team's code" in whats and "live site" in whats and "Ranking every team" in whats and "deep review" in whats
     deep = next(row for row in table if row[0].startswith("The deep review"))
-    assert "₹25" in deep[2] and "14.80-27.40" in deep[2]
+    assert "₹25" in deep[2] and "14.70-34.10" in deep[2]
     assert any("not used unless chosen" in row[2] for row in table)
+    assert any(row[0] == "Writing the explanation judges read" and "₹0.75" in row[2] for row in table)
+    assert any("at most 48 reads a team" in row[2] for row in table)
 
 
 def test_the_shorter_deep_review_is_an_option_with_its_saving_and_off_by_default():
@@ -95,12 +98,13 @@ def test_a_shorter_deep_review_keeps_the_rest_of_the_first_report(app, monkeypat
 
 
 def test_the_price_is_the_worst_cost_per_team_at_the_fewest_teams_plus_20_percent():
-    """27 Nov: teams pay. 10 teams, 5 deep reviews, 10 hours: one team costs ₹3.20 itself at worst, plus 5 × ₹35 deep reviews
-    shared by 10 teams (₹17.50): ₹20.70. With 20% profit ₹24.84, rounded up to ₹25; our floor makes it ₹40."""
+    """27 Nov: teams pay. 10 teams, 5 deep reviews, 10 hours: one team costs ₹9.00 itself at worst (report ₹3, screenshots
+    ₹0.20, 10 commit reads × ₹0.35, ranking ₹0.30, the judges' explanation ₹2), plus 5 × ₹35 deep reviews shared by 10 teams
+    (₹17.50): ₹26.50. With 20% profit ₹31.80, rounded up to ₹35; our floor makes it ₹40."""
     s = {"event": {"expected_teams_min": 10, "expected_teams_max": 10, "starts_at": "2026-11-27T13:00", "ends_at": "2026-11-27T23:00",
                    "max_deep_reviews": 5}, "prizes": [{"places": 3, "kind": "winner"}], "settings": {}}
     p = quote.team_plan(s)
-    assert (p["cost_worst"], p["exact"], p["from_costs"], p["suggested"]) == (20.7, 24.84, 25, 40)
+    assert (p["cost_worst"], p["exact"], p["from_costs"], p["suggested"]) == (26.5, 31.8, 35, 40)
     assert p["scenarios"][0]["collect"] == 400 and p["scenarios"][0]["margin_worst"] >= 20
     few = quote.team_plan({**s, "event": {**s["event"], "expected_teams_min": 4, "expected_teams_max": 40}})
     assert few["deep_share_worst"] == round(4 * 35 / 4, 2)                   # only 4 teams join: they carry the 4 deep reviews

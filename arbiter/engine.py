@@ -24,7 +24,10 @@ DEEP_CODE_CHARS = 420_000            # the most code a deep review may ever see 
 DEEP_PROMPT_TOKENS = 100_000         # 27 Nov: the WHOLE deep-review prompt (rules, facts, first report and code) stays near this.
                                      # GateHub's was 189K tokens and cost ₹53; at 100K a deep review costs about ₹29.
 CHARS_PER_TOKEN = 3.0                # careful: code and minified text pack more tokens per character than prose
-WATCH_EVERY_MIN = 30
+WATCH_EVERY_MIN = 30                 # GitHub is asked for new commits this often (free)
+WATCH_AI_MAX = 48                    # 27 Nov: the AI reads a team's new commits at most this many times per event,
+WATCH_AI_GAP_MIN = 60                # and at least an hour apart (longer for long events), so a 7-day event costs no more
+                                     # than a 2-day one. Commits in between wait for the next read; nothing is lost.
 JUDGING_GRACE_MIN = 10
 
 
@@ -237,6 +240,8 @@ def job_watch(db: DB, job: dict) -> None:
         return
     _store_commits(db, event, team, new)
     db.commit()                                                                   # never hold the database during GitHub calls
+    if not watch_read_due(notes, _hours(event)):
+        return                                    # the commits are saved; the AI reads them together at the next allowed read
     detail = []
     for c in new[:5]:
         try:
@@ -255,7 +260,21 @@ def job_watch(db: DB, job: dict) -> None:
     d = out["data"]
     log = (notes.get("log") or [])[-40:] + [{"at": now(), "progress": str(d.get("progress", ""))[:300]}]
     put_facts(db, team["id"], "watch", {"notes": str(d.get("notes", ""))[:1500], "last_sha": new[0]["sha"], "since": new[0]["date"],
-                                        "features": d.get("features", [])[:20], "concerns": d.get("concerns", [])[:10], "log": log})
+                                        "features": d.get("features", [])[:20], "concerns": d.get("concerns", [])[:10], "log": log,
+                                        "reads": int(notes.get("reads") or 0) + 1, "read_at": clock.utcnow().isoformat(timespec="seconds")})
+
+
+def watch_gap_min(hours: float) -> float:
+    """Minutes between two AI reads of a team's commits: an hour, or longer when the event is long, so the reads are spread
+    over the whole event and never exceed WATCH_AI_MAX."""
+    return max(WATCH_AI_GAP_MIN, hours * 60 / WATCH_AI_MAX)
+
+
+def watch_read_due(notes: dict, hours: float) -> bool:
+    if int(notes.get("reads") or 0) >= WATCH_AI_MAX:
+        return False
+    last = _parse_dt(notes.get("read_at") or "")
+    return not last or clock.utcnow() - last >= timedelta(minutes=watch_gap_min(hours))
 
 
 def _project_line(team):
