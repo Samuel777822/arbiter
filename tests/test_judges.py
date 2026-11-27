@@ -80,3 +80,31 @@ def test_only_this_events_judges_get_in(app, monkeypatch):
     sign_in(other_team_member, "lead1@college.edu")                    # in the event, but a student
     assert other_team_member.get(f"/judge/{slug}").status_code == 404
     assert other_team_member.get(f"/screens/{team['id']}/desktop").status_code == 404
+
+
+def test_judges_compare_two_teams_see_their_own_totals_and_go_on_to_the_next(app, monkeypatch):
+    """27 Nov: warnings in words (not '3 things to check'), compare two teams, 'Your scores so far', and a Next button."""
+    c, token, org, slug, judge, jtoken = judged_event(app, monkeypatch)
+    farm = one("SELECT * FROM teams WHERE project_name = 'FarmAssist'")
+    medi = one("SELECT * FROM teams WHERE project_name = 'MediQueue'")
+    d = DB()
+    rep = d.one("SELECT r.* FROM reports r WHERE r.team_id = ? ORDER BY created_at DESC LIMIT 1", (medi["id"],))
+    body = json.loads(rep["body"])
+    body["flags"] = [{"kind": "secrets", "detail": "A key is committed.", "severity": "warn"}]
+    d.run("UPDATE reports SET body = ? WHERE id = ?", (json.dumps(body), rep["id"]))
+    d.commit()
+    crit = d.all("SELECT * FROM criteria WHERE event_id = ?", (farm["event_id"],))
+    d.close()
+    room = judge.get(f"/judge/{slug}").get_data(as_text=True)
+    assert "A secret key in the code" in room and "things to check" not in room and "Your scores so far" not in room
+    assert "Changes the shared order that every judge and organizer sees" in room
+    form = {"csrf": jtoken, **{f"s_{x['id']}": "8" for x in crit}}
+    judge.post(f"/judge/{slug}/t/{farm['slug']}/score", data=form)
+    page = judge.get(f"/judge/{slug}/t/{farm['slug']}").get_data(as_text=True)
+    assert "Your scores for this team are saved." in page and "Next: CampusCarbon" in page
+    room = judge.get(f"/judge/{slug}").get_data(as_text=True)
+    assert "Your scores so far" in room and "<b>80</b>" in room
+    cmp = judge.get(f"/judge/{slug}/compare?a={farm['slug']}&b={medi['slug']}").get_data(as_text=True)
+    assert "Compare two teams" in cmp and "FarmAssist" in cmp and "MediQueue" in cmp and "Not scored yet" in cmp
+    assert "Arbiter <b>" in cmp and "you <b>8</b>" in cmp
+    assert app.test_client().get(f"/judge/{slug}/compare").status_code == 302                      # signed out: sign in first

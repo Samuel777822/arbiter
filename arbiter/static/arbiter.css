@@ -954,3 +954,25 @@ main .page-art.quiet{opacity:.32; width:min(620px, 46%)}
   .nav a{padding:6px 10px; font-size:13.5px}
   .hero{padding-top:8px} h1{font-size:34px}
 }
+
+/* ---- 27 Nov: judges compare, see their own scores, read warnings in words */
+.jr-move-why{margin:0 0 8px; white-space:normal; max-width:260px}
+.jr-move form{flex-wrap:wrap; white-space:normal; width:280px}
+.my-scores > summary{cursor:pointer} .my-table{width:100%; border-collapse:collapse; margin-top:12px; font-size:14px}
+.my-table th{text-align:left; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); padding:6px 8px; border-bottom:1px solid var(--line)}
+.my-table td{padding:8px; border-bottom:1px solid var(--hair)}
+.top-shots{margin:6px 0 20px}
+.cmp-pick{display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-bottom:18px} .cmp-pick .field{margin:0; min-width:220px; flex:1}
+.cmp{width:100%; border-collapse:separate; border-spacing:0; background:var(--card); border:1px solid var(--line); border-radius:16px; overflow:hidden; box-shadow:var(--shadow)}
+.cmp th,.cmp td{padding:12px 16px; vertical-align:top; border-bottom:1px solid var(--hair); font-size:14px; text-align:left}
+.cmp thead th{background:#FBF8F3} .cmp thead th h2{margin:0 0 4px; font-size:24px} .cmp thead th p{margin:0; font-weight:400; color:var(--ink-2)}
+.cmp th[scope=row]{width:22%; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); font-weight:600}
+.cmp td{width:39%} .cmp .big{font-family:var(--serif); font-size:30px; font-weight:600} .cmp ul{margin:0; padding-left:18px}
+.cmp .tone-good{color:var(--pass)} .cmp .tone-mixed{color:var(--partial)} .cmp .tone-bad{color:var(--fail)}
+.cmp .sec td,.cmp .sec th{background:#F7F2EA; font-weight:600; color:var(--ink)}
+@media (max-width:820px){ .cmp th[scope=row]{width:auto} .cmp th,.cmp td{padding:10px} }
+
+.top-shots{display:grid; grid-template-columns:2fr 1fr; gap:16px; align-items:start}
+.top-shots img{width:100%; max-height:300px; object-fit:cover; object-position:top; border-radius:12px; border:1px solid var(--line)}
+.top-shots .shot-mobile img{max-height:300px}
+@media (max-width:700px){ .top-shots{grid-template-columns:1fr 1fr} .top-shots img{max-height:220px} }

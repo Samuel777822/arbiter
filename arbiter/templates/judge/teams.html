@@ -14,8 +14,8 @@
 {% endif %}
 {% if rows %}
 <ul class="list">{% for t in rows %}
-  <li><a class="row" href="/judge/{{ event.slug }}/t/{{ t.slug }}"><span><b>{{ t.project_name or t.name }}</b> <span class="meta">· {{ t.name }}</span><br>
-    <span class="meta">{% if flags_only %}{% for f in t.flags %}{{ f.detail }}{{ ' · ' if not loop.last }}{% endfor %}{% else %}{{ t.summary }}{% endif %}</span></span>
+  <li><a class="row" href="/judge/{{ event.slug }}/t/{{ t.slug }}"><span><b>{{ t.project_name or t.name }}</b>{% if not t.same_name %} <span class="meta">· {{ t.name }}</span>{% endif %}<br>
+    <span class="meta">{% if flags_only %}{% for f in t.flags %}<b>{{ t.flag_labels[loop.index0] if loop.index0 < t.flag_labels|length else '' }}</b>{{ ': ' if loop.index0 < t.flag_labels|length }}{{ f.detail }}{{ ' · ' if not loop.last }}{% endfor %}{% else %}{{ t.summary }}{% endif %}</span></span>
     <span class="score"><b>{{ t.score if t.score is not none else '—' }}</b><small class="{{ 'done' if t.id in scored }}">{{ 'Scored' if t.id in scored else ('Deep review' if t.kind == 'deep' else '') }}</small></span></a></li>
 {% endfor %}</ul>
 {% else %}

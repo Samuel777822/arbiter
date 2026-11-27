@@ -264,6 +264,42 @@ def overview(db: DB, event: dict) -> dict:
     return {"teams": len(teams), "reviewed": reviewed, "picks": picks, "flagged": flagged, "ready": bool(settings.get("reports_ready"))}
 
 
+FLAG_WORDS = {"prior_code": "Code from before the event", "claim_mismatch": "A claim doesn't match the code",
+              "secrets": "A secret key in the code", "not_working": "Something doesn't work", "missing_repo": "No code found",
+              "plagiarism_risk": "May be copied", "prompt_injection": "Text aimed at the AI", "other": "Worth a look"}
+
+
+def flag_labels(flags: list[dict], skip_timing: bool = False) -> list[str]:
+    """The kinds of warning on a team, in a few words each, once each (27 Nov: '3 things to check' on every team told a judge
+    nothing). With skip_timing, the 'built before the event' warning is left out because it is already shown on its own."""
+    out = []
+    for f in flags:
+        kind = f.get("kind") or "other"
+        if skip_timing and kind == "prior_code":
+            continue
+        word = FLAG_WORDS.get(kind, FLAG_WORDS["other"])
+        if word not in out:
+            out.append(word)
+    return out
+
+
+def same_name(team: dict) -> bool:
+    """'GateHub · GateHub' or 'bible well · Bible Well': the team and project share a name, so show it once."""
+    a, b = (team.get("project_name") or "").replace(" ", "").lower(), (team.get("name") or "").replace(" ", "").lower()
+    return not a or a == b
+
+
+def judge_totals(db: DB, event: dict, email: str) -> dict:
+    """{team_id: this judge's own total out of 100} for every team they scored, weighted by the organizer's criteria."""
+    weights = {c["id"]: c["weight"] for c in db.all("SELECT id, weight FROM criteria WHERE event_id = ?", (event["id"],))}
+    sums: dict = {}
+    for r in db.all("SELECT team_id, criterion_id, score FROM judge_scores WHERE event_id = ? AND judge_email = ?", (event["id"], email)):
+        w = weights.get(r["criterion_id"], 0)
+        got, total = sums.get(r["team_id"], (0.0, 0.0))
+        sums[r["team_id"]] = (got + r["score"] * w, total + w)
+    return {tid: round(10 * got / total) for tid, (got, total) in sums.items() if total}
+
+
 def all_teams(db: DB, event: dict, q: str = "") -> list[dict]:
     rows = []
     for t in db.all("SELECT * FROM teams WHERE event_id = ? AND status = 'active' ORDER BY name", (event["id"],)):
@@ -271,8 +307,9 @@ def all_teams(db: DB, event: dict, q: str = "") -> list[dict]:
             continue
         rep = engine.latest_report(db, t["id"])
         data = (rep or {}).get("data") or {}
+        flags = [f for f in data.get("flags") or [] if f.get("severity") == "warn"]
         rows.append({**t, "score": (rep or {}).get("score"), "kind": (rep or {}).get("kind"), "summary": data.get("plain_summary", ""),
-                     "flags": [f for f in data.get("flags") or [] if f.get("severity") == "warn"]})
+                     "flags": flags, "flag_labels": flag_labels(flags), "same_name": same_name(t)})
     return sorted(rows, key=lambda r: -(r["score"] if r["score"] is not None else -1))
 
 
@@ -290,6 +327,7 @@ def room(db: DB, event: dict) -> dict:
         r["summary"] = ranking.summary_of(r["report"])
         r["breakdown"] = score_breakdown(setup, data) if r["report"] else None
         r["flags"] = [f for f in data.get("flags") or [] if isinstance(f, dict) and f.get("severity") == "warn"]
+        r["same_name"] = same_name(r["team"])
     lines = {}                                       # each team's one line from the writer, for the room's list
     for f in db.all("SELECT f.team_id, f.data FROM facts f JOIN teams tm ON tm.id = f.team_id WHERE tm.event_id = ? AND f.kind = 'story'",
                     (event["id"],)):
@@ -302,5 +340,6 @@ def room(db: DB, event: dict) -> dict:
             pass
     for r in t["all"]:
         r["one_line"], r["rule_break"] = lines.get(r["team"]["id"], ("", False))
+        r["flag_labels"] = flag_labels(r["flags"], skip_timing=r["rule_break"])
     t["total"] = len(t["all"])
     return t

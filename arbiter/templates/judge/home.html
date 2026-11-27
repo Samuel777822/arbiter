@@ -7,11 +7,11 @@
 <article class="jrow{{ ' done' if done }}{{ ' pick' if tier == 'pick' }}" id="team-{{ t.slug }}">
   <span class="jr-rank" title="Place {{ r.rank }}">{{ r.rank }}</span>
   <a class="jr-main" href="/judge/{{ event.slug }}/t/{{ t.slug }}">
-    <span class="jr-name"><b>{{ t.project_name or t.name }}</b>{% if t.project_name and t.project_name != t.name %}<span class="muted"> · {{ t.name }}</span>{% endif %}</span>
+    <span class="jr-name"><b>{{ t.project_name or t.name }}</b>{% if not r.same_name %}<span class="muted"> · {{ t.name }}</span>{% endif %}</span>
     <span class="jr-line">{{ r.one_line or r.summary or 'Arbiter is still writing this report.' }}</span>
     <span class="jr-tags">{% if tier == 'pick' %}<i class="tag-pick">Arbiter's pick</i>{% elif r.kind == 'deep' or tier == 'deep' %}<i class="tag-deep">Looked at closely</i>{% endif %}
       {% if r.rule_break %}<i class="jr-flag">Built before the event?</i>{% endif %}
-      {% if r.flags %}<i class="jr-flag">{{ r.flags|length }} thing{{ 's' if r.flags|length != 1 }} to check</i>{% endif %}
+      {% for w in r.flag_labels[:2] %}<i class="jr-flag">{{ w }}</i>{% endfor %}{% if r.flag_labels|length > 2 %}<i class="jr-flag">+{{ r.flag_labels|length - 2 }} more</i>{% endif %}
       {% if r.g and r.g.moved_by %}<i class="tag-soft">Moved by {{ r.g.moved_by.split('@')[0] }}</i>{% endif %}</span>
   </a>
   <span class="jr-score" title="Arbiter's score">{% if r.score is not none %}<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" class="ring-bg"/>
@@ -22,6 +22,7 @@
     {% if event.status not in ('results', 'closed') %}
     <details class="jr-move"><summary title="Change this team's place">Move</summary>
       <form method="post" action="/judge/{{ event.slug }}/move"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="team_id" value="{{ t.id }}">
+        <p class="small muted jr-move-why">Changes the shared order that every judge and organizer sees. Your name and the time are saved with it.</p>
         <label for="to-{{ t.slug }}">Move to place</label><input id="to-{{ t.slug }}" name="to" type="number" min="1" max="{{ room.total }}" value="{{ r.rank }}">
         <button class="btn quiet" type="submit">Move</button></form>
     </details>{% endif %}
@@ -66,7 +67,7 @@
     <div class="job-bar" role="progressbar" aria-valuemin="0" aria-valuemax="{{ room.total }}" aria-valuenow="{{ scored|length }}"><i style="width:{{ pct }}%"></i></div>
     {% if ns.next %}
     <a class="btn big" href="/judge/{{ event.slug }}/t/{{ ns.next.team.slug }}">{{ 'Start with' if not scored else 'Next:' }} {{ ns.next.team.project_name or ns.next.team.name }} →</a>
-    <p class="muted small">Place {{ ns.next.rank }} in Arbiter's ranking{% if o.flagged %} · {{ o.flagged }} team{{ 's' if o.flagged != 1 }} with something to check{% endif %}</p>
+    <p class="muted small">Place {{ ns.next.rank }} in Arbiter's ranking{% if o.flagged %} · <a href="/judge/{{ event.slug }}/flags">{{ o.flagged }} team{{ 's' if o.flagged != 1 }} with warnings</a>{% endif %}</p>
     {% else %}
     <p class="job-done">You've scored every team. Thank you.</p>
     <p class="muted small">You can still change a score: open any team below.</p>
@@ -80,6 +81,17 @@
 </section>
 {% endif %}
 
+{% if judge_mode and mine %}
+<details class="panel my-scores">
+  <summary><b>Your scores so far</b> <span class="muted small">{{ mine|length }} team{{ 's' if mine|length != 1 }}, your total out of 100 next to Arbiter's</span></summary>
+  <table class="my-table"><thead><tr><th>Team</th><th>Yours</th><th>Arbiter's</th></tr></thead><tbody>
+  {% for r in room.all|sort(attribute='team.name') if r.team.id in mine %}{% set m = mine[r.team.id] %}
+    <tr><td><a href="/judge/{{ event.slug }}/t/{{ r.team.slug }}">{{ r.team.project_name or r.team.name }}</a></td><td><b>{{ m }}</b></td>
+      <td>{{ r.score if r.score is not none else '—' }}{% if r.score is not none and (m - r.score)|abs >= 15 %} <span class="small muted">({{ 'you are higher' if m > r.score else 'you are lower' }})</span>{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+  <p class="small muted" style="margin:10px 0 0">Want two teams side by side? <a href="/judge/{{ event.slug }}/compare">Compare them →</a></p>
+</details>
+{% endif %}
 <div id="ranking">
 {% if room.picks %}
 <div class="tier-head"><h2>Arbiter's top {{ room.picks|length }}</h2><span class="muted small">the teams it would choose as winners</span></div>

@@ -5,7 +5,7 @@ import io
 
 from flask import abort, flash, g, redirect, render_template, request, send_file
 
-from .. import files, people, ranking, reports
+from .. import events as ev, files, people, ranking, reports
 from ..auth import login_required
 from ..db import new_id, now
 
@@ -40,7 +40,28 @@ def register(app):
     def judge_home(slug):
         event = room(slug)
         return render_template("judge/home.html", event=event, o=reports.overview(g.db, event), room=reports.room(g.db, event),
-                               scored=my_scored(event), tab="home")
+                               scored=my_scored(event), mine=reports.judge_totals(g.db, event, g.user["email"]), tab="home")
+
+    @app.get("/judge/<slug>/compare")
+    @login_required
+    def judge_compare(slug):
+        """Two teams side by side: what they are, Arbiter's six answers, every score (Arbiter's and yours), strengths and concerns."""
+        from .. import writer
+        event = room(slug)
+        teams = g.db.all("SELECT * FROM teams WHERE event_id = ? AND status = 'active' ORDER BY name", (event["id"],))
+        setup = ev.load(g.db, event)
+        mine = reports.judge_totals(g.db, event, g.user["email"])
+        picked = []
+        for key in ("a", "b"):
+            t = next((x for x in teams if x["slug"] == request.args.get(key, "")), None)
+            if t:
+                v = reports.team_view(g.db, event, t)
+                scores = {r["criterion_id"]: r["score"] for r in g.db.all(
+                    "SELECT criterion_id, score FROM judge_scores WHERE event_id = ? AND team_id = ? AND judge_email = ?",
+                    (event["id"], t["id"], g.user["email"]))}
+                picked.append({"team": t, "v": v, "s": writer.story_of(g.db, t["id"]), "mine": scores, "my_total": mine.get(t["id"])})
+        return render_template("judge/compare.html", event=event, teams=teams, picked=picked, criteria=setup["criteria"],
+                               a=request.args.get("a", ""), b=request.args.get("b", ""), tab="compare")
 
     @app.get("/judge/<slug>/teams")
     @login_required
@@ -64,7 +85,10 @@ def register(app):
         event = room(slug)
         team = team_in(event, team_slug)
         view = reports.team_view(g.db, event, team)
-        return render_template("judge/team.html", event=event, v=view, scored=team["id"] in my_scored(event), tab="team",
+        done = my_scored(event)
+        order = [r["team"] for r in ranking.tiers(g.db, event)["all"]]
+        nxt = next((t for t in order if t["id"] not in done and t["id"] != team["id"]), None)
+        return render_template("judge/team.html", event=event, v=view, scored=team["id"] in done, tab="team", next_team=nxt,
                                criteria=g.db.all("SELECT * FROM criteria WHERE event_id = ? ORDER BY position", (event["id"],)),
                                mine={r["criterion_id"]: r for r in g.db.all(
                                    "SELECT * FROM judge_scores WHERE event_id = ? AND team_id = ? AND judge_email = ?",

@@ -66,6 +66,7 @@
 <div class="tabs">
 <section class="tabpanel story" id="tab-overview" data-panel="overview">
   {% if s.verdict %}<p class="story-verdict">{{ s.verdict }}</p>{% elif v.r.plain_summary %}<p class="story-verdict">{{ v.r.plain_summary }}</p>{% endif %}
+  {% if v.shots %}<div class="story-shots top-shots">{% for vw in v.shots %}<figure class="shot-{{ vw }}"><a href="/screens/{{ t.id }}/{{ vw }}" target="_blank" rel="noopener" title="Open full size"><img src="/screens/{{ t.id }}/{{ vw }}" alt="Their live site on a {{ 'phone' if vw == 'mobile' else 'computer' }}" loading="lazy"></a><figcaption>Their live site on a {{ 'phone' if vw == 'mobile' else 'computer' }}, as Arbiter saw it</figcaption></figure>{% endfor %}</div>{% endif %}
   {% if s.what_it_is %}<h2>What they built</h2>{% for para in s.what_it_is %}{{ prose(para) }}{% endfor %}{% endif %}
   {% if s.strengths or s.concerns %}
   <div class="story-two">
@@ -183,6 +184,11 @@
   </div>
   {% if event.status not in ('results', 'closed') %}<button class="btn big" type="submit">{{ 'Update my scores' if scored else 'Save my scores' }}</button>{% endif %}
 </form>
+{% if scored %}<div class="panel next-team">
+  <p><b>Your scores for this team are saved.</b> You can still change them until the results are out.</p>
+  {% if next_team %}<a class="btn big" href="/judge/{{ event.slug }}/t/{{ next_team.slug }}">Next: {{ next_team.project_name or next_team.name }} →</a>
+  {% else %}<a class="btn big" href="/judge/{{ event.slug }}">You've scored every team. Back to the ranking</a>{% endif %}
+</div>{% endif %}
 {% endif %}
 
 
