@@ -68,6 +68,7 @@ def worker_thread(index: int, stop: threading.Event, idle: float = 2.0, ticks: b
         while not stop.is_set():
             try:
                 if not pace.awake():
+                    db.rollback()                                # never sit "in a transaction": that keeps the database awake
                     if index != 0:
                         stop.wait(idle)                          # no database calls while resting
                         continue

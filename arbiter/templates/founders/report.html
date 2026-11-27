@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Run report · {{ event.name }}{% endblock %}
+{% block subtitle %}founders' console{% endblock %}
+{% block nav %}{% set ftab = "events" %}{% include "founders/_nav.html" %}{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">Run report · {{ event.org_name }}</div>
+  <h1>{{ event.name }}</h1>
+  <p class="lede">Every AI call Arbiter made for this hackathon: for which team, why, how long it took and what it cost, next to
+    what the organizer pays. <a href="/founders/events/{{ event.id }}/report.csv">Download every call as a spreadsheet</a> ·
+    <a href="/progress/{{ event.slug }}">Live progress board</a></p>
+</div>
+
+<div class="panel">
+  <div class="pb-counts" style="display:flex; flex-wrap:wrap; gap:28px">
+    <div><b class="big-num">{{ r.team_count }}</b><span class="small muted">teams · {{ r.deep_count }} deep reviews</span></div>
+    <div><b class="big-num">{{ r.spent|rupees }}</b><span class="small muted">AI spent ({{ r.calls }} calls{% if r.failed_calls %}, {{ r.failed_calls }} failed{% endif %})</span></div>
+    <div><b class="big-num">₹{{ '%.2f'|format(r.per_team) }}</b><span class="small muted">AI per team</span></div>
+    <div><b class="big-num">{{ r.revenue|rupees if r.revenue else '—' }}</b><span class="small muted">organizer pays{% if r.price %} (₹{{ r.price|int }}/team){% endif %}</span></div>
+    <div><b class="big-num" style="color:{{ 'var(--pass)' if (r.margin or 0) >= 0 else 'var(--fail)' }}">{{ r.margin|rupees if r.margin is not none else '—' }}</b><span class="small muted">left after AI</span></div>
+    <div><b class="big-num">{% if r.wall_s %}{{ (r.wall_s // 60)|int }}m {{ (r.wall_s % 60)|int }}s{% else %}—{% endif %}</b><span class="small muted">from "start judging" to the last step</span></div>
+  </div>
+</div>
+
+<div class="panel table-wrap"><h2>Where the money went</h2>
+  <table class="plain"><thead><tr><th>What</th><th>Model</th><th>Calls</th><th>Tokens in / out</th><th>Time per call</th><th>Spent</th></tr></thead><tbody>
+  {% for s in r.steps %}<tr><td class="small"><b>{{ s.what }}</b>{% if s.failed %}<br><span style="color:var(--fail)">{{ s.failed }} failed</span>{% endif %}</td>
+    <td class="small">{{ s.models }}</td><td class="small">{{ s.calls }}</td><td class="small">{{ '{:,}'.format(s.tokens_in) }} / {{ '{:,}'.format(s.tokens_out) }}</td>
+    <td class="small">{% if s.median_s is not none %}typical {{ s.median_s }}s, longest {{ s.max_s }}s{% else %}—{% endif %}</td>
+    <td class="small">₹{{ '%.2f'|format(s.rupees) }}</td></tr>{% endfor %}
+  </tbody></table></div>
+
+<div class="grid2">
+<div class="panel table-wrap"><h2>Each team</h2>
+  <table class="plain"><thead><tr><th>Team</th><th>Score</th><th>AI cost</th></tr></thead><tbody>
+  {% for t in r.teams %}<tr><td class="small"><b>{{ t.name }}</b>{% if t.deep %} <span class="pill ok">deep review</span>{% endif %}<br><span class="muted">{{ t.repo|replace('https://github.com/', '') }}</span></td>
+    <td class="small">{{ t.score if t.score is not none else '—' }}</td><td class="small">₹{{ '%.2f'|format(t.rupees) }}</td></tr>{% endfor %}
+  </tbody></table></div>
+<div class="panel table-wrap"><h2>How long each step took</h2>
+  <table class="plain"><thead><tr><th>Step</th><th>Done</th><th>Typical</th><th>Longest</th></tr></thead><tbody>
+  {% for k in r.kinds %}<tr><td class="small">{{ k.kind }}{% if k.failed %} <span style="color:var(--fail)">{{ k.failed }} failed</span>{% endif %}</td>
+    <td class="small">{{ k.done }}</td><td class="small">{{ k.median_s if k.median_s is not none else '—' }}s</td><td class="small">{{ k.max_s if k.max_s is not none else '—' }}s</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+
+<div class="panel table-wrap"><h2>Every AI call</h2>
+  <table class="plain"><thead><tr><th>When (UTC)</th><th>Team</th><th>Why</th><th>Model</th><th>Tokens</th><th>Seconds</th><th>Cost</th></tr></thead><tbody>
+  {% for c in r.runs %}<tr><td class="small">{{ c.started_at[11:19] }}</td><td class="small">{{ c.team }}</td>
+    <td class="small">{{ c.step }}{% if c.status != 'ok' %} <span style="color:var(--fail)">{{ c.status }}</span>{% endif %}</td>
+    <td class="small">{{ c.model }}</td><td class="small">{{ c.tokens_in }} / {{ c.tokens_out }}</td>
+    <td class="small">{{ '%.0f'|format(c.seconds) if c.seconds is not none else '—' }}</td><td class="small">₹{{ '%.2f'|format(c.rupees) }}</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endblock %}

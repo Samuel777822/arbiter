@@ -70,6 +70,48 @@ def create_team(db: DB, event: dict, user: dict, *, name: str, github_username: 
     return team
 
 
+def add_teams_by_organizer(db: DB, event: dict, organizer: dict, text: str) -> tuple[list[str], list[str]]:
+    """27 Nov: organizers who collected entries elsewhere (Devfolio, a Google Form) add teams themselves, one per line:
+    'Team name, https://github.com/owner/repo, https://live-site (optional)'. Each is entered as submitted for every round.
+    Returns (added team names, problems)."""
+    if event["status"] not in OPEN_STATUSES:
+        return [], ["Teams can be added while the hackathon is open or running."]
+    added, problems = [], []
+    phases = db.all("SELECT * FROM phases WHERE event_id = ? ORDER BY position", (event["id"],))
+    for n, line in enumerate((text or "").splitlines()[:300], 1):
+        parts = [p.strip() for p in re.split(r"[,\t|]", line) if p.strip()]
+        if not parts:
+            continue
+        repo = next((p for p in parts if parse_repo(p)), "")
+        live = next((p for p in parts if URL_RE.match(p) and not parse_repo(p)), "")
+        name = next((p for p in parts if p not in (repo, live)), "")
+        if not repo:
+            problems.append(f"Line {n}: no GitHub repository link (like https://github.com/owner/project).")
+            continue
+        owner, project = parse_repo(repo)
+        name = (name or project)[:60]
+        if db.one("SELECT 1 AS x FROM teams WHERE event_id = ? AND (lower(name) = lower(?) OR repo_url = ?)", (event["id"], name, repo)):
+            problems.append(f"Line {n}: {name} is already here.")
+            continue
+        base = slugify(name, "team")
+        slug, k = base, 2
+        while db.one("SELECT 1 AS x FROM teams WHERE event_id = ? AND slug = ?", (event["id"], slug)):
+            slug, k = f"{base}-{k}", k + 1
+        code = short_code(6)
+        while db.one("SELECT 1 AS x FROM teams WHERE invite_code = ?", (code,)):
+            code = short_code(6)
+        team = db.insert("teams", {"id": new_id(), "event_id": event["id"], "name": name, "slug": slug, "invite_code": code,
+                                   "paid_status": "organizer", "created_by": organizer["id"], "created_at": now()})
+        db.update("teams", {"id": team["id"]}, {"project_name": project.replace("-", " ").replace("_", " ")[:80], "repo_url": repo,
+                                               "live_url": live})
+        for phase in phases:
+            sub = submission(db, team, phase)
+            db.update("submissions", {"id": sub["id"]}, {"status": "submitted", "submitted_at": now()})
+        db.audit("team_added_by_organizer", organizer["email"], org_id=event["org_id"], event_id=event["id"], team=name, repo=repo)
+        added.append(name)
+    return added, problems
+
+
 def join_team(db: DB, event: dict, user: dict, code: str, github_username: str = "") -> dict:
     if event["status"] not in OPEN_STATUSES:
         raise ValueError("This hackathon is not open for teams yet.")

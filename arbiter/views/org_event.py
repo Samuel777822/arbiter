@@ -73,6 +73,18 @@ def register(app):
         return render_template("org/teams.html", org=org, event=event, rows=rows, progress=progress, tab="teams",
                                ready=bool(json.loads(event["settings"] or "{}").get("reports_ready")))
 
+    @app.post("/org/<slug>/e/<event_slug>/teams/add")
+    @login_required
+    def org_add_teams(slug, event_slug):
+        org, event = mine(slug, event_slug)
+        from .. import teams as tm
+        added, problems = tm.add_teams_by_organizer(g.db, event, g.user, request.form.get("lines", ""))
+        if added:
+            flash(f"Added {len(added)} team{'s' if len(added) != 1 else ''}: {', '.join(added)}.")
+        for p in problems[:20]:
+            flash(p)
+        return redirect(f"/org/{slug}/e/{event_slug}/teams")
+
     @app.get("/org/<slug>/e/<event_slug>/t/<team_slug>")
     @login_required
     def org_team(slug, event_slug, team_slug):

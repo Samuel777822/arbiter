@@ -112,7 +112,8 @@ def parse_judges(text: str) -> list[dict]:
 
 
 def request_organization(db: DB, user: dict, *, name: str, kind: str, website: str = "", city: str = "",
-                         contact_phone: str = "", about: str = "", judges: list[dict] | None = None) -> dict:
+                         contact_phone: str = "", about: str = "", judges: list[dict] | None = None,
+                         contact_name: str = "", contact_role: str = "") -> dict:
     """An organizer asks to join Arbiter. The organization waits for a founder's approval; its creator becomes the owner."""
     base = slugify(name, "org")
     slug, n = base, 2
@@ -120,13 +121,15 @@ def request_organization(db: DB, user: dict, *, name: str, kind: str, website: s
         slug, n = f"{base}-{n}", n + 1
     org = db.insert("organizations", {
         "id": new_id(), "name": name.strip()[:120], "slug": slug, "kind": kind if kind in ORG_KINDS else "other",
-        "website": website.strip()[:300], "city": city.strip()[:80], "contact_name": user.get("name", ""),
+        "website": website.strip()[:300], "city": city.strip()[:80], "contact_name": (contact_name or user.get("name", "")).strip()[:120],
+        "contact_role": contact_role.strip()[:120],
         "contact_email": user["email"], "contact_phone": contact_phone.strip()[:30], "about": about.strip()[:2000],
         "status": "pending", "created_by": user["id"], "created_at": now(), "approved_by": "", "approved_at": ""})
     db.insert("org_members", {"org_id": org["id"], "user_id": user["id"], "role": "owner", "added_by": user["id"], "created_at": now()})
     db.audit("org_requested", user["email"], org_id=org["id"], name=org["name"])
     for j in judges or []:                                   # the organization's judges come with it
-        add_org_judge(db, org, j["email"], name=j.get("name", ""), expertise=j.get("expertise", ""), added_by=user["email"])
+        add_org_judge(db, org, j["email"], name=j.get("name", ""), expertise=j.get("expertise", ""), added_by=user["email"],
+                      title=j.get("title", ""), affiliation=j.get("affiliation", ""), linkedin=j.get("linkedin", ""))
     from . import mail
     for founder in sorted(founder_emails()):
         mail.send(db, founder, f"New organizer waiting: {org['name']}",
@@ -256,13 +259,15 @@ def invite_co_organizer(db: DB, org: dict, email: str, invited_by: dict) -> str:
 
 
 def add_org_judge(db: DB, org: dict, email: str, *, name: str = "", expertise: str = "", affiliation: str = "",
-                  phone: str = "", added_by: str = "") -> bool:
+                  phone: str = "", added_by: str = "", title: str = "", linkedin: str = "") -> bool:
     """Add a judge to the organization's judge list. False if they are already on it."""
     email = email.strip().lower()
     if db.one("SELECT 1 AS x FROM org_judges WHERE org_id = ? AND email = ?", (org["id"], email)):
         return False
     db.insert("org_judges", {"org_id": org["id"], "email": email, "name": name.strip()[:120], "expertise": expertise.strip()[:200],
                              "affiliation": affiliation.strip()[:120], "phone": phone.strip()[:30], "added_by": added_by,
+                             "title": title.strip()[:160],
+                             "linkedin": linkedin.strip()[:300] if linkedin.strip().startswith("https://") else "",
                              "created_at": now()})
     db.audit("judge_added", added_by, org_id=org["id"], email=email)
     return True

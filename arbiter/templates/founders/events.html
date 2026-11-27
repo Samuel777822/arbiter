@@ -14,7 +14,8 @@
   <thead><tr><th>Hackathon</th><th>Status</th><th>Teams</th><th>AI spent / budget</th><th>Engine</th><th></th></tr></thead>
   <tbody>{% for e in rows %}{% set pct = (100 * e.ai_spent_paise / e.ai_budget_paise)|round|int if e.ai_budget_paise else 0 %}
   <tr>
-    <td><b>{{ e.name }}</b><br><span class="small muted">{{ e.org_name }}</span></td>
+    <td><b>{{ e.name }}</b><br><span class="small muted">{{ e.org_name }}</span><br>
+      <a class="small" href="/founders/events/{{ e.id }}/report">Run report →</a> · <a class="small" href="/progress/{{ e.slug }}">Progress</a></td>
     <td class="small">{{ e.status|replace('_', ' ')|capitalize }}</td>
     <td class="small">{{ e.teams }}</td>
     <td class="small">{{ (e.ai_spent_paise / 100)|rupees }} / {{ (e.ai_budget_paise / 100)|rupees if e.ai_budget_paise else '—' }}

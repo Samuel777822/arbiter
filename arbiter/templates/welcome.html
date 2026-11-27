@@ -38,19 +38,8 @@
   <div class="panel" id="organize">
     <h3>I'm organizing <small>sign up</small></h3>
     <p class="hint">Register your organization and its judges. We approve new organizers by hand, usually within a few hours.</p>
-    <form method="post" action="/organizations">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <div class="field"><label for="oname">Organization name</label><input id="oname" name="name" type="text" required maxlength="120" placeholder="e.g. BMSCE Coding Club"></div>
-      <div class="field"><label for="kind">It is a</label><select id="kind" name="kind">
-        {% for k in kinds %}<option value="{{ k }}">{{ {'college':'College or university','company':'Company','community':'Community or club','government':'Government body','other':'Something else'}[k] }}</option>{% endfor %}
-      </select></div>
-      <div class="field"><label for="city">City</label><input id="city" name="city" type="text" maxlength="80"></div>
-      <div class="field"><label for="phone">Your WhatsApp number</label><input id="phone" name="phone" type="tel" maxlength="30" placeholder="+91 …"></div>
-      <div class="field"><label for="judges">Your judges</label><textarea id="judges" name="judges" required placeholder="One per line: name, email, expertise&#10;Asha Rao, asha@example.com, AI/ML&#10;Vikram N, vikram@example.com, web"></textarea>
-        <small>At least one. They sign in with these emails. You can add or remove judges later.</small></div>
-      <div class="field"><label for="website">Website (optional)</label><input id="website" name="website" type="url" maxlength="300" placeholder="https://"></div>
-      <button class="btn" type="submit">Register my organization</button>
-    </form>
+    <ul class="small muted plain-ticks"><li>Your organization and you</li><li>Each judge: name, email, qualification</li><li>Then set up your hackathon</li></ul>
+    <a class="btn" href="/organize">Register your organization →</a>
   </div>
 </div>
 {% endblock %}

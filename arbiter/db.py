@@ -8,6 +8,7 @@ import os
 import re
 import secrets
 import sqlite3
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -42,12 +43,27 @@ def is_postgres() -> bool:
     return database_url().startswith(("postgres://", "postgresql://"))
 
 
+_POOL = None
+_POOL_LOCK = threading.Lock()
+
+
+def pool():
+    """PostgreSQL connections, kept open and reused (27 Nov: opening a new one to Neon for every page took ~2 seconds).
+    Idle ones close after 4 minutes, so the free database can still go to sleep after its 5 quiet minutes."""
+    global _POOL
+    with _POOL_LOCK:
+        if _POOL is None:
+            from psycopg.rows import dict_row
+            from psycopg_pool import ConnectionPool
+            _POOL = ConnectionPool(database_url(), min_size=0, max_size=int(os.getenv("ARBITER_DB_POOL", "24")), max_idle=240,
+                                   kwargs={"row_factory": dict_row, "connect_timeout": 10, "prepare_threshold": None},
+                                   check=ConnectionPool.check_connection, open=True, name="arbiter")
+        return _POOL
+
+
 def connect():
     if is_postgres():
-        import psycopg                                  # only needed on the server
-        from psycopg.rows import dict_row
-        return psycopg.connect(database_url(), row_factory=dict_row, connect_timeout=10,
-                               prepare_threshold=None)   # safe behind Neon's connection pooler too
+        return pool().getconn()
     if os.getenv("APP_ENV", "development").lower() == "production":
         raise RuntimeError("DATABASE_URL must point to PostgreSQL in production")
     conn = sqlite3.connect(os.getenv("ARBITER_DB_PATH", "arbiter.db"), timeout=60, check_same_thread=False)
@@ -69,6 +85,7 @@ class DB:
 
     def __init__(self, conn=None):
         self.conn = conn or connect()
+        self._closed = False
 
     def run(self, sql: str, params=()):
         return self.conn.execute(_sql(self.conn, sql), tuple(params))
@@ -112,15 +129,29 @@ class DB:
     def rollback(self):
         self.conn.rollback()
 
+    def __del__(self):
+        """A handle dropped without close() still hands its connection back, so the pool can never run dry."""
+        if not getattr(self, "_closed", True):
+            self.close()
+
     def close(self):
+        if getattr(self, "_closed", False):
+            return
+        self._closed = True
         try:
-            self.conn.close()
+            if is_postgres() and _POOL is not None and not isinstance(self.conn, sqlite3.Connection):
+                _POOL.putconn(self.conn)                 # back to the pool (rolled back there), ready for the next page
+            else:
+                self.conn.close()
         except Exception:
             pass
 
 
 ADDED_COLUMNS = [
     ("jobs", "started_at", "TEXT NOT NULL DEFAULT ''"),     # when a worker took the job: measured step times for the ETA
+    ("org_judges", "title", "TEXT NOT NULL DEFAULT ''"),     # 27 Nov: a judge's qualification or title
+    ("org_judges", "linkedin", "TEXT NOT NULL DEFAULT ''"),
+    ("organizations", "contact_role", "TEXT NOT NULL DEFAULT ''"),
 ]
 
 

@@ -105,6 +105,31 @@ def register(app):
         from ..auth import dev_login_allowed
         return render_template("founders/events.html", rows=rows, by_model=by_model, test_controls=dev_login_allowed())
 
+    @app.get("/founders/events/<event_id>/report")
+    @founders_only
+    def founders_run_report(event_id):
+        """Every AI call for one hackathon: for which team, why, how long, what it cost, next to what the organizer pays."""
+        from .. import run_report
+        event = g.db.one("SELECT e.*, o.name AS org_name FROM events e JOIN organizations o ON o.id = e.org_id WHERE e.id = ?", (event_id,))
+        if not event:
+            abort(404)
+        return render_template("founders/report.html", event=event, r=run_report.build(g.db, event))
+
+    @app.get("/founders/events/<event_id>/report.csv")
+    @founders_only
+    def founders_run_report_csv(event_id):
+        import csv
+        import io
+        from flask import Response
+        from .. import run_report
+        event = g.db.one("SELECT * FROM events WHERE id = ?", (event_id,))
+        if not event:
+            abort(404)
+        buf = io.StringIO()
+        csv.writer(buf).writerows(run_report.csv_rows(run_report.build(g.db, event)))
+        return Response(buf.getvalue(), mimetype="text/csv",
+                        headers={"Content-Disposition": f"attachment; filename=arbiter-ai-calls-{event['slug']}.csv"})
+
     @app.post("/founders/events/<event_id>/end-now")
     @founders_only
     def founders_end_now(event_id):

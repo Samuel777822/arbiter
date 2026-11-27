@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block layout %}site{% endblock %}
+{% block title %}Register your organization · Arbiter{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0; padding-bottom:10px">
+  <div class="over">Host a hackathon</div>
+  <h1>Register your organization</h1>
+  <p class="lede">Three short parts: your organization, you, and your judges. We check every new organizer by hand, usually
+    within a few hours, then you set up your hackathon.</p>
+  <ol class="mini-steps" aria-label="Parts of this form"><li>Organization</li><li>You</li><li>Judges</li></ol>
+</div>
+
+<form class="org-form" method="post" action="/organizations" novalidate>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+
+  <section class="panel">
+    <div class="part"><span class="part-n">1</span><div><h2>Your organization</h2><p class="hint">The college, company or club that runs the hackathon.</p></div></div>
+    <div class="grid2 tight">
+      <div class="field"><label for="oname">Organization name <i class="req">*</i></label>
+        <input id="oname" name="name" type="text" required maxlength="120" placeholder="e.g. BMSCE Coding Club" value="{{ form.name or '' }}"></div>
+      <div class="field"><label for="kind">It is a</label><select id="kind" name="kind">
+        {% for k in kinds %}<option value="{{ k }}"{% if form.kind == k %} selected{% endif %}>{{ kind_labels[k] }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="city">City <i class="req">*</i></label>
+        <input id="city" name="city" type="text" required maxlength="80" placeholder="e.g. Bengaluru" value="{{ form.city or '' }}"></div>
+      <div class="field"><label for="website">Website <span class="muted">(optional)</span></label>
+        <input id="website" name="website" type="url" maxlength="300" placeholder="https://" value="{{ form.website or '' }}"></div>
+    </div>
+    <div class="field"><label for="about">About your hackathons <span class="muted">(optional)</span></label>
+      <textarea id="about" name="about" rows="3" maxlength="2000" placeholder="How often you run them, how many teams usually take part, anything we should know.">{{ form.about or '' }}</textarea></div>
+  </section>
+
+  <section class="panel">
+    <div class="part"><span class="part-n">2</span><div><h2>You</h2><p class="hint">The main organizer. We contact you about approval and your price.</p></div></div>
+    <div class="grid2 tight">
+      <div class="field"><label for="cname">Your full name <i class="req">*</i></label>
+        <input id="cname" name="contact_name" type="text" required maxlength="120" value="{{ form.contact_name or me.name or '' }}"></div>
+      <div class="field"><label for="crole">Your role <span class="muted">(optional)</span></label>
+        <input id="crole" name="contact_role" type="text" maxlength="120" placeholder="e.g. Faculty coordinator, Club lead" value="{{ form.contact_role or '' }}"></div>
+      <div class="field"><label for="phone">WhatsApp number <i class="req">*</i></label>
+        <input id="phone" name="phone" type="tel" required maxlength="30" placeholder="+91 98765 43210" value="{{ form.phone or '' }}"></div>
+      <div class="field"><label>Email</label><input type="email" value="{{ me.email }}" disabled><small>You signed in with this email.</small></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="part"><span class="part-n">3</span><div><h2>Your judges</h2><p class="hint">Judges sign in with Google using exactly
+      these emails, and their judging room opens. Add as many as you have; you can change them later.</p></div></div>
+    <div id="judges">
+      {% for j in judges %}
+      <fieldset class="judge-card" data-judge>
+        <legend>Judge <span data-n>{{ loop.index }}</span></legend>
+        <button type="button" class="judge-remove" data-remove aria-label="Remove this judge"{% if loop.length == 1 %} hidden{% endif %}>Remove</button>
+        <div class="grid2 tight">
+          <div class="field"><label>Full name <i class="req">*</i></label><input name="judge_name" type="text" required maxlength="120" value="{{ j.name }}" placeholder="e.g. Asha Rao"></div>
+          <div class="field"><label>Email <i class="req">*</i></label><input name="judge_email" type="email" required maxlength="200" value="{{ j.email }}" placeholder="asha@example.com"></div>
+          <div class="field"><label>Qualification or title <i class="req">*</i></label><input name="judge_title" type="text" required maxlength="160" value="{{ j.title }}" placeholder="e.g. Senior Engineer, PhD in ML, Professor"></div>
+          <div class="field"><label>Works at <span class="muted">(optional)</span></label><input name="judge_affiliation" type="text" maxlength="160" value="{{ j.affiliation }}" placeholder="Company or college"></div>
+          <div class="field"><label>Expertise <span class="muted">(optional)</span></label><input name="judge_expertise" type="text" maxlength="200" value="{{ j.expertise }}" placeholder="e.g. AI/ML, web, hardware, design"></div>
+          <div class="field"><label>LinkedIn <span class="muted">(optional)</span></label><input name="judge_linkedin" type="url" maxlength="300" value="{{ j.linkedin }}" placeholder="https://linkedin.com/in/…"></div>
+        </div>
+      </fieldset>
+      {% endfor %}
+    </div>
+    <button type="button" class="btn quiet add-judge" id="add-judge">＋ Add another judge</button>
+    <noscript><p class="small muted">To add more judges without JavaScript, <a href="/organize?judges={{ judges|length + 1 }}">add a judge box</a>.</p></noscript>
+  </section>
+
+  <div class="form-end">
+    <p class="small muted">By registering you agree to our <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>.</p>
+    <button class="btn big" type="submit">Register my organization →</button>
+  </div>
+</form>
+
+<script>
+(function () {
+  var box = document.getElementById("judges");
+  function renumber() {
+    var cards = box.querySelectorAll("[data-judge]");
+    cards.forEach(function (c, i) {
+      c.querySelector("[data-n]").textContent = i + 1;
+      c.querySelector("[data-remove]").hidden = cards.length === 1;
+    });
+  }
+  document.getElementById("add-judge").addEventListener("click", function () {
+    var first = box.querySelector("[data-judge]"), copy = first.cloneNode(true);
+    copy.querySelectorAll("input").forEach(function (i) { i.value = ""; });
+    box.appendChild(copy); renumber();
+    copy.querySelector("input").focus();
+  });
+  box.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-remove]");
+    if (b) { b.closest("[data-judge]").remove(); renumber(); }
+  });
+})();
+</script>
+{% endblock %}

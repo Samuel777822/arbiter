@@ -18,7 +18,7 @@
 <div class="hero" style="min-height:250px">
   <div class="over">{{ org.name }}</div>
   <h1>Your hackathons</h1>
-  <p class="lede">Here is everything you do as the organizer, in order. <span class="accent">The next step is marked.</span></p>
+  <p class="lede">Here is everything you do as the organizer, in order. <span class="accent">The next step is marked: press its button.</span></p>
 </div>
 {% set s1 = judges_count > 0 %}{% set s2 = cur is not none %}
 {% set s3 = (true if (cur and cur.status != 'draft') else false) %}{% set s4 = (true if (cur and cur.status in after) else false) %}
@@ -30,7 +30,8 @@
   <ol class="steps">
     <li class="{{ 'done' if s1 else ('next' if nxt == 0) }}"><span><b>Your judges</b><p>{{ judges_count }} on your list. They sign in with these emails and are added to every new hackathon.</p></span>
       <a class="act btn quiet" href="/org/{{ org.slug }}/judges">{{ 'See judges' if s1 else 'Add judges' }}</a></li>
-    <li class="{{ 'done' if s2 else ('next' if nxt == 1) }}"><span><b>Create a hackathon</b><p>{% if cur %}{{ cur.name }}{% else %}Give it a name at the bottom of this page.{% endif %}</p></span><span></span></li>
+    <li class="{{ 'done' if s2 else ('next' if nxt == 1) }}"><span><b>Create a hackathon</b><p>{% if cur %}{{ cur.name }}{% else %}Give it a name below.{% endif %}</p></span>
+      {% if not cur %}<a class="act btn" href="#new">Create one ↓</a>{% else %}<span></span>{% endif %}</li>
     <li class="{{ 'done' if s3 else ('next' if nxt == 2) }}"><span><b>Set it up</b><p>Ten short sections: dates, rounds, what teams submit, how it's judged, prizes. Sensible defaults are already in.</p></span>
       {% if cur %}<a class="act btn {{ '' if nxt == 2 else 'quiet' }}" href="{{ base }}/setup">{{ 'Continue setup' if nxt == 2 else 'Open setup' }}</a>{% endif %}</li>
     <li class="{{ 'done' if s4 else ('next' if nxt == 3) }}"><span><b>Get the price and accept it</b><p>{% if cur and cur.status == 'quote_requested' %}We are pricing it now; you'll get an email.
@@ -56,7 +57,7 @@
   {% endfor %}
 </ul>
 {% endif %}
-<div class="panel" style="max-width:560px">
+<div class="panel" style="max-width:560px" id="new">
   <h2>A new hackathon</h2>
   <p class="hint">Start with its name. Your judges are added to it automatically; you can change who judges in its setup.</p>
   <form method="post" action="/org/{{ org.slug }}/events">

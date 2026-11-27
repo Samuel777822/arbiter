@@ -4,12 +4,17 @@
   When it's done, ask for a price in the last section.{% endblock %}
 {% block section_body %}
 {% include "org/_share_code.html" %}
-<ul class="list">
+{% set ns = namespace(first=none) %}
+{% for key, label, hint in sections %}{% if ns.first is none and key != 'review' and missing[key] %}{% set ns.first = key %}{% endif %}{% endfor %}
+{% if ns.first is none and event.status == 'draft' %}{% set ns.first = 'review' %}{% endif %}
+{% set first_todo = ns.first %}
+<p class="tap-hint">Tap a section to open it. <b>Start with the one marked "Start here".</b></p>
+<ul class="list go">
   {% for key, label, hint in sections %}
-  <li><a class="row" href="/org/{{ org.slug }}/e/{{ event.slug }}/setup/{{ key }}">
+  <li><a class="row{{ ' next' if key == first_todo }}" href="/org/{{ org.slug }}/e/{{ event.slug }}/setup/{{ key }}">
     <span><b>{{ loop.index }}. {{ label }}</b><br><span class="meta">{% if key != 'review' and missing[key] %}Still needed: {{ missing[key]|join(', ') }}{% else %}{{ hint }}{% endif %}</span></span>
     {% if key == 'review' %}<span class="pill {{ 'ok' if event.status in ('quoted','ready') else 'wait' }}">{{ {'draft':'Not priced yet','quote_requested':'Waiting for a price','quoted':'Price ready','ready':'Accepted'}.get(event.status, event.status|capitalize) }}</span>
-    {% else %}<span class="pill {{ 'ok' if not missing[key] else 'wait' }}">{{ 'Done' if not missing[key] else 'To do' }}</span>{% endif %}</a></li>
+    {% else %}<span class="pill {{ 'ok' if not missing[key] else ('next' if key == first_todo else 'wait') }}">{{ 'Done ✓' if not missing[key] else ('Start here →' if key == first_todo else 'To do') }}</span>{% endif %}</a></li>
   {% endfor %}
 </ul>
 {% endblock %}

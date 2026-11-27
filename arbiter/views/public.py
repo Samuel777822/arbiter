@@ -1,6 +1,7 @@
 """Public pages, signing in and out, and choosing where to go."""
 from __future__ import annotations
 
+import re
 from urllib.parse import urlsplit
 
 from flask import abort, flash, g, redirect, render_template, request, session
@@ -83,21 +84,69 @@ def register(app):
         return render_template("welcome.html", roles=people.roles_for(g.db, g.user), kinds=people.ORG_KINDS,
                                open_events=people.open_hackathons(g.db, g.user) if people.is_student(g.db, g.user) else [])
 
+    KIND_LABELS = {"college": "College or university", "company": "Company", "community": "Community or club",
+                   "government": "Government body", "other": "Something else"}
+    JUDGE_FIELDS = ("name", "email", "title", "affiliation", "expertise", "linkedin")
+    EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+
+    def organize_page(form, judges, status=200):
+        return render_template("organize.html", form=form, judges=judges, kinds=people.ORG_KINDS, kind_labels=KIND_LABELS), status
+
+    @app.get("/organize")
+    @login_required
+    def organize():
+        """Its own clean page: the organization, the organizer, and each judge in detail (one by default, add more)."""
+        try:
+            boxes = max(1, min(20, int(request.args.get("judges", "1"))))
+        except ValueError:
+            boxes = 1
+        return organize_page({}, [dict.fromkeys(JUDGE_FIELDS, "") for _ in range(boxes)])
+
     @app.post("/organizations")
     @login_required
     def request_org():
-        name = request.form.get("name", "").strip()
-        if len(name) < 2:
-            flash("Please give your organization's name.")
-            return redirect("/welcome")
-        judges = people.parse_judges(request.form.get("judges", ""))
-        if not judges:
-            flash("Please list at least one judge (name and email): judges belong to your organization.")
+        f = {k: request.form.get(k, "").strip() for k in ("name", "kind", "city", "website", "about", "contact_name", "contact_role", "phone")}
+        detailed = "judge_email" in request.form                      # the /organize page; the short form sends 'judges' text
+        if detailed:
+            cols = {k: request.form.getlist(f"judge_{k}") for k in JUDGE_FIELDS}
+            rows = [{k: (cols[k][i].strip() if i < len(cols[k]) else "") for k in JUDGE_FIELDS} for i in range(len(cols["email"]))]
+            rows = [r for r in rows if any(r.values())]
+            for r in rows:
+                r["email"] = r["email"].lower()
+        else:
+            rows = people.parse_judges(request.form.get("judges", ""))
+        problems = []
+        if len(f["name"]) < 2:
+            problems.append("Please give your organization's name.")
+        if detailed:
+            if not f["city"]:
+                problems.append("Please give your city.")
+            if not f["contact_name"]:
+                problems.append("Please give your full name.")
+            if len(re.sub(r"\D", "", f["phone"])) < 8:
+                problems.append("Please give a WhatsApp number we can reach you on.")
+            seen = set()
+            for i, r in enumerate(rows, 1):
+                if not EMAIL.fullmatch(r["email"]):
+                    problems.append(f"Judge {i}: please give a valid email.")
+                elif r["email"] in seen:
+                    problems.append(f"Judge {i}: {r['email']} is listed twice.")
+                seen.add(r["email"])
+                if not r["name"]:
+                    problems.append(f"Judge {i}: please give their full name.")
+                if not r["title"]:
+                    problems.append(f"Judge {i}: please give their qualification or title.")
+        if not rows:
+            problems.append("Please add at least one judge (name and email): judges belong to your organization.")
+        if problems:
+            for p in problems:
+                flash(p)
+            if detailed:
+                return organize_page(f, rows or [dict.fromkeys(JUDGE_FIELDS, "")], 400)
             return redirect("/welcome#organize")
-        org = people.request_organization(g.db, g.user, name=name, kind=request.form.get("kind", "other"),
-                                          website=request.form.get("website", ""), city=request.form.get("city", ""),
-                                          contact_phone=request.form.get("phone", ""), about=request.form.get("about", ""),
-                                          judges=judges)
+        org = people.request_organization(g.db, g.user, name=f["name"], kind=f["kind"] or "other", website=f["website"],
+                                          city=f["city"], contact_phone=f["phone"], about=f["about"], judges=rows,
+                                          contact_name=f["contact_name"], contact_role=f["contact_role"])
         return redirect(f"/org/{org['slug']}")
 
     @app.post("/join")
