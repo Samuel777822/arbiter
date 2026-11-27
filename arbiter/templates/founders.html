@@ -3,58 +3,87 @@
 {% block subtitle %}founders' console{% endblock %}
 {% block nav %}{% set ftab = "orgs" %}{% include "founders/_nav.html" %}{% endblock %}
 {% block content %}
-<div class="hero" style="min-height:0">
+<div class="hero page-head">
   <div class="over">Founders' console</div>
-  <h1>Everything, at a glance.</h1>
-  <div class="figures">
-    <div><b>{{ totals.orgs }}</b><span>organizations</span></div>
-    <div><b>{{ totals.pending }}</b><span>waiting for you</span></div>
-    <div><b>{{ totals.events }}</b><span>hackathons</span></div>
-    <div><b>{{ totals.teams }}</b><span>teams</span></div>
-    <div><b>₹{{ '%.0f' % (totals.spent / 100) }}</b><span>spent on AI</span></div>
+  <h1>Hello, {{ (me.name.split(' ')[0] if me.name else me.email.split('@')[0].split('.')[0].rstrip('0123456789').capitalize()) }}.</h1>
+  <p class="lede">What needs you right now, then every organization on Arbiter. Only founders can see this console.</p>
+</div>
+
+{# ---------------------------------------------------------------- what needs you #}
+<section class="block">
+  <h2 class="block-title">Needs you now</h2>
+  {% if needs %}
+  <div class="todo-grid">
+    {% for n in needs %}
+    <div class="todo-card {{ n.tone }}">
+      <div class="todo-kind">{{ n.kind }}</div>
+      <h3>{{ n.title }}</h3>
+      <p>{{ n.text }}</p>
+      {% if n.form %}
+      <form method="post" action="{{ n.form }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="status" value="approved"><button class="btn" type="submit">{{ n.button }}</button></form>
+      {% if n.more %}<a class="btn quiet" href="{{ n.more }}">See its details</a>{% endif %}
+      {% else %}<a class="btn{{ ' quiet' if n.tone == 'info' else '' }}" href="{{ n.href }}">{{ n.button }}</a>{% endif %}
+    </div>
+    {% endfor %}
   </div>
-</div>
-<div class="rule" aria-hidden="true"><svg><use href="#diamond"/></svg></div>
-{% if waiting %}
-<h2>Waiting for a price</h2>
-<ul class="list" style="margin-bottom:28px">
-  {% for e in waiting %}
-  <li><a class="row" href="/founders/quote/{{ e.id }}"><span><b>{{ e.name }}</b><br><span class="meta">{{ e.org_name }} · {{ e.expected_teams_max }} teams expected</span></span>
-    <span class="pill wait">Price it</span></a></li>
-  {% endfor %}
-</ul>
-{% endif %}
-<h2>Organizations</h2>
-{% if orgs %}
-<div class="panel table-wrap" style="padding:8px 10px">
-<table class="plain">
-  <thead><tr><th>Organization</th><th>Contact</th><th>Hackathons</th><th>Status</th><th></th></tr></thead>
-  <tbody>
-  {% for o in orgs %}
-  <tr>
-    <td><b>{{ o.name }}</b><br><span class="small muted">{{ o.kind|capitalize }}{% if o.city %} · {{ o.city }}{% endif %}</span>
-      {% if o.status == 'approved' %}<br><a class="small" href="/org/{{ o.slug }}">Open its pages →</a>{% endif %}</td>
-    <td class="small">{{ o.contact_name }}<br><span class="muted">{{ o.contact_email }}{% if o.contact_phone %} · {{ o.contact_phone }}{% endif %}</span></td>
-    <td class="small">{{ o.events }} events · {{ o.teams }} teams</td>
-    <td><span class="pill {{ {'approved':'ok','pending':'wait','suspended':'off'}[o.status] }}">{{ o.status|capitalize }}</span></td>
-    <td>
-      <form method="post" action="/founders/org/{{ o.id }}/status" class="inline">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        {% if o.status != 'approved' %}<button class="btn" name="status" value="approved" type="submit">Approve</button>
-        {% else %}<button class="btn quiet" name="status" value="suspended" type="submit">Suspend</button>{% endif %}
-      </form>
-      <details style="margin-top:6px"><summary class="small muted" style="cursor:pointer">Delete on request</summary>
-        <form method="post" action="/founders/delete" style="margin-top:8px">
-          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="org"><input type="hidden" name="id" value="{{ o.id }}">
-          <input type="text" name="confirm" placeholder="Type “{{ o.name }}”" style="margin-bottom:6px">
-          <button class="btn quiet" type="submit" style="color:var(--fail)">Delete everything</button></form></details>
-    </td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-</div>
-{% else %}
-<div class="panel empty"><h3>No organizations yet</h3><p>When an organizer asks to join, they appear here for you to approve.</p></div>
-{% endif %}
+  {% else %}
+  <div class="all-clear"><span aria-hidden="true">✓</span><div><b>Nothing needs you right now.</b>
+    <p>New organizers waiting for approval, hackathons waiting for a price, and anything that went wrong will show up here.</p></div></div>
+  {% endif %}
+</section>
+
+{# ---------------------------------------------------------------- at a glance #}
+<section class="block">
+  <h2 class="block-title">At a glance</h2>
+  <div class="stat-row">
+    <div class="stat"><b>{{ totals.orgs }}</b><span>{{ 'organization' if totals.orgs == 1 else 'organizations' }}</span></div>
+    <div class="stat"><b>{{ totals.events }}</b><span>{{ 'hackathon' if totals.events == 1 else 'hackathons' }}</span></div>
+    <div class="stat"><b>{{ totals.teams }}</b><span>{{ 'team' if totals.teams == 1 else 'teams' }}</span></div>
+    <div class="stat"><b>₹{{ '{:,.0f}'.format(totals.spent / 100) }}</b><span>spent on AI so far</span></div>
+    <div class="stat"><b>{{ totals.live }}</b><span>judging right now</span></div>
+  </div>
+</section>
+
+{# ---------------------------------------------------------------- organizations #}
+<section class="block">
+  <h2 class="block-title">Organizations <small>{{ orgs|length }}</small></h2>
+  {% if orgs %}
+  <div class="org-cards">
+    {% for o in orgs %}
+    <article class="org-card">
+      <header>
+        <div><h3>{{ o.name }}</h3><span class="muted small">{{ o.kind|capitalize }}{% if o.city %} · {{ o.city }}{% endif %}</span></div>
+        <span class="pill {{ {'approved':'ok','pending':'wait','suspended':'off'}[o.status] }}">{{ {'approved':'Approved','pending':'Waiting for approval','suspended':'Suspended'}[o.status] }}</span>
+      </header>
+      <dl class="org-facts">
+        <div><dt>Contact</dt><dd>{{ o.contact_name or '—' }}{% if o.contact_role %}<small>{{ o.contact_role }}</small>{% endif %}</dd></div>
+        <div><dt>Email</dt><dd><a href="mailto:{{ o.contact_email }}">{{ o.contact_email }}</a></dd></div>
+        <div><dt>WhatsApp</dt><dd>{{ o.contact_phone or '—' }}</dd></div>
+        <div><dt>On Arbiter</dt><dd>{{ o.events }} {{ 'hackathon' if o.events == 1 else 'hackathons' }} · {{ o.teams }} {{ 'team' if o.teams == 1 else 'teams' }}</dd></div>
+      </dl>
+      <footer>
+        {% if o.status == 'approved' %}<a class="btn" href="/org/{{ o.slug }}">Open its pages</a>{% endif %}
+        <form method="post" action="/founders/org/{{ o.id }}/status" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}">
+          {% if o.status != 'approved' %}<button class="btn" name="status" value="approved" type="submit">Approve</button>{% endif %}</form>
+        <details class="more-menu"><summary>More <span class="caret">▾</span></summary>
+          <div class="more-body">
+            {% if o.status == 'approved' %}
+            <form method="post" action="/founders/org/{{ o.id }}/status"><input type="hidden" name="csrf" value="{{ csrf }}">
+              <p class="small muted">Suspending hides its pages from its organizers and judges until you approve it again.</p>
+              <button class="btn quiet" name="status" value="suspended" type="submit">Suspend this organization</button></form>
+            {% endif %}
+            <form method="post" action="/founders/delete"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="org"><input type="hidden" name="id" value="{{ o.id }}">
+              <p class="small muted"><b>Only on a formal request.</b> Deletes the organization, all its hackathons, teams, reports and files. This cannot be undone.</p>
+              <input type="text" name="confirm" placeholder="Type “{{ o.name }}” to confirm">
+              <button class="btn danger" type="submit">Delete everything</button></form>
+          </div></details>
+      </footer>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="panel empty"><h3>No organizations yet</h3><p>When an organizer registers, they appear here and under “Needs you now” for you to approve.</p></div>
+  {% endif %}
+</section>
 {% endblock %}

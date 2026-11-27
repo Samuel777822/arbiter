@@ -45,14 +45,14 @@ def test_founders_see_spending_and_engine_health_and_can_retry(app, monkeypatch)
     founder = app.test_client()
     ftoken = sign_in(founder, "founder@arbiter.test")
     events = founder.get("/founders/events").get_data(as_text=True)
-    assert "Where the AI money goes" in events and "deepseek/deepseek-v4.1-flash" in events and "anthropic/claude-sonnet-5.5" in events
+    assert "Where the AI money goes" in events and "DeepSeek" in events and "Claude Sonnet" in events and "Writing a team" in events
     d = DB()
     job = d.one("SELECT * FROM jobs WHERE kind = 'review'")
     d.run("UPDATE jobs SET status = 'failed', last_error = 'GitHubError: rate limit' WHERE id = ?", (job["id"],))
     d.commit()
     d.close()
     health = founder.get("/founders/health").get_data(as_text=True)
-    assert "GitHubError: rate limit" in health and "1 failed step" in health
+    assert "GitHubError: rate limit" in health and "Could not be done" in health and "GitHub asked us to slow down" in health
     founder.post(f"/founders/jobs/{job['id']}/retry", data={"csrf": ftoken})
     assert one("SELECT status FROM jobs WHERE id = ?", (job["id"],))["status"] == "queued"
     for url in ("/founders/events", "/founders/health"):

@@ -3,41 +3,45 @@
 {% block subtitle %}founders' console{% endblock %}
 {% block nav %}{% set ftab = "events" %}{% include "founders/_nav.html" %}{% endblock %}
 {% block content %}
-<div class="hero" style="min-height:0">
+{% set stages = [('draft', 'Setting up'), ('quote_requested', 'Needs a price'), ('quoted', 'Price sent'), ('ready', 'Open for teams'), ('live', 'Running'), ('judging', 'Judging'), ('results', 'Results out')] %}
+<div class="hero page-head">
   <div class="over">Founders' console</div>
   <h1>Hackathons</h1>
-  <p class="lede">Every hackathon, its AI spending against the budget it was priced at, and whether the engine is keeping up.</p>
+  <p class="lede">Every hackathon on Arbiter: where it is, what its AI has cost against its budget, and whether anything went wrong.</p>
 </div>
 {% if rows %}
-<div class="panel table-wrap" style="padding:8px 10px">
-<table class="plain">
-  <thead><tr><th>Hackathon</th><th>Status</th><th>Teams</th><th>AI spent / budget</th><th>Engine</th><th></th></tr></thead>
-  <tbody>{% for e in rows %}{% set pct = (100 * e.ai_spent_paise / e.ai_budget_paise)|round|int if e.ai_budget_paise else 0 %}
-  <tr>
-    <td><b>{{ e.name }}</b><br><span class="small muted">{{ e.org_name }}</span><br>
-      <a class="small" href="/founders/events/{{ e.id }}/report">Run report →</a> · <a class="small" href="/progress/{{ e.slug }}">Progress</a></td>
-    <td class="small">{{ e.status|replace('_', ' ')|capitalize }}</td>
-    <td class="small">{{ e.teams }}</td>
-    <td class="small">{{ (e.ai_spent_paise / 100)|rupees }} / {{ (e.ai_budget_paise / 100)|rupees if e.ai_budget_paise else '—' }}
-      {% if e.ai_budget_paise %}<div style="height:4px; background:var(--paper-deep); border-radius:2px; margin-top:4px; max-width:140px">
-        <div style="height:100%; width:{{ [pct, 100]|min }}%; background:{{ 'var(--fail)' if pct >= 100 else 'var(--wine)' }}; border-radius:2px"></div></div>{% endif %}</td>
-    <td class="small">{% if e.waiting %}{{ e.waiting }} working{% endif %}{% if e.failed %} <span style="color:var(--fail)">{{ e.failed }} failed</span>{% endif %}{% if not e.waiting and not e.failed %}—{% endif %}{% if e.status in ('judging', 'results', 'closed') %}<br><a href="/progress/{{ e.slug }}">Progress board</a>{% endif %}</td>
-    <td>{% if test_controls and e.status in ('ready', 'live') %}<form method="post" action="/founders/events/{{ e.id }}/end-now" style="margin-bottom:8px"
-        onsubmit="return confirm('Test only: end {{ e.name }} now and start judging?')"><input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="btn" type="submit">End it now (test)</button></form>{% endif %}
-      <details><summary class="small muted" style="cursor:pointer">Delete on request</summary>
-      <form method="post" action="/founders/delete" style="margin-top:8px">
-        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="event"><input type="hidden" name="id" value="{{ e.id }}">
-        <input type="text" name="confirm" placeholder="Type “{{ e.name }}”" style="margin-bottom:6px">
-        <button class="btn quiet" type="submit" style="color:var(--fail)">Delete everything</button></form></details></td>
-  </tr>{% endfor %}</tbody>
-</table>
+<div class="ev-cards block">
+  {% for e in rows %}{% set pct = (100 * e.ai_spent_paise / e.ai_budget_paise)|round|int if e.ai_budget_paise else 0 %}
+  {% set idx = (stages|map(attribute=0)|list).index(e.status) if e.status in stages|map(attribute=0)|list else 6 %}
+  <article class="ev-card">
+    <header><div><h3>{{ e.name }}</h3><span class="muted small">{{ e.org_name }} · {{ e.teams }} {{ 'team' if e.teams == 1 else 'teams' }}</span></div>
+      <span class="pill {{ 'wait' if e.status == 'quote_requested' else 'ok' }}">{{ stages[idx][1] }}</span></header>
+    <ol class="stage-line" aria-label="Where it is">{% for key, label in stages %}<li class="{{ 'done' if loop.index0 < idx else ('now' if loop.index0 == idx else '') }}"><span>{{ label }}</span></li>{% endfor %}</ol>
+    <p class="stage-caption">Stage {{ idx + 1 }} of {{ stages|length }}: <b>{{ stages[idx][1] }}</b>{% if idx + 1 < stages|length %} · next: {{ stages[idx + 1][1]|lower }}{% endif %}</p>
+    <div class="ev-facts">
+      <div><span class="todo-kind">AI spent</span><b>{{ (e.ai_spent_paise / 100)|rupees }}</b>{% if e.ai_budget_paise %}<small>of a {{ (e.ai_budget_paise / 100)|rupees }} budget</small>
+        <div class="mini-bar"><i style="width:{{ [pct, 100]|min }}%; background:{{ 'var(--fail)' if pct >= 100 else 'var(--wine)' }}"></i></div>{% endif %}</div>
+      <div><span class="todo-kind">Engine</span>{% if e.waiting %}<b>{{ e.waiting }} working</b>{% elif e.failed %}<b style="color:var(--fail)">{{ e.failed }} could not be done</b><small><a href="/founders/health">See why</a></small>{% else %}<b>All fine</b>{% endif %}</div>
+    </div>
+    <footer>
+      {% if e.status == 'quote_requested' %}<a class="btn" href="/founders/quote/{{ e.id }}">Work out the price</a>{% else %}<a class="btn quiet" href="/founders/quote/{{ e.id }}">Price</a>{% endif %}
+      {% if e.status in ('judging', 'results', 'closed') %}<a class="btn quiet" href="/progress/{{ e.slug }}">Progress</a><a class="btn quiet" href="/founders/events/{{ e.id }}/report">Run report</a>{% endif %}
+      <details class="more-menu"><summary>More <span class="caret">▾</span></summary><div class="more-body">
+        {% if test_controls and e.status in ('ready', 'live') %}<form method="post" action="/founders/events/{{ e.id }}/end-now"><input type="hidden" name="csrf" value="{{ csrf }}">
+          <p class="small muted">Laptop only, for testing: ends it now and starts judging.</p><button class="btn quiet" type="submit">End it now (test)</button></form>{% endif %}
+        <form method="post" action="/founders/delete"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="event"><input type="hidden" name="id" value="{{ e.id }}">
+          <p class="small muted"><b>Only on a formal request.</b> Deletes this hackathon with its teams, reports and files. This cannot be undone.</p>
+          <input type="text" name="confirm" placeholder="Type “{{ e.name }}” to confirm"><button class="btn danger" type="submit">Delete everything</button></form>
+      </div></details>
+    </footer>
+  </article>
+  {% endfor %}
 </div>
-{% else %}<div class="panel empty"><h3>No hackathons yet</h3></div>{% endif %}
+{% else %}<div class="panel empty"><h3>No hackathons yet</h3><p>When an organizer creates one, it appears here.</p></div>{% endif %}
 {% if by_model %}
-<div class="panel"><h2>Where the AI money goes</h2>
-  <table class="plain"><thead><tr><th>Model</th><th>Step</th><th>Calls</th><th>Spent</th></tr></thead><tbody>
-  {% for m in by_model %}<tr><td class="small">{{ m.model }}</td><td class="small">{{ m.step }}</td><td class="small">{{ m.calls }}</td><td class="small">{{ ((m.paise or 0) / 100)|rupees }}</td></tr>{% endfor %}
-  </tbody></table></div>
+<section class="block"><h2 class="block-title">Where the AI money goes <small>all hackathons</small></h2>
+  <div class="panel table-wrap"><table class="plain"><thead><tr><th>What it was for</th><th>Model</th><th>Calls</th><th class="num">Spent</th></tr></thead><tbody>
+  {% for m in by_model %}<tr><td class="small">{{ step_words.get(m.step, m.step) }}</td><td class="small muted">{{ model_words.get(m.model, m.model) }}</td><td class="small">{{ m.calls }}</td><td class="small num">{{ ((m.paise or 0) / 100)|rupees }}</td></tr>{% endfor %}
+  </tbody></table></div></section>
 {% endif %}
 {% endblock %}

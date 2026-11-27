@@ -66,7 +66,7 @@ def test_founders_see_everything_approve_organizers_and_nobody_else_can(client, 
     ftoken = sign_in(founder, "founder@arbiter.test")
     assert founder.get("/home").headers["Location"].endswith("/founders")
     page = founder.get("/founders").get_data(as_text=True)
-    assert "BMSCE Coding Club" in page and "org@college.edu" in page and "Pending" in page
+    assert "BMSCE Coding Club" in page and "org@college.edu" in page and "Waiting for approval" in page and "Approve BMSCE Coding Club?" in page
     org_id = DB().one("SELECT id FROM organizations WHERE slug = 'bmsce-coding-club'")["id"]
     founder.post(f"/founders/org/{org_id}/status", data={"csrf": ftoken, "status": "approved"})
     assert DB().one("SELECT status FROM organizations WHERE id = ?", (org_id,))["status"] == "approved"

@@ -3,22 +3,34 @@
 {% block subtitle %}founders' console{% endblock %}
 {% block nav %}{% set ftab = "health" %}{% include "founders/_nav.html" %}{% endblock %}
 {% block content %}
-<div class="hero" style="min-height:0">
+<div class="hero page-head">
   <div class="over">Founders' console</div>
   <h1>Engine health</h1>
-  <p class="lede">{% if not failed and not stuck %}All quiet: nothing failed and nothing is stuck.{% else %}{{ failed|length }} failed step{{ 's' if failed|length != 1 }},
-    {{ stuck|length }} stuck. A failed step never blocks the judges (the team gets a fallback report), but you can try it again.{% endif %}</p>
+  <p class="lede">The engine is the part of Arbiter that reads, tests and reports on teams. When one of its steps fails, the team still
+    gets a report from what Arbiter could see. Here you see each failure in plain words, and can try it again once the cause is fixed.</p>
 </div>
-{% for title, rows in (('Stuck', stuck), ('Failed', failed)) if rows %}
-<div class="panel"><h2>{{ title }}</h2>
-  {% for j in rows %}<div style="padding:12px 0; border-top:1px solid var(--hair); display:flex; justify-content:space-between; gap:14px">
-    <span><b>{{ j.kind }}</b> <span class="small muted">· {{ j.event_name or '' }}{% if j.team_name %} · {{ j.team_name }}{% endif %} · try {{ j.attempts }}</span>
-      <br><code style="white-space:pre-wrap; display:block; margin-top:4px">{{ j.last_error.split('\n')[0] }}</code></span>
-    <form method="post" action="/founders/jobs/{{ j.id }}/retry"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn quiet" type="submit">Try again</button></form>
-  </div>{% endfor %}</div>
+{% if not failed and not stuck %}
+<div class="all-clear block"><span aria-hidden="true">✓</span><div><b>All quiet.</b><p>Nothing failed and nothing is stuck.</p></div></div>
+{% endif %}
+{% for title, rows, about in (('Stuck', stuck, 'A worker stopped in the middle of these. Arbiter puts them back in line by itself after 30 minutes.'),
+                               ('Could not be done', failed, 'Each was tried three times. The team got a report anyway.')) if rows %}
+<section class="block"><h2 class="block-title">{{ title }} <small>{{ rows|length }}</small></h2><p class="muted" style="margin:-6px 0 14px">{{ about }}</p>
+  <div class="issue-list">{% for j in rows %}
+    <article class="issue">
+      <div class="issue-main">
+        <div class="todo-kind">{{ step_words.get(j.kind, j.kind) }}</div>
+        <h3>{{ j.team_name or 'All teams' }} <small class="muted">· {{ j.event_name or '' }}</small></h3>
+        <p>{{ plain(j.last_error) }}</p>
+        <details><summary class="small muted">Technical detail</summary><code class="issue-code">{{ j.last_error.split('\n')[0] }}</code></details>
+      </div>
+      <form method="post" action="/founders/jobs/{{ j.id }}/retry"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn quiet" type="submit">Try again</button><span class="small muted">Only if the cause is fixed</span></form>
+    </article>{% endfor %}</div>
+</section>
 {% endfor %}
 {% if counts %}
-<div class="panel"><h2>All steps</h2><table class="plain"><thead><tr><th>Step</th><th>State</th><th>Count</th></tr></thead><tbody>
-  {% for c in counts %}<tr><td class="small">{{ c.kind }}</td><td class="small">{{ c.status }}</td><td class="small">{{ c.n }}</td></tr>{% endfor %}</tbody></table></div>
+<details class="panel block"><summary><b>Every step, by state</b> <span class="muted small">for checking the engine's totals</span></summary>
+  <table class="plain" style="margin-top:12px"><thead><tr><th>Step</th><th>State</th><th>How many</th></tr></thead><tbody>
+  {% for c in counts %}<tr><td class="small">{{ step_words.get(c.kind, c.kind) }}</td><td class="small">{{ {'done':'Done','failed':'Could not be done','queued':'Waiting','running':'Working now'}.get(c.status, c.status) }}</td><td class="small">{{ c.n }}</td></tr>{% endfor %}</tbody></table></details>
 {% endif %}
 {% endblock %}
