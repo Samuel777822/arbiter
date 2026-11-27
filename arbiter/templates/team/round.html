@@ -11,7 +11,13 @@
     {% if sub.status == 'submitted' %} <span class="pill ok">Submitted</span>{% endif %}</p>
 </div>
 {% set editable = state in ('open', 'late') %}
-<form method="post" class="panel">
+<div class="panel judged-links">
+  <h3>What Arbiter will look at</h3>
+  <div class="jl-row"><span>GitHub repository</span>{% if team.repo_url %}<a href="{{ team.repo_url }}" target="_blank" rel="noopener">{{ team.repo_url }}</a>{% else %}<b class="jl-missing">Not added yet: you can't submit without it</b>{% endif %}</div>
+  <div class="jl-row"><span>Live link</span>{% if team.live_url %}<a href="{{ team.live_url }}" target="_blank" rel="noopener">{{ team.live_url }}</a>{% else %}<span class="muted">None (fine if you didn't deploy)</span>{% endif %}</div>
+  <a class="small" href="/e/{{ event.slug }}/team#project">Change these on your project page →</a>
+</div>
+<form method="post" class="panel" id="answers">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% for f in fields if f.type != 'file' %}
   {% set v = answers.get(f.id, '') %}
@@ -20,8 +26,8 @@
     {% if f.type == 'long_text' %}<textarea id="f_{{ f.id }}" name="f_{{ f.id }}" maxlength="{{ f.max_len or 8000 }}" {{ 'disabled' if not editable }}>{{ v }}</textarea>
     {% elif f.type in ('chips', 'multi_choice') %}
       {% set picked = v|fromjson if v else [] %}
-      <div style="display:flex; flex-wrap:wrap; gap:6px 14px">{% for o in f.options|fromjson %}
-        <label style="font-weight:400; display:flex; gap:6px"><input type="checkbox" name="f_{{ f.id }}" value="{{ o }}" {{ 'checked' if o in picked }} {{ 'disabled' if not editable }}> {{ o }}</label>{% endfor %}</div>
+      <div class="chipset">{% for o in f.options|fromjson %}
+        <label class="chip-pick"><input type="checkbox" name="f_{{ f.id }}" value="{{ o }}" {{ 'checked' if o in picked }} {{ 'disabled' if not editable }}><span>{{ o }}</span></label>{% endfor %}</div>
       {% if f.type == 'chips' %}{% set others = picked|reject('in', f.options|fromjson)|list %}
       <input name="f_{{ f.id }}_extra" type="text" placeholder="Others, separated by commas" value="{{ others|join(', ') }}" style="margin-top:8px" {{ 'disabled' if not editable }}>{% endif %}
     {% elif f.type == 'choice' %}<select id="f_{{ f.id }}" name="f_{{ f.id }}" {{ 'disabled' if not editable }}><option value="">Choose</option>
@@ -31,14 +37,11 @@
       {% set m = v|fromjson if v else {} %}
       <div class="grid2" style="gap:0 14px">{% for name in f.options|fromjson %}<div class="field" style="margin:4px 0"><label class="small" style="font-weight:500">{{ name }}</label>
         <input name="f_{{ f.id }}_{{ loop.index0 }}" type="text" inputmode="decimal" value="{{ m.get(name, '') }}" {{ 'disabled' if not editable }}></div>{% endfor %}</div>
-    {% else %}<input id="f_{{ f.id }}" name="f_{{ f.id }}" type="{{ {'url':'url','video_url':'url','number':'number','date':'date'}.get(f.type, 'text') }}" maxlength="{{ f.max_len or 2000 }}" value="{{ v }}" {{ 'disabled' if not editable }}>{% endif %}
+    {% elif f.type in ('url', 'video_url') %}<input id="f_{{ f.id }}" name="f_{{ f.id }}" type="text" inputmode="url" autocapitalize="off" placeholder="https://…" maxlength="{{ f.max_len or 2000 }}" value="{{ v }}" {{ 'disabled' if not editable }}>
+    {% else %}<input id="f_{{ f.id }}" name="f_{{ f.id }}" type="{{ {'number':'number','date':'date'}.get(f.type, 'text') }}" maxlength="{{ f.max_len or 2000 }}" value="{{ v }}" {{ 'disabled' if not editable }}>{% endif %}
     {% if f.help %}<small>{{ f.help }}</small>{% endif %}
   </div>
   {% endfor %}
-  {% if editable %}
-  <button class="btn quiet" name="do" value="save" type="submit">Save draft</button>
-  <button class="btn" name="do" value="submit" type="submit" style="margin-left:10px">Submit</button>
-  {% endif %}
 </form>
 {% for f in fields if f.type == 'file' %}
 <div class="panel">
@@ -54,4 +57,11 @@
   {% endif %}
 </div>
 {% endfor %}
+{% if editable %}
+<div class="panel submit-bar">
+  <p class="small muted">Upload any files first, then submit. You can change everything until the deadline.</p>
+  <button class="btn quiet" form="answers" name="do" value="save" type="submit">Save draft</button>
+  <button class="btn" form="answers" name="do" value="submit" type="submit">Submit</button>
+</div>
+{% endif %}
 {% endblock %}

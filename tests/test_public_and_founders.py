@@ -18,7 +18,7 @@ def test_the_gallery_opens_only_with_the_results_and_shows_only_what_teams_chose
     visitor = app.test_client()
     assert visitor.get(f"/g/{slug}").status_code == 404                                  # judging still going
     d = DB()
-    d.run("UPDATE teams SET gallery_visible = 0 WHERE project_name = 'MediQueue'")
+    d.run("UPDATE teams SET gallery_visible = 1 WHERE project_name != 'MediQueue'")      # teams opt in (27 Nov: off by default)
     d.commit()
     d.close()
     c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish", f"award_{carbon['id']}": winners["id"]})
@@ -33,6 +33,10 @@ def test_the_gallery_opens_only_with_the_results_and_shows_only_what_teams_chose
 
 def test_a_project_page_is_shareable_and_private_things_stay_private(app, monkeypatch):
     c, token, org, slug, carbon, winners = published(app, monkeypatch)
+    d = DB()
+    d.run("UPDATE teams SET gallery_visible = 1 WHERE id = ?", (carbon["id"],))           # the team chose to show it
+    d.commit()
+    d.close()
     c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish", f"award_{carbon['id']}": winners["id"]})
     page = app.test_client().get(f"/p/{slug}/{carbon['slug']}").get_data(as_text=True).split("<main>")[1].split("</main>")[0]   # the page itself, not the site footer
     assert "CampusCarbon" in page and "Built at" in page and "Winners" in page and "Open the app" in page

@@ -19,7 +19,7 @@
     <li><span><b>After the deadline</b><p>Arbiter reads and tests every project, then your judges decide. Results appear here.</p></span><span></span></li>
   </ol>
 </div>
-{% if team.paid_status == 'unpaid' %}<div class="flash">Your team's Arbiter fee (₹{{ (event.price_per_team_paise / 100)|int }}) isn't marked as paid yet. Pay your organizers; they mark it here.</div>{% endif %}
+{% if team.paid_status == 'unpaid' %}<div class="flash">Your team's fee{% if event.price_per_team_paise %} (₹{{ (event.price_per_team_paise / 100)|int }}){% endif %} isn't marked as paid yet. Pay your organizers the way they told you; they mark it as paid here.</div>{% endif %}
 {% if news %}
 <div class="panel"><h2>From the organizers</h2>
   {% for n in news %}<div style="padding:10px 0; border-top:1px solid var(--hair)"><b>{{ n.title }}</b><div class="muted" style="white-space:pre-wrap">{{ n.body }}</div></div>{% endfor %}
@@ -54,11 +54,14 @@
     {% for t in tracks %}<option value="{{ t.id }}" {{ 'selected' if team.track_id == t.id }}>{{ t.name }}</option>{% endfor %}</select></div>{% endif %}
   {% if event.hackathon_type in ('open', 'sponsor_challenges') or not problems %}
   <div class="field"><label for="idea">What are you building? (your own words)</label><textarea id="idea" name="own_idea" maxlength="2000">{{ team.own_idea }}</textarea></div>{% endif %}
-  <div class="field"><label for="repo">GitHub repository</label><input id="repo" name="repo_url" type="url" value="{{ team.repo_url }}" placeholder="https://github.com/your-team/project">
+  <div class="field{{ ' has-error' if errors.repo_url }}"><label for="repo">GitHub repository</label><input id="repo" name="repo_url" type="text" inputmode="url" autocapitalize="off" value="{{ draft.repo_url if 'repo_url' in draft else team.repo_url }}" placeholder="https://github.com/your-team/project">
+    {% if errors.repo_url %}<small class="err">{{ errors.repo_url }}</small>{% endif %}
     <small>{% if event.repo_visibility == 'public' %}Must be public. {% endif %}Arbiter reads it to judge your work; it never changes it.</small></div>
-  <div class="field"><label for="live">Live link (if deployed)</label><input id="live" name="live_url" type="url" value="{{ team.live_url }}" placeholder="https://"></div>
-  <div class="field"><label for="gh">Your GitHub username</label><input id="gh" name="github_username" type="text" maxlength="39" value="{{ me_member.github_username if me_member else '' }}"></div>
-  <label style="font-weight:400; display:flex; gap:8px; margin-bottom:16px"><input type="checkbox" name="gallery_visible" value="1" {{ 'checked' if team.gallery_visible }}> Show our project in the public gallery after the event</label>
+  <div class="field{{ ' has-error' if errors.live_url }}"><label for="live">Live link (if deployed)</label><input id="live" name="live_url" type="text" inputmode="url" autocapitalize="off" value="{{ draft.live_url if 'live_url' in draft else team.live_url }}" placeholder="https://">
+    {% if errors.live_url %}<small class="err">{{ errors.live_url }}</small>{% endif %}</div>
+  <div class="field{{ ' has-error' if errors.github_username }}"><label for="gh">Your GitHub username</label><input id="gh" name="github_username" type="text" maxlength="39" value="{{ draft.github_username if 'github_username' in draft else (me_member.github_username if me_member else '') }}">
+    {% if errors.github_username %}<small class="err">{{ errors.github_username }}</small>{% endif %}</div>
+  <label style="font-weight:400; display:flex; gap:8px; margin-bottom:16px"><input type="checkbox" name="gallery_visible" value="1" {{ 'checked' if team.gallery_visible }}> Show our project in the public gallery after the event (off unless you tick it)</label>
   {% if event.status in ('ready', 'live') %}<button class="btn" type="submit">Save</button>{% endif %}
 </form>
 <div class="panel">
@@ -66,9 +69,11 @@
   {% for m in members %}<div style="padding:8px 0; border-top:1px solid var(--hair)"><b>{{ m.name or m.email }}</b>{% if m.role == 'lead' %} <span class="pill ok">Lead</span>{% endif %}
     <br><span class="small muted">{{ m.email }}{% if m.github_username %} · @{{ m.github_username }}{% endif %}</span></div>{% endfor %}
   {% if members|length < event.team_max %}
-  <p class="hint" style="margin-top:16px">Teammates join with this code (or this link):</p>
+  <p class="hint" style="margin-top:16px">Send your teammates this link. They sign in and join your team:</p>
   <p style="font-family:var(--mono); font-size:26px; letter-spacing:.2em; margin:0">{{ team.invite_code }}</p>
-  <p class="small muted">/e/{{ event.slug }}/join?team={{ team.invite_code }}</p>
+  <p class="small muted" style="word-break:break-all">{{ join_link }}</p>
+  <button class="btn quiet" type="button" data-t="Join our team {{ team.name }} for {{ event.name }} on Arbiter: {{ join_link }} (team code {{ team.invite_code }})"
+    onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>{this.textContent='Copied ✓'})">Copy the invitation</button>
   {% endif %}
 </div>
 </div>

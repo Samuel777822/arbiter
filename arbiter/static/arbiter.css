@@ -929,3 +929,28 @@ main .page-art.quiet{opacity:.32; width:min(620px, 46%)}
 .mine-row{display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 0; border-top:1px solid var(--hair); text-decoration:none; color:var(--ink)}
 .mine-row > span:last-child{color:var(--wine); font-weight:600; white-space:nowrap}
 .code-first{max-width:560px}
+
+/* ---- 27 Nov: students */
+.chipset{display:flex; flex-wrap:wrap; gap:8px}
+.chip-pick{font-weight:400; cursor:pointer; margin:0}
+.chip-pick input{position:absolute; opacity:0; pointer-events:none}
+.chip-pick span{display:inline-block; padding:6px 13px; border:1px solid var(--line); border-radius:20px; background:#FCFAF6; font-size:13.5px; color:var(--ink-2)}
+.chip-pick input:checked + span{background:var(--wine); border-color:var(--wine); color:#FBF3EF}
+.chip-pick input:focus-visible + span{outline:2px solid var(--wine); outline-offset:2px}
+.judged-links h3{margin:0 0 10px} .jl-row{display:grid; grid-template-columns:150px 1fr; gap:10px; padding:6px 0; border-top:1px solid var(--hair); font-size:14px}
+.jl-row a{word-break:break-all} .jl-missing{color:var(--fail)}
+.submit-bar{display:flex; flex-wrap:wrap; gap:10px; align-items:center} .submit-bar p{flex-basis:100%; margin:0 0 4px}
+.field.has-error input{border-color:var(--fail); background:#FBF1EE} .field small.err,.err{display:block; color:var(--fail); font-weight:500}
+.ev-info{display:grid; grid-template-columns:1fr 1fr; gap:0 20px; align-items:start}
+.ev-row{display:flex; justify-content:space-between; gap:14px; padding:8px 0; border-top:1px solid var(--hair); font-size:14px}
+.ev-row span{color:var(--ink-2); text-align:right}
+.ev-crit .sb-bar{margin:2px 0 4px} .ev-crit p{margin:0 0 6px}
+.student-door{margin-top:16px; padding:12px 16px; border-radius:12px; background:rgba(255,255,255,.7); border:1px solid var(--line); font-size:14.5px; display:inline-block}
+@media (max-width:900px){ .ev-info{grid-template-columns:1fr} .jl-row{grid-template-columns:1fr; gap:2px} }
+@media (max-width:600px){                 /* phones: the header takes a line, not half the screen */
+  .side{flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px 14px; padding:8px 4px 0}
+  .brand{flex-direction:row; gap:10px; text-align:left} .brand img{width:38px; margin:0} .brand b{font-size:18px}
+  .brand span{font-size:14px; margin-left:4px} .who{padding-top:2px; font-size:11.5px}
+  .nav a{padding:6px 10px; font-size:13.5px}
+  .hero{padding-top:8px} h1{font-size:34px}
+}

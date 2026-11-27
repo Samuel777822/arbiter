@@ -16,4 +16,28 @@
   </p>
 </div>
 {% if event.description %}<div class="panel" style="white-space:pre-wrap">{{ event.description }}</div>{% endif %}
+<div class="ev-info">
+  <section class="panel"><h2>Rounds and deadlines</h2>
+    {% for p in setup.phases %}<div class="ev-row"><b>{{ p.name }}</b><span>{% if p.deadline %}Due {{ p.deadline|when }}{% else %}Deadline to be announced{% endif %}</span></div>
+    {% else %}<p class="muted">To be announced.</p>{% endfor %}
+    <p class="small muted" style="margin:12px 0 0">Teams of {{ event.team_min }} to {{ event.team_max }}. Your code is judged as it is at the deadline.</p>
+  </section>
+  {% if setup.criteria %}<section class="panel"><h2>How you'll be judged</h2>
+    {% set total = setup.criteria|sum(attribute='weight') or 1 %}
+    {% for c in setup.criteria %}<div class="ev-crit"><div class="ev-row"><b>{{ c.name }}</b><span>{{ (100 * c.weight / total)|round|int }}%</span></div>
+      <div class="sb-bar" aria-hidden="true"><i style="width:{{ (100 * c.weight / total)|round|int }}%"></i></div>
+      {% if c.description %}<p class="small muted">{{ c.description }}</p>{% endif %}</div>{% endfor %}
+    <p class="small muted" style="margin:12px 0 0">Arbiter reads every team's code and opens every live app for the judges. The judges decide.</p>
+  </section>{% endif %}
+  {% if setup.prizes %}<section class="panel"><h2>Prizes</h2>
+    {% for p in setup.prizes %}<div class="ev-row"><b>{{ p.name }}</b><span>{% if p.places %}{{ p.places }} place{{ 's' if p.places != 1 }}{% endif %}{% if p.reward %} · {{ p.reward }}{% endif %}</span></div>{% endfor %}
+  </section>{% endif %}
+  {% if setup.tracks or setup.problems %}<section class="panel"><h2>{{ 'Problem statements' if setup.problems else 'Tracks' }}</h2>
+    {% for p in setup.problems %}<div class="ev-row"><b>{{ p.code }} · {{ p.title }}</b></div>{% endfor %}
+    {% for t in setup.tracks %}<div class="ev-row"><b>{{ t.name }}</b></div>{% endfor %}
+  </section>{% endif %}
+  <section class="panel"><h2>Rules</h2>
+    {% for key, (label, options) in policies.items() if event[key] %}<div class="ev-row"><b>{{ label }}</b><span>{{ options.get(event[key], event[key]) }}</span></div>{% endfor %}
+  </section>
+</div>
 {% endblock %}

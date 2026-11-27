@@ -64,7 +64,7 @@ def create_team(db: DB, event: dict, user: dict, *, name: str, github_username: 
         code = short_code(6)
     team = db.insert("teams", {"id": new_id(), "event_id": event["id"], "name": name, "slug": slug, "invite_code": code,
                                "paid_status": "unpaid" if event["payer"] == "teams" else "organizer", "created_by": user["id"],
-                               "created_at": now()})
+                               "gallery_visible": 0, "created_at": now()})                  # public only if the team says so
     _add_member(db, team, user, github_username, "lead")
     db.audit("team_created", user["email"], org_id=event["org_id"], event_id=event["id"], team=name)
     return team
@@ -133,6 +133,14 @@ def _add_member(db: DB, team: dict, user: dict, github_username: str, role: str)
     db.insert("team_members", {"team_id": team["id"], "user_id": user["id"], "github_username": gh, "role": role, "joined_at": now()})
 
 
+def with_https(value: str) -> str:
+    """Students type "youtube.com/..." or "github.com/..."; add the https:// they left out (27 Nov)."""
+    value = (value or "").strip()
+    if value and "://" not in value and "." in value.split("/")[0] and " " not in value:
+        return "https://" + value
+    return value
+
+
 def save_profile(db: DB, event: dict, team: dict, form, user_id: str) -> list[str]:
     """Save the project page. Returns problems to show (the rest is saved)."""
     problems, values = [], {}
@@ -143,17 +151,17 @@ def save_profile(db: DB, event: dict, team: dict, form, user_id: str) -> list[st
     values["problem_statement_id"] = ps if ps and ev.owned(db, "problem_statements", ps, event) else ""
     tr = form.get("track_id", "")
     values["track_id"] = tr if tr and ev.owned(db, "tracks", tr, event) else ""
-    repo = form.get("repo_url", "").strip()
+    repo = with_https(form.get("repo_url", ""))
     if repo and not parse_repo(repo):
         problems.append("The repository must be a GitHub link like https://github.com/you/project")
     else:
         values["repo_url"] = repo
-    live = form.get("live_url", "").strip()
+    live = with_https(form.get("live_url", ""))
     if live and not URL_RE.match(live):
         problems.append("The live link must start with https://")
     else:
         values["live_url"] = live
-    values["gallery_visible"] = 1 if form.get("gallery_visible", "1") == "1" else 0
+    values["gallery_visible"] = 1 if form.get("gallery_visible") == "1" else 0     # 27 Nov: unticked now really means no
     db.update("teams", {"id": team["id"]}, values)
     gh = form.get("github_username", "").strip().lstrip("@")
     if gh:
@@ -213,6 +221,8 @@ def _clean_answer(field: dict, form) -> tuple[str, str]:
                     return "", f"“{name}” must be a number."
         return json.dumps(data), ""
     value = form.get(f"f_{fid}", "").strip()
+    if ftype in ("url", "video_url"):
+        value = with_https(value)
     if ftype == "yes_no":
         value = "yes" if value == "yes" else ("no" if value == "no" else "")
     elif ftype == "number" and value:

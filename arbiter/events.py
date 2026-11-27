@@ -72,6 +72,7 @@ DEFAULT_FIELDS = [
     ("ai_tools", "AI tools used", "AI tools or models used to build or power the project.", "chips", 0, 0, AI_CHIPS, "verify"),
     ("demo_video", "Demo video", "Under 5 minutes. YouTube, Loom or Drive, open to anyone with the link.", "video_url", 0, 500, [], "verify"),
     ("limitations", "Known limitations", "What is unfinished or does not work yet. Honesty helps your score.", "long_text", 0, 3000, [], "context"),
+    ("slides", "Slides, pitch deck or screenshots", "Optional. PDF, PowerPoint or images, if you made them.", "file", 0, 0, [], "context"),
 ]
 STARTUP_FIELDS = [
     ("monetization", "How will it make money?", "Your plan to make this sustainable.", "long_text", 0, 3000, [], "context"),
@@ -158,6 +159,7 @@ def completeness(setup: dict) -> dict[str, list[str]]:
 # ---------------------------------------------------------------- defaults when a hackathon is created
 def apply_defaults(db: DB, event: dict) -> None:
     """A ready draft: one submission round with good default questions, balanced criteria, and 'top 3' winners."""
+    db.update("events", {"id": event["id"]}, {"payer": "teams"})          # 27 Nov: each team pays; the organizer pays nothing
     phase = add_phase(db, event, "Final submission", deadline=event.get("ends_at") or "")
     for pos, f in enumerate(DEFAULT_FIELDS):
         _insert_field(db, event, phase["id"], f, pos)

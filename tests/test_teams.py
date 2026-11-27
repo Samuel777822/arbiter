@@ -194,3 +194,43 @@ def test_only_the_hackathons_code_lets_a_student_create_a_team(app):
     welcome = s.get("/welcome").get_data(as_text=True)
     assert "Your hackathons:" in welcome and "team Honest" in welcome
     assert DB().all("SELECT * FROM outbox WHERE kind = 'join_code'") == []                # codes are never emailed to students
+
+
+def test_students_get_friendly_links_a_kept_draft_and_a_receipt(app):
+    """27 Nov: https:// is added for them, a wrong link stays in its box with the problem beside it, unticking the gallery
+    really hides the project (off by default), files sit before Submit, and every member gets a confirmation email."""
+    c, token, org, slug, code = ready_event(app)
+    lead, ltoken = student(app, "ananya@college.edu", "Ananya R")
+    lead.post(f"/e/{slug}/join", data={"csrf": ltoken, "do": "create", "event_code": code, "name": "Team Lumen"})
+    team = DB().one("SELECT * FROM teams WHERE name = 'Team Lumen'")
+    assert team["gallery_visible"] == 0
+    page = lead.post(f"/e/{slug}/team", data={"csrf": ltoken, "project_name": "Lumen", "repo_url": "github.com/ananya",
+                                             "live_url": "lumen.app"}, follow_redirects=True).get_data(as_text=True)
+    assert 'value="github.com/ananya"' in page and 'class="err"' in page and "Saved, except for the box marked below." in page
+    assert DB().one("SELECT live_url FROM teams WHERE id = ?", (team["id"],))["live_url"] == "https://lumen.app"
+    page = lead.post(f"/e/{slug}/team", data={"csrf": ltoken, "project_name": "Lumen", "repo_url": "github.com/ananya/lumen",
+                                             "gallery_visible": "1"}, follow_redirects=True).get_data(as_text=True)
+    assert "Saved." in page and "/join?team=" in page and "Copy the invitation" in page
+    assert DB().one("SELECT repo_url, gallery_visible FROM teams WHERE id = ?", (team["id"],))["gallery_visible"] == 1
+    lead.post(f"/e/{slug}/team", data={"csrf": ltoken, "project_name": "Lumen", "repo_url": "https://github.com/ananya/lumen"})
+    assert DB().one("SELECT gallery_visible FROM teams WHERE id = ?", (team["id"],))["gallery_visible"] == 0     # unticked: hidden
+    final = setup_of(slug)["phases"][0]
+    form = lead.get(f"/e/{slug}/team/round/{final['id']}").get_data(as_text=True)
+    assert "What Arbiter will look at" in form and "https://github.com/ananya/lumen" in form
+    assert "Slides, pitch deck or screenshots" in form and form.index('type="file"') < form.index('value="submit"')
+    fields = {f["key"]: f for f in setup_of(slug)["fields"]}
+    data = {"csrf": ltoken, "do": "submit", f"f_{fields['elevator_pitch']['id']}": "A pitch.", f"f_{fields['description']['id']}": "Long.",
+            f"f_{fields['tech_stack']['id']}": "React", f"f_{fields['demo_video']['id']}": "youtu.be/abc"}
+    page = lead.post(f"/e/{slug}/team/round/{final['id']}", data=data, follow_redirects=True).get_data(as_text=True)
+    assert "Submitted." in page
+    answers = {r["value"] for r in DB().all("SELECT value FROM answers")}
+    assert "https://youtu.be/abc" in answers
+    mail = DB().one("SELECT * FROM outbox WHERE kind = 'submitted'")
+    assert mail["to_email"] == "ananya@college.edu" and "https://github.com/ananya/lumen" in mail["body"]
+
+
+def test_the_hackathon_page_tells_students_how_they_are_judged(app):
+    c, token, org, slug, code = ready_event(app)
+    page = app.test_client().get(f"/e/{slug}").get_data(as_text=True)
+    for text in ("Rounds and deadlines", "How you'll be judged", "Prizes", "Rules", "I have the code: join"):
+        assert text in page, text

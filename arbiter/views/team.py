@@ -5,7 +5,7 @@ import io
 
 from flask import abort, flash, g, redirect, render_template, request, send_file, session
 
-from .. import auth, files, teams as tm
+from .. import auth, events as ev, files, mail, teams as tm
 from ..auth import login_required
 
 
@@ -21,7 +21,7 @@ def register(app):
         auth.load_user()
         event = event_or_404(slug)
         team = tm.my_team(g.db, event["id"], g.user["id"]) if g.user else None
-        return render_template("team/event.html", event=event, team=team)
+        return render_template("team/event.html", event=event, team=team, setup=ev.load(g.db, event), policies=ev.POLICIES)
 
     def has_code(event):
         """Did this person enter the hackathon's code (or send it with the form)? Knowing the address is not enough."""
@@ -68,7 +68,9 @@ def register(app):
         phases = g.db.all("SELECT * FROM phases WHERE event_id = ? ORDER BY position", (event["id"],))
         subs = {s["phase_id"]: s for s in g.db.all("SELECT * FROM submissions WHERE team_id = ?", (team["id"],))}
         rounds = [{**p, "state": tm.round_state(event, p), "sub": subs.get(p["id"])} for p in phases]
+        draft, errors = session.pop("profile_draft", {}), session.pop("profile_errors", {})
         return render_template("team/home.html", event=event, team=team, members=tm.members(g.db, team["id"]), rounds=rounds,
+                               draft=draft, errors=errors, join_link=f"{mail.base_url()}/e/{slug}/join?team={team['invite_code']}",
                                tracks=g.db.all("SELECT * FROM tracks WHERE event_id = ? ORDER BY position", (event["id"],)),
                                problems=g.db.all("SELECT * FROM problem_statements WHERE event_id = ? ORDER BY position", (event["id"],)),
                                news=g.db.all("SELECT * FROM announcements WHERE event_id = ? ORDER BY created_at DESC LIMIT 5", (event["id"],)),
@@ -82,8 +84,15 @@ def register(app):
             abort(404)
         if event["status"] not in tm.OPEN_STATUSES:
             abort(403, "This hackathon is closed; the project page can no longer change.")
-        for problem in tm.save_profile(g.db, event, team, request.form, g.user["id"]):
-            flash(problem)
+        problems = tm.save_profile(g.db, event, team, request.form, g.user["id"])
+        if problems:
+            # keep what they typed, and say which box is wrong, right next to it (27 Nov)
+            session["profile_draft"] = {k: request.form.get(k, "")[:500] for k in ("repo_url", "live_url", "github_username")}
+            session["profile_errors"] = {("repo_url" if p.startswith("The repository") else "live_url" if p.startswith("The live link")
+                                          else "github_username"): p for p in problems}
+            flash("Saved, except for the box marked below.")
+            return redirect(f"/e/{slug}/team#project")
+        flash("Saved.")
         return redirect(f"/e/{slug}/team")
 
     @app.get("/e/<slug>/team/round/<phase_id>")
@@ -98,6 +107,7 @@ def register(app):
         sub = tm.submission(g.db, team, phase)
         fields = g.db.all("SELECT * FROM form_fields WHERE event_id = ? AND phase_id = ? ORDER BY position", (event["id"], phase_id))
         files = g.db.all("SELECT * FROM attachments WHERE submission_id = ? ORDER BY created_at", (sub["id"],))
+        team = g.db.one("SELECT * FROM teams WHERE id = ?", (team["id"],))
         return render_template("team/round.html", event=event, team=team, phase=phase, sub=sub, fields=fields,
                                answers=tm.answers(g.db, sub["id"]), files=files, state=tm.round_state(event, phase))
 
@@ -124,11 +134,25 @@ def register(app):
         for p in problems:
             flash(p)
         if request.form.get("do") == "submit" and not problems:
-            flash("Submitted. You can still change it until the deadline.")
+            flash("Submitted. You can still change it until the deadline. We've emailed your team a copy.")
+            receipt(event, team, phase)
             return redirect(f"/e/{slug}/team")
         if not problems:
             flash("Saved as a draft.")
         return redirect(f"/e/{slug}/team/round/{phase_id}")
+
+    def receipt(event, team, phase):
+        """Every member gets a short confirmation that the round is in, with what Arbiter will look at (27 Nov)."""
+        fresh = g.db.one("SELECT * FROM teams WHERE id = ?", (team["id"],))
+        lines = [f"{team['name']}'s submission for \"{phase['name']}\" in {event['name']} is in.", "",
+                 f"Project: {fresh.get('project_name') or team['name']}",
+                 f"GitHub: {fresh.get('repo_url') or 'not added yet'}",
+                 f"Live link: {fresh.get('live_url') or 'none'}", "",
+                 f"You can still change it until the deadline: {mail.base_url()}/e/{event['slug']}/team/round/{phase['id']}",
+                 "Arbiter reads your code as it is at the deadline.", "", "— Arbiter"]
+        for m in tm.members(g.db, team["id"]):
+            mail.send(g.db, m["email"], f"Submitted: {team['name']} · {event['name']}", "\n".join(lines), kind="submitted",
+                      org_id=event["org_id"], event_id=event["id"])
 
     @app.get("/files/<att_id>")
     @login_required

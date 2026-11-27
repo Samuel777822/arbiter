@@ -325,7 +325,7 @@ def register(app):
         if section == "expect":
             g.db.update("events", {"id": eid}, {"winning_looks_like": f.get("winning", "").strip()[:4000],
                                                 "wants": json.dumps([w for w in f.getlist("wants") if w in ev.WANTS]),
-                                                "payer": "teams" if f.get("payer") == "teams" else "organizer", "updated_at": now()})
+                                                "updated_at": now()})
             return back_to(org, event, "review")
 
         if section == "review":
