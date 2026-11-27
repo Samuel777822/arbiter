@@ -5,7 +5,7 @@ import io
 
 from flask import abort, flash, g, redirect, render_template, request, send_file, session
 
-from .. import auth, events as ev, files, mail, teams as tm
+from .. import auth, events as ev, files, mail, payments, teams as tm
 from ..auth import login_required
 
 
@@ -69,8 +69,10 @@ def register(app):
         subs = {s["phase_id"]: s for s in g.db.all("SELECT * FROM submissions WHERE team_id = ?", (team["id"],))}
         rounds = [{**p, "state": tm.round_state(event, p), "sub": subs.get(p["id"])} for p in phases]
         draft, errors = session.pop("profile_draft", {}), session.pop("profile_errors", {})
+        last_payment = g.db.one("SELECT * FROM payments WHERE team_id = ? ORDER BY created_at DESC LIMIT 1", (team["id"],))
         return render_template("team/home.html", event=event, team=team, members=tm.members(g.db, team["id"]), rounds=rounds,
-                               draft=draft, errors=errors, join_link=f"{mail.base_url()}/e/{slug}/join?team={team['invite_code']}",
+                               draft=draft, errors=errors, pay_online=payments.enabled(), last_payment=last_payment,
+                               payment_result=request.args.get("payment", ""), join_link=f"{mail.base_url()}/e/{slug}/join?team={team['invite_code']}",
                                tracks=g.db.all("SELECT * FROM tracks WHERE event_id = ? ORDER BY position", (event["id"],)),
                                problems=g.db.all("SELECT * FROM problem_statements WHERE event_id = ? ORDER BY position", (event["id"],)),
                                news=g.db.all("SELECT * FROM announcements WHERE event_id = ? ORDER BY created_at DESC LIMIT 5", (event["id"],)),
@@ -155,6 +157,61 @@ def register(app):
                  "Arbiter reads your code as it is at the deadline.", "", "— Arbiter"]
         mail.send(g.db, g.user["email"], f"Submitted: {team['name']} · {event['name']}", "\n".join(lines), kind="submitted",
                   org_id=event["org_id"], event_id=event["id"])
+
+    # ---------------------------------------------------------------- paying the team's fee online (Paytm)
+    @app.post("/e/<slug>/team/pay")
+    @login_required
+    def team_pay(slug):
+        event, team = my(slug)
+        if not team:
+            abort(404)
+        try:
+            pay = payments.start(g.db, event, team, g.user, f"{mail.base_url()}/payments/paytm/callback")
+        except ValueError as exc:
+            flash(str(exc))
+            return redirect(f"/e/{slug}/team")
+        g.db.commit()
+        host = payments.settings()["host"]
+        resp = app.make_response(render_template("team/pay.html", event=event, team=team, pay=pay, script=payments.script_url(),
+                                                 amount=payments.amount_text(pay["amount_paise"])))
+        # only this page may load Paytm's checkout (its script, its window and its calls)
+        resp.headers["Content-Security-Policy"] = (
+            f"default-src 'self'; script-src 'self' 'unsafe-inline' {host}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com {host}; "
+            f"font-src 'self' https://fonts.gstatic.com {host}; img-src 'self' data: https:; connect-src 'self' {host}; "
+            f"frame-src {host}; form-action 'self' {host}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
+        return resp
+
+    @app.post("/payments/paytm/callback")
+    def paytm_callback():
+        """Paytm posts the result here. The signature is checked, then Paytm is asked directly; only that answer counts."""
+        form = {k: request.form.get(k, "") for k in request.form}
+        order_id = form.get("ORDERID", "")
+        pay = g.db.one("SELECT p.*, e.slug FROM payments p JOIN events e ON e.id = p.event_id WHERE p.order_id = ?", (order_id,))
+        if not pay:
+            abort(404)
+        genuine = payments.callback_is_genuine(form)
+        g.db.audit("payment_callback", "paytm", event_id=pay["event_id"], order=order_id, genuine=genuine, status=form.get("STATUS", ""))
+        try:
+            result = payments.confirm(g.db, order_id)
+        except Exception:
+            result = {"status": "pending"}
+        # the browser comes back from Paytm's site, so the sign-in cookie may not be sent with this post: say it in the address
+        return redirect(f"/e/{pay['slug']}/team?payment={result['status']}")
+
+    @app.post("/e/<slug>/team/pay/check")
+    @login_required
+    def team_pay_check(slug):
+        """For a payment still marked 'pending': ask Paytm again."""
+        event, team = my(slug)
+        if not team:
+            abort(404)
+        pay = g.db.one("SELECT * FROM payments WHERE team_id = ? ORDER BY created_at DESC LIMIT 1", (team["id"],))
+        if pay:
+            try:
+                pay = payments.confirm(g.db, pay["order_id"])
+            except Exception:
+                pass
+        return redirect(f"/e/{slug}/team?payment={pay['status'] if pay else 'none'}")
 
     @app.get("/files/<att_id>")
     @login_required

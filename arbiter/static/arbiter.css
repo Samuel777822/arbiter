@@ -976,3 +976,13 @@ main .page-art.quiet{opacity:.32; width:min(620px, 46%)}
 .top-shots img{width:100%; max-height:300px; object-fit:cover; object-position:top; border-radius:12px; border:1px solid var(--line)}
 .top-shots .shot-mobile img{max-height:300px}
 @media (max-width:700px){ .top-shots{grid-template-columns:1fr 1fr} .top-shots img{max-height:220px} }
+
+.mail-tools{display:grid; gap:12px} .mail-counts{display:flex; flex-wrap:wrap; gap:8px 22px; align-items:baseline; font-size:14px}
+.mail-counts b{font-family:var(--serif); font-size:22px}
+.mail-actions{display:flex; flex-wrap:wrap; gap:10px; align-items:center} .mail-search{flex:1; min-width:220px} .mail-search input{width:100%}
+.mail-again{display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:10px}
+
+.pay-panel{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:14px; border-left:4px solid var(--wine)}
+.pay-panel h3{margin:0 0 4px} .pay-panel p{margin:0} .pay-actions{display:flex; flex-wrap:wrap; gap:10px; align-items:center}
+.ok-flash{background:#E9EFE4; border-color:#CFDDC6; color:#3F5A37}
+.pay-wait{text-align:center; padding:40px 20px}

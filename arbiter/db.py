@@ -152,6 +152,12 @@ ADDED_COLUMNS = [
     ("org_judges", "title", "TEXT NOT NULL DEFAULT ''"),     # 27 Nov: a judge's qualification or title
     ("org_judges", "linkedin", "TEXT NOT NULL DEFAULT ''"),
     ("organizations", "contact_role", "TEXT NOT NULL DEFAULT ''"),
+    ("payments", "order_id", "TEXT NOT NULL DEFAULT ''"),     # 27 Nov: Paytm
+    ("payments", "paytm_status", "TEXT NOT NULL DEFAULT ''"),
+    ("payments", "message", "TEXT NOT NULL DEFAULT ''"),
+    ("payments", "created_by", "TEXT NOT NULL DEFAULT ''"),
+    ("payments", "updated_at", "TEXT NOT NULL DEFAULT ''"),
+    ("payments", "paid_at", "TEXT NOT NULL DEFAULT ''"),
 ]
 
 

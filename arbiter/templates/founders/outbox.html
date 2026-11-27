@@ -13,6 +13,17 @@
   <p>Arbiter keeps every email here, but it can only send them once BREVO_API_KEY and EMAIL_FROM are set in Render's Environment settings.
     Emails marked “Not sent” were never delivered.</p></div>
 {% endif %}
+<div class="panel mail-tools">
+  <div class="mail-counts">
+    <span><b>{{ counts.get('sent', 0) }}</b> delivered</span><span><b style="color:var(--fail)">{{ counts.get('failed', 0) }}</b> failed</span>
+    <span><b>{{ counts.get('local', 0) }}</b> not sent (written before email was set up)</span>
+    {% if sender %}<span class="muted small">from {{ sender }}</span>{% endif %}
+  </div>
+  <div class="mail-actions">
+    <form method="get" class="mail-search"><input type="search" name="q" value="{{ q }}" placeholder="Find by name, email or subject" aria-label="Find an email"></form>
+    <form method="post" action="/founders/outbox/test"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn quiet" type="submit">Send me a test email</button></form>
+  </div>
+</div>
 {% if mails %}
 <div class="mail-list">
   {% for m in mails %}
@@ -23,10 +34,18 @@
       <span class="caret" aria-hidden="true">▾</span></summary>
     {% if m.status == 'failed' and m.error %}<p class="small" style="color:var(--fail); margin:10px 0 0">Why it failed: {{ m.error }}</p>{% endif %}
     <pre class="mail-body">{{ m.body }}</pre>
+    <div class="mail-again">
+      <form method="post" action="/founders/outbox/{{ m.id }}/copy{{ '?q=' ~ q if q }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn quiet" type="submit">Send me a test copy</button></form>
+      {% if m.status in ('local', 'failed') and m.error != 'sent again' %}
+      <form method="post" action="/founders/outbox/{{ m.id }}/resend{{ '?q=' ~ q if q }}" onsubmit="return confirm('Send this email again to {{ m.to_email }}?')">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn" type="submit">Send again to {{ m.to_email }}</button></form>
+      {% elif m.error == 'sent again' %}<span class="small muted">Sent again; see the newer copy above.</span>{% endif %}
+    </div>
   </details>
   {% endfor %}
 </div>
 {% else %}
-<div class="panel empty"><h3>No emails yet</h3><p>When Arbiter emails anyone, it appears here.</p></div>
+<div class="panel empty"><h3>{{ 'No email matches “' ~ q ~ '”' if q else 'No emails yet' }}</h3><p>When Arbiter emails anyone, it appears here.</p></div>
 {% endif %}
 {% endblock %}

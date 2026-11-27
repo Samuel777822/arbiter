@@ -67,3 +67,26 @@ def test_screenshots_are_stored_small():
     data, mime = files.shrink_screenshot(buf.getvalue())
     assert mime == "image/jpeg" and files.image_mime(data) == "image/jpeg" and len(data) < len(buf.getvalue())
     assert files.shrink_screenshot(b"not an image") == (b"not an image", "image/png")
+
+
+def test_founders_find_an_email_send_themselves_a_copy_and_send_again(app):
+    from arbiter import mail
+    from arbiter.db import DB
+    d = DB()
+    first = mail.send(d, "navina@college.edu", "Your judging room for CodeFest", "Hello Navina Chandra, your room is ready.", kind="judge_assigned")
+    d.commit()
+    d.close()
+    founder = app.test_client()
+    token = sign_in(founder, "founder@arbiter.test")
+    page = founder.get("/founders/outbox?q=navina").get_data(as_text=True)
+    assert "Your judging room for CodeFest" in page and "Send me a test copy" in page and "Send again to navina@college.edu" in page
+    founder.post(f"/founders/outbox/{first['id']}/copy", data={"csrf": token})
+    copy = one("SELECT * FROM outbox WHERE to_email = 'founder@arbiter.test' AND subject LIKE '[Test copy]%'")
+    assert copy and "The original went to navina@college.edu" in copy["body"] and "Hello Navina Chandra" in copy["body"]
+    founder.post(f"/founders/outbox/{first['id']}/resend", data={"csrf": token})
+    assert len([m for m in DB().all("SELECT * FROM outbox WHERE to_email = 'navina@college.edu'")]) == 2
+    founder.post("/founders/outbox/test", data={"csrf": token})
+    assert one("SELECT * FROM outbox WHERE kind = 'test' AND subject = 'Arbiter test email'")
+    stranger = app.test_client()
+    stoken = sign_in(stranger, "nobody@x.org")
+    assert stranger.post(f"/founders/outbox/{first['id']}/resend", data={"csrf": stoken}).status_code == 404

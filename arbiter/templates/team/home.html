@@ -19,7 +19,23 @@
     <li><span><b>After the deadline</b><p>Arbiter reads and tests every project, then your judges decide. Results appear here.</p></span><span></span></li>
   </ol>
 </div>
-{% if team.paid_status == 'unpaid' %}<div class="flash">Your team's fee{% if event.price_per_team_paise %} (₹{{ (event.price_per_team_paise / 100)|int }}){% endif %} isn't marked as paid yet. Pay your organizers the way they told you; they mark it as paid here.</div>{% endif %}
+{% if payment_result == 'paid' or team.paid_status == 'paid' and payment_result %}<div class="flash ok-flash">Payment received. Thank you: your team's fee is paid.</div>
+{% elif payment_result == 'failed' %}<div class="flash">The payment didn't go through, and no money was taken by Arbiter. You can try again.</div>
+{% elif payment_result in ('pending', 'started', 'review') %}<div class="flash">Paytm hasn't confirmed the payment yet. This can take a few minutes.</div>{% endif %}
+{% if team.paid_status == 'unpaid' %}
+<div class="panel pay-panel">
+  <div><h3>Your team's fee{% if event.price_per_team_paise %}: ₹{{ (event.price_per_team_paise / 100)|int }}{% endif %}</h3>
+    {% if pay_online and event.price_per_team_paise %}
+    <p class="hint">One payment for the whole team, by UPI, card, net banking or wallet, on Paytm's secure page. Arbiter never sees your card or UPI details.</p>
+    {% else %}<p class="hint">Not marked as paid yet. Pay your organizers the way they told you; they mark it as paid here.</p>{% endif %}</div>
+  {% if pay_online and event.price_per_team_paise %}
+  <div class="pay-actions">
+    <form method="post" action="/e/{{ event.slug }}/team/pay"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn big" type="submit">Pay ₹{{ (event.price_per_team_paise / 100)|int }} with Paytm</button></form>
+    {% if last_payment and last_payment.status in ('started', 'pending') %}
+    <form method="post" action="/e/{{ event.slug }}/team/pay/check"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn link" type="submit">Already paid? Check again</button></form>{% endif %}
+  </div>{% endif %}
+</div>
+{% elif team.paid_status == 'paid' %}<p class="small muted" style="margin:0 0 14px">✓ Your team's fee is paid.</p>{% endif %}
 {% if news %}
 <div class="panel"><h2>From the organizers</h2>
   {% for n in news %}<div style="padding:10px 0; border-top:1px solid var(--hair)"><b>{{ n.title }}</b><div class="muted" style="white-space:pre-wrap">{{ n.body }}</div></div>{% endfor %}

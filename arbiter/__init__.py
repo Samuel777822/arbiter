@@ -39,7 +39,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         if request.endpoint in ("alive", "static"):
             return                                      # no database: a keep-awake ping must let the free database sleep
         g.db = dbmod.DB()
-        if request.method == "POST":
+        if request.method == "POST" and request.endpoint != "paytm_callback":    # Paytm signs its own post instead
             sent = request.form.get("csrf") or request.headers.get("X-CSRF-Token", "")
             if not sent or not secrets.compare_digest(sent, session.get("csrf", "")):
                 abort(403, "This form expired. Go back, refresh the page and try again.")

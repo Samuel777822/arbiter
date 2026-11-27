@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Pay · {{ team.name }}{% endblock %}
+{% block subtitle %}{{ event.name }}{% endblock %}
+{% block nav %}<a href="/e/{{ event.slug }}/team">My project</a>{% endblock %}
+{% block content %}
+<div class="panel pay-wait">
+  <div class="over">{{ team.name }} · {{ event.name }}</div>
+  <h1 style="font-size:34px">Paying ₹{{ amount }}</h1>
+  <p class="lede">Paytm's secure payment window is opening. Pay by UPI, card, net banking or wallet.</p>
+  <p class="small muted" id="pay-note">If nothing opens in a few seconds, <a href="/e/{{ event.slug }}/team">go back</a> and press Pay again.</p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="application/javascript" src="{{ script }}" crossorigin="anonymous"></script>
+<script>
+(function () {
+  var config = {
+    root: "", flow: "DEFAULT",
+    data: { orderId: {{ pay.order_id|tojson }}, token: {{ pay.txn_token|tojson }}, tokenType: "TXN_TOKEN", amount: {{ amount|tojson }} },
+    handler: { notifyMerchant: function (eventName, data) {
+      if (eventName === "APP_CLOSED") { document.getElementById("pay-note").innerHTML = 'You closed the payment window. <a href="/e/{{ event.slug }}/team">Back to your team</a>.'; }
+    } }
+  };
+  function open() {
+    if (!(window.Paytm && window.Paytm.CheckoutJS)) { return; }
+    window.Paytm.CheckoutJS.onLoad(function () {
+      window.Paytm.CheckoutJS.init(config).then(function () { window.Paytm.CheckoutJS.invoke(); })
+        .catch(function () { document.getElementById("pay-note").textContent = "Paytm could not open. Please go back and try again."; });
+    });
+  }
+  if (document.readyState === "complete") { open(); } else { window.addEventListener("load", open); }
+})();
+</script>
+{% endblock %}

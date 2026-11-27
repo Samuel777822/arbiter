@@ -384,7 +384,7 @@ CREATE TABLE IF NOT EXISTS payments (
   amount_paise INTEGER NOT NULL,
   gateway TEXT NOT NULL DEFAULT '',
   gateway_ref TEXT NOT NULL DEFAULT '',
-  status TEXT NOT NULL DEFAULT 'pending',      -- pending | paid | failed | refunded
+  status TEXT NOT NULL DEFAULT 'pending',      -- started | pending | paid | failed | review | refunded
   created_at TEXT NOT NULL
 );
 

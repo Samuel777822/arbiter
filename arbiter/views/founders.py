@@ -134,10 +134,51 @@ def register(app):
     @app.get("/founders/outbox")
     @founders_only
     def founders_outbox():
-        mails = g.db.all("SELECT * FROM outbox ORDER BY created_at DESC LIMIT 200")
+        q = request.args.get("q", "").strip()[:80]
+        if q:
+            like = f"%{q.lower()}%"
+            mails = g.db.all("SELECT * FROM outbox WHERE lower(to_email) LIKE ? OR lower(subject) LIKE ? OR lower(body) LIKE ? "
+                             "ORDER BY created_at DESC LIMIT 200", (like, like, like))
+        else:
+            mails = g.db.all("SELECT * FROM outbox ORDER BY created_at DESC LIMIT 200")
+        counts = {r["status"]: r["n"] for r in g.db.all("SELECT status, COUNT(*) AS n FROM outbox GROUP BY status")}
         import os as _os
         ready = bool(_os.getenv("BREVO_API_KEY", "").strip() and _os.getenv("EMAIL_FROM", "").strip())
-        return render_template("founders/outbox.html", mails=mails, email_ready=ready)
+        return render_template("founders/outbox.html", mails=mails, email_ready=ready, q=q, counts=counts,
+                               sender=_os.getenv("EMAIL_FROM", "").strip())
+
+    @app.post("/founders/outbox/test")
+    @founders_only
+    def founders_mail_test():
+        """A short test email to the founder who presses it: proves Brevo delivers, without bothering anyone else."""
+        from .. import mail
+        row = mail.send(g.db, g.user["email"], "Arbiter test email",
+                        "This is a test from Arbiter's founders' console.\n\nIf you can read this in your inbox, email works.\n\n— Arbiter",
+                        kind="test")
+        status = g.db.one("SELECT status, error FROM outbox WHERE id = ?", (row["id"],))
+        flash(f"Test email sent to {g.user['email']}. Check your inbox (and spam)." if status["status"] == "sent" else
+              f"The test email was not delivered: {status['error'] or 'email is not set up'}.")
+        return redirect("/founders/outbox")
+
+    @app.post("/founders/outbox/<mail_id>/<do>")
+    @founders_only
+    def founders_mail_again(mail_id, do):
+        """'copy': send this email to me, marked as a test, to see exactly what its reader got. 'resend': send it again to
+        its reader (for emails written before email was set up, or that failed)."""
+        from .. import mail
+        m = g.db.one("SELECT * FROM outbox WHERE id = ?", (mail_id,))
+        if not m or do not in ("copy", "resend"):
+            abort(404)
+        to = g.user["email"] if do == "copy" else m["to_email"]
+        subject = f"[Test copy] {m['subject']}" if do == "copy" else m["subject"]
+        body = (f"(A test copy. The original went to {m['to_email']}.)\n\n" if do == "copy" else "") + m["body"]
+        row = mail.send(g.db, to, subject, body, kind=m["kind"] if do == "resend" else "test", org_id=m["org_id"], event_id=m["event_id"])
+        if do == "resend" and m["status"] in ("local", "failed"):
+            g.db.update("outbox", {"id": m["id"]}, {"error": "sent again"})
+        g.db.audit("mail_" + do, g.user["email"], to=to, subject=m["subject"][:120])
+        ok = g.db.one("SELECT status, error FROM outbox WHERE id = ?", (row["id"],))
+        flash((f"Sent to {to}." if ok["status"] == "sent" else f"Not delivered: {ok['error'] or 'email is not set up'}."))
+        return redirect("/founders/outbox" + (f"?q={request.args.get('q')}" if request.args.get("q") else ""))
 
     @app.get("/founders/events")
     @founders_only
