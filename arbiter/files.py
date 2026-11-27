@@ -7,6 +7,32 @@ from __future__ import annotations
 from .db import DB, now
 
 
+def image_mime(data: bytes) -> str:
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return "image/png"
+
+
+def shrink_screenshot(png: bytes) -> tuple[bytes, str]:
+    """A live-site screenshot as a JPEG (27 Nov: 200 teams' PNGs could fill the free database). Very tall pages are cut to
+    the first 4,000 pixels. Falls back to the PNG if Pillow is missing or the image can't be read."""
+    try:
+        import io
+        from PIL import Image
+        im = Image.open(io.BytesIO(png))
+        im = im.convert("RGB")
+        if im.height > 4000:
+            im = im.crop((0, 0, im.width, 4000))
+        out = io.BytesIO()
+        im.save(out, "JPEG", quality=78, optimize=True, progressive=True)
+        data = out.getvalue()
+        return (data, "image/jpeg") if len(data) < len(png) else (png, "image/png")
+    except Exception:                                          # never lose a screenshot over a conversion problem
+        return png, "image/png"
+
+
 def put(db: DB, key: str, data: bytes, mime: str = "") -> None:
     db.run("DELETE FROM stored_files WHERE key = ?", (key,))
     db.insert("stored_files", {"key": key, "mime": mime, "size_bytes": len(data), "data": data, "created_at": now()})

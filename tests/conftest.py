@@ -13,8 +13,9 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setenv("ARBITER_DEV_LOGIN", "1")
     monkeypatch.setenv("FOUNDER_EMAILS", "founder@arbiter.test")
     monkeypatch.setenv("ARBITER_UPLOADS", str(tmp_path / "uploads"))
-    from arbiter import clock
+    from arbiter import clock, limits
     clock.set_now(None)
+    limits.reset()                                        # rate limits count per test, not across the whole run
     monkeypatch.delenv("APP_ENV", raising=False)
     pg = os.getenv("ARBITER_TEST_DATABASE_URL", "")       # run every test on PostgreSQL too (an empty, throwaway database)
     if pg:

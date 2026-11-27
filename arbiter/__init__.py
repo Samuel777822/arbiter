@@ -9,6 +9,13 @@ from flask import Flask, abort, g, request, session
 from . import db as dbmod
 
 
+# 27 Nov: what a page may load. Our own files, Google's fonts, images over https (Google profile photos); scripts only from us
+# (inline ones too: the pages use small inline scripts); nothing may frame us or send forms elsewhere.
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+       "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self'; connect-src 'self'; "
+       "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
+
+
 def create_app(test_config: dict | None = None) -> Flask:
     app = Flask(__name__)
     production = os.getenv("APP_ENV", "development").lower() == "production"
@@ -36,6 +43,11 @@ def create_app(test_config: dict | None = None) -> Flask:
             sent = request.form.get("csrf") or request.headers.get("X-CSRF-Token", "")
             if not sent or not secrets.compare_digest(sent, session.get("csrf", "")):
                 abort(403, "This form expired. Go back, refresh the page and try again.")
+            from . import auth, limits
+            if request.endpoint in limits.LIMITS:
+                auth.load_user()
+                if limits.too_many(request.endpoint):
+                    abort(429)
 
     @app.teardown_request
     def _close_db(exc):
@@ -54,6 +66,8 @@ def create_app(test_config: dict | None = None) -> Flask:
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("X-Frame-Options", "DENY")
         resp.headers.setdefault("Referrer-Policy", "same-origin")
+        resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        resp.headers.setdefault("Content-Security-Policy", CSP)
         if production:
             resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return resp

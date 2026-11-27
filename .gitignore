@@ -9,3 +9,6 @@ uploads/
 .claude/
 rehearsal-uploads/
 uploads-*/
+*.db-wal
+*.db-shm
+.idea/

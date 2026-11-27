@@ -204,7 +204,8 @@ def _budget_alerts(db: DB, event: dict) -> None:
 
 def image_part(png: bytes) -> dict:
     import base64
-    return {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(png).decode()}}
+    from .files import image_mime
+    return {"type": "image_url", "image_url": {"url": f"data:{image_mime(png)};base64," + base64.b64encode(png).decode()}}
 
 
 def sleep(seconds: float) -> None:

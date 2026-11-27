@@ -11,8 +11,10 @@ from ..auth import login_required
 
 
 def safe_next(target: str) -> str:
-    parts = urlsplit(target or "")
-    return target if target.startswith("/") and not target.startswith("//") and not parts.netloc else "/home"
+    target = target or ""
+    parts = urlsplit(target)
+    bad = "\\" in target or any(ord(ch) < 32 for ch in target)          # "/\\evil.com" is read as "//evil.com" by browsers
+    return target if target.startswith("/") and not target.startswith("//") and not parts.netloc and not bad else "/home"
 
 
 def register(app):
@@ -195,6 +197,12 @@ def register(app):
     def forbidden(e):
         g.error_page = True
         return render_template("message.html", title="Not allowed", text=getattr(e, "description", ""), back="/home"), 403
+
+    @app.errorhandler(429)
+    def too_many(e):
+        g.error_page = True
+        return render_template("message.html", title="Please wait a few minutes",
+                               text="That was tried many times in a short while. Wait a few minutes and try again.", back="/home"), 429
 
     @app.errorhandler(404)
     def not_found(e):

@@ -426,8 +426,9 @@ def job_build_poll(db: DB, job: dict) -> None:
               {"ran": False, "why": "The check ran but produced no results."})
     browser = dict(art["browser"])
     for view, png in art["screens"].items():
-        key = f"{event['id']}/{team['id']}/screen-{view}.png"
-        files.put(db, key, png, "image/png")
+        data, mime = files.shrink_screenshot(png)
+        key = f"{event['id']}/{team['id']}/screen-{view}.{'jpg' if mime == 'image/jpeg' else 'png'}"
+        files.put(db, key, data, mime)
         browser.setdefault("screens", {})[view] = key
     put_facts(db, team["id"], "browser", browser)
     if browser.get("screens"):

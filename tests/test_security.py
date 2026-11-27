@@ -1,0 +1,69 @@
+"""27 Nov security review: who may open what (an access matrix), rate limits, the redirect after sign-in, headers, screenshots."""
+import io
+
+from arbiter import files
+from arbiter.views.public import safe_next
+from tests.conftest import sign_in
+from tests.test_engine import one
+from tests.test_judges import judged_event
+
+
+def protected_urls(slug, org_slug, team):
+    return [f"/judge/{slug}", f"/judge/{slug}/t/{team['slug']}", f"/judge/{slug}/compare", f"/judge/{slug}/flags",
+            f"/judge/{slug}/teams", f"/progress/{slug}/live", f"/screens/{team['id']}/desktop",
+            f"/org/{org_slug}", f"/org/{org_slug}/e/{slug}/teams", f"/org/{org_slug}/e/{slug}/results",
+            f"/org/{org_slug}/e/{slug}/setup", f"/org/{org_slug}/e/{slug}/export.csv", f"/org/{org_slug}/judges",
+            "/founders", "/founders/events", "/founders/health", "/founders/outbox", f"/founders/teams/{team['id']}/story"]
+
+
+def test_only_the_right_people_open_each_page(app, monkeypatch):
+    c, token, org, slug, judge, jtoken = judged_event(app, monkeypatch)
+    team = one("SELECT * FROM teams WHERE project_name = 'FarmAssist'")
+    urls = protected_urls(slug, org["slug"], team)
+    signed_out = app.test_client()
+    for url in urls:                                                     # signed out: always to the sign-in page
+        r = signed_out.get(url)
+        assert r.status_code == 302 and "/login" in r.headers["Location"], url
+    stranger = app.test_client()
+    sign_in(stranger, "nobody@elsewhere.org")
+    other_lead = app.test_client()
+    sign_in(other_lead, "lead1@college.edu")                            # a student of this very hackathon (another team)
+    for who in (stranger, other_lead):
+        for url in urls:
+            assert who.get(url).status_code == 404, url                  # never shown, never hinted at
+    assert stranger.get(f"/e/{slug}/team").status_code == 302           # no team: sent to the code page, sees nothing
+    assert judge.get(f"/org/{org['slug']}/e/{slug}/teams").status_code == 404          # a judge is not an organizer
+    assert judge.get("/founders").status_code == 404
+    assert judge.get(f"/judge/{slug}").status_code == 200
+    assert other_lead.post(f"/judge/{slug}/t/{team['slug']}/score", data={"csrf": "x"}).status_code == 403   # no csrf, no score
+
+
+def test_code_guessing_is_slowed_down(app):
+    s = app.test_client()
+    token = sign_in(s, "guesser@college.edu")
+    codes = [s.post("/join", data={"csrf": token, "code": f"WRONG{i:03d}"}).status_code for i in range(21)]
+    assert codes[:20] == [302] * 20 and codes[20] == 429
+    assert "Please wait a few minutes" in s.post("/join", data={"csrf": token, "code": "X"}).get_data(as_text=True)
+
+
+def test_the_redirect_after_sign_in_stays_on_this_site():
+    for bad in ("https://evil.com", "//evil.com", "/\\evil.com", "\\\\evil.com", "/\tevil", "javascript:alert(1)", ""):
+        assert safe_next(bad) == "/home", bad
+    assert safe_next("/judge/x?y=1") == "/judge/x?y=1"
+
+
+def test_every_page_sends_the_security_headers(client):
+    r = client.get("/")
+    csp = r.headers["Content-Security-Policy"]
+    assert "frame-ancestors 'none'" in csp and "object-src 'none'" in csp and "form-action 'self'" in csp
+    assert r.headers["X-Frame-Options"] == "DENY" and r.headers["X-Content-Type-Options"] == "nosniff"
+
+
+def test_screenshots_are_stored_small():
+    from PIL import Image
+    im = Image.merge("RGB", [Image.effect_noise((1366, 900), 40 + 10 * i) for i in range(3)])     # photo-like, as real sites are
+    buf = io.BytesIO()
+    im.save(buf, "PNG")
+    data, mime = files.shrink_screenshot(buf.getvalue())
+    assert mime == "image/jpeg" and files.image_mime(data) == "image/jpeg" and len(data) < len(buf.getvalue())
+    assert files.shrink_screenshot(b"not an image") == (b"not an image", "image/png")

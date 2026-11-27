@@ -69,4 +69,4 @@ def register(app):
         data = files.get(g.db, key)
         if data is None:
             abort(404)
-        return send_file(io.BytesIO(data), mimetype="image/png", max_age=86400)
+        return send_file(io.BytesIO(data), mimetype=files.image_mime(data), max_age=86400)

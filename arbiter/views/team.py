@@ -127,6 +127,7 @@ def register(app):
                 problem = tm.save_upload(g.db, event, team, phase, field, upload)
                 flash(problem or f"Uploaded {upload.filename}.")
             return redirect(f"/e/{slug}/team/round/{phase_id}")
+        first_time = tm.submission(g.db, team, phase)["status"] != "submitted"
         try:
             problems = tm.save_answers(g.db, event, team, phase, request.form, submit=request.form.get("do") == "submit")
         except ValueError as exc:
@@ -134,15 +135,17 @@ def register(app):
         for p in problems:
             flash(p)
         if request.form.get("do") == "submit" and not problems:
-            flash("Submitted. You can still change it until the deadline. We've emailed your team a copy.")
-            receipt(event, team, phase)
+            flash("Submitted. You can still change it until the deadline." + (" We've emailed you a copy." if first_time else ""))
+            if first_time:
+                receipt(event, team, phase)
             return redirect(f"/e/{slug}/team")
         if not problems:
             flash("Saved as a draft.")
         return redirect(f"/e/{slug}/team/round/{phase_id}")
 
     def receipt(event, team, phase):
-        """Every member gets a short confirmation that the round is in, with what Arbiter will look at (27 Nov)."""
+        """The person who submitted gets a short confirmation, once per round, with what Arbiter will look at (27 Nov). One
+        email, not one per member: the free email plan sends 300 a day."""
         fresh = g.db.one("SELECT * FROM teams WHERE id = ?", (team["id"],))
         lines = [f"{team['name']}'s submission for \"{phase['name']}\" in {event['name']} is in.", "",
                  f"Project: {fresh.get('project_name') or team['name']}",
@@ -150,9 +153,8 @@ def register(app):
                  f"Live link: {fresh.get('live_url') or 'none'}", "",
                  f"You can still change it until the deadline: {mail.base_url()}/e/{event['slug']}/team/round/{phase['id']}",
                  "Arbiter reads your code as it is at the deadline.", "", "— Arbiter"]
-        for m in tm.members(g.db, team["id"]):
-            mail.send(g.db, m["email"], f"Submitted: {team['name']} · {event['name']}", "\n".join(lines), kind="submitted",
-                      org_id=event["org_id"], event_id=event["id"])
+        mail.send(g.db, g.user["email"], f"Submitted: {team['name']} · {event['name']}", "\n".join(lines), kind="submitted",
+                  org_id=event["org_id"], event_id=event["id"])
 
     @app.get("/files/<att_id>")
     @login_required
