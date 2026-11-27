@@ -289,7 +289,8 @@ How to write:
 
 Reply with ONLY a JSON object of this shape (plain prose, no markdown; separate paragraphs with a blank line inside a string):
 {
-  "one_line": "At most 15 words: what it is and who it is for. Shown in the list of all teams.",
+  "one_line": "One or two plain sentences, up to about 35 words: what it is, who it is for, and what it does, so a judge
+               who knows nothing about it understands. Shown in the list of all teams.",
   "verdict": "4-6 sentences for the judge's first 30 seconds: what it is, whether it works, its strongest point, the biggest open
               question, and where Arbiter places it (use the place you are given) and why.",
   "at_a_glance": [{"label": "Does it work?", "answer": "at most 4 words", "tone": "good | mixed | bad | unknown",
