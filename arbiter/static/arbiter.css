@@ -85,6 +85,7 @@ h3{font-family:var(--serif); font-weight:600; font-size:22px; margin:0 0 4px}
   .page-art.art-wing,.page-art.art-seal,.page-art.art-emblem{width:70%; right:-14%; opacity:.5}
 }
 main > *:not(.page-art){position:relative; z-index:1}
+main > .topbar{z-index:8}             /* 27 Nov: the account menu opens over the page below it, so its links can be clicked */
 .topbar{display:flex; justify-content:space-between; align-items:center; gap:12px; margin:4px 0 6px; min-height:30px}
 .back{display:inline-flex; align-items:center; gap:8px; padding:6px 14px 6px 10px; border:1px solid var(--line); border-radius:20px;
   background:rgba(255,255,255,.72); color:var(--ink-2); text-decoration:none; font-size:13.5px; font-weight:500; box-shadow:var(--shadow)}
@@ -555,3 +556,51 @@ input:disabled{opacity:.7}
 .add-teams summary::-webkit-details-marker{display:none}
 .add-teams[open] summary{margin-bottom:14px}
 .big-num{display:block; font-family:var(--serif); font-weight:600; font-size:30px; line-height:1.1}
+
+/* 27 Nov: the progress board. Headings and every team row share ONE grid, so each bubble sits exactly under its heading. */
+.pb-rows .pb-grid{display:grid; grid-template-columns:minmax(210px,1.6fr) repeat(7, minmax(0,1fr)); column-gap:6px; align-items:center;
+  padding:12px 22px}
+.pb-rows .pb-legend{padding-top:16px; padding-bottom:8px; border-bottom:1px solid var(--hair)}
+.pb-rows .pb-legend span{font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); text-align:center; line-height:1.25}
+.pb-rows .pb-legend .pb-name{text-align:left}
+.pb-item{display:block; border-top:1px solid var(--hair)}
+.pb-item:first-of-type{border-top:0}
+.pb-item.failed{background:rgba(245,227,223,.35)}
+.pb-item > summary{list-style:none; cursor:pointer}
+.pb-item > summary::-webkit-details-marker{display:none}
+.pb-item[open] > summary{background:rgba(255,255,255,.5)}
+.pb-row .pb-name b{font-family:var(--serif); font-size:18px; font-weight:600}
+.pb-row .pb-name small{font-size:11.5px; color:var(--muted); margin-left:6px}
+.pb-item.active .pb-line{color:var(--wine)} .pb-item.failed .pb-line{color:var(--fail)} .pb-item.done .pb-line{color:var(--pass)}
+.pb-cost{display:block; font-size:12px; color:var(--muted); margin-top:2px}
+.pb-step{position:relative; display:grid; place-items:center; height:28px}
+.pb-step:not(:last-child)::after{content:""; position:absolute; left:calc(50% + 13px); right:calc(-50% + 7px); top:50%; height:2px; background:var(--hair)}
+.pb-step.s-done:not(:last-child)::after,.pb-step.s-skipped:not(:last-child)::after{background:#CDB7AF}
+.pb-step i{font-style:normal; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:700;
+  border:1.5px solid var(--line); background:#FCFAF6; color:var(--muted); position:relative; z-index:1}
+.pb-step.s-done i{background:var(--wine); border-color:var(--wine); color:#FBF3EF}
+.pb-step.s-skipped i{background:var(--paper-deep); border-color:var(--paper-deep); color:var(--muted)}
+.pb-step.s-failed i{background:var(--fail); border-color:var(--fail); color:#fff; font-size:15px}
+.pb-step.s-queued i{border-color:#CDB7AF}
+.pb-step.s-active i{border:2px solid var(--wine); animation:ring 1.6s ease-out infinite}
+.pb-step.s-active i::after{content:""; width:8px; height:8px; border-radius:50%; background:var(--wine); animation:beat 1.6s ease-in-out infinite}
+.pb-step-name{display:none}
+.pb-detail{display:grid; grid-template-columns:1fr 1fr; gap:18px; padding:4px 22px 18px}
+.pb-detail h4{font:600 11px var(--sans); letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin:8px 0 6px}
+.pb-detail table,.pb-problems table{width:100%}
+.mono-ish{font-family:var(--mono); font-size:11.5px; word-break:break-word}
+.pb-when{font-size:13px; color:var(--ink-2); margin:8px 0 0}
+.pb-eta-label{display:block; font:600 11px var(--sans); letter-spacing:.16em; text-transform:uppercase; color:var(--muted)}
+.pb-eta .countdown{font-family:var(--serif); font-size:40px; font-weight:600; line-height:1.05; color:var(--wine); font-variant-numeric:tabular-nums}
+.pb-note{display:block; font-size:12px; color:var(--partial); margin-top:4px}
+.pb-money{border-top:1px dashed var(--line); padding-top:14px; margin-top:14px}
+.pb-explain h3,.pb-problems h3{margin-bottom:8px}
+@media (prefers-reduced-motion:reduce){ .pb-step.s-active i,.pb-step.s-active i::after{animation:none} }
+@media (max-width:900px){
+  .pb-rows .pb-legend{display:none}
+  .pb-rows .pb-grid{grid-template-columns:repeat(7, minmax(0,1fr)); row-gap:10px; padding:12px 14px}
+  .pb-rows .pb-grid .pb-name{grid-column:1 / -1}
+  .pb-detail{grid-template-columns:1fr; padding:4px 14px 14px; overflow-x:auto}
+  .pb-eta .countdown{font-size:34px}
+}
+.share-actions{display:flex; gap:10px; flex-wrap:wrap; margin-top:12px}

@@ -60,8 +60,8 @@ def openrouter_transport(model: str, messages: list, max_tokens: int, json_mode:
     body = {"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": 0.2, "usage": {"include": True}}
     if json_mode:
         body["response_format"] = {"type": "json_object"}
-    if model.startswith("anthropic/"):
-        body["cache_control"] = {"type": "ephemeral"}            # the big shared prefix is billed at ~0.1x when reused
+    # 27 Nov: no cache_control. Marking a prompt cacheable costs 25% MORE on its input the first time, and deep reviews and
+    # rankings are each sent once, so the cache never paid off (it was most of the gap between ₹29 and GateHub's ₹53).
     if model.startswith("deepseek/"):
         # Found in the 23 Nov live test: with thinking on, DeepSeek spent all 6,000 answer tokens thinking and returned
         # nothing. Our prompts already say exactly what to write, so it answers directly: faster, cheaper, valid JSON.

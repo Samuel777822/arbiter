@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Judging · {{ event.name }}{% endblock %}
+{% block subtitle %}{{ event.name }}{% endblock %}
+{% block nav %}<a href="/e/{{ event.slug }}">{{ event.name }}</a><a href="/e/{{ event.slug }}/team">My project</a>{% endblock %}
+{% block content %}
+<div class="hero">
+  <div class="over">{{ event.name }}</div>
+  {% if event.status in ('results', 'closed') %}
+  <h1>The results are out.</h1>
+  <p class="lede">Thank you for taking part. <a href="/e/{{ event.slug }}/team">See your project page</a>.</p>
+  {% elif event.status == 'judging' %}
+  <h1>The hackathon has ended.<br>Judging is under way.</h1>
+  <p class="lede">Arbiter is reading and testing every project, including yours. Then the judges review the projects, see the
+    scores and decide. <span class="accent">Please wait for the judges and organizers to share the results.</span></p>
+  <p class="muted small" style="margin-top:16px">Nothing more is needed from your team. Your project was judged as it was at the deadline.</p>
+  {% else %}
+  <h1>The hackathon is still on.</h1>
+  <p class="lede">Judging starts after the last deadline. <a href="/e/{{ event.slug }}/team">Go to your project</a>.</p>
+  {% endif %}
+</div>
+{% endblock %}

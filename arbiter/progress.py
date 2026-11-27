@@ -20,6 +20,9 @@ DOING = {"code": "Reading the code and the commits", "build": "Building and test
 # 27 s, Sonnet deep review 63-82 s, GitHub checks 69-198 s), rounded up. Build is GitHub's own time, not a worker's.
 DEFAULT_SECONDS = {"facts": 15, "build": 120, "vision": 15, "review": 40, "rank": 40, "deep": 85}
 GITHUB_AT_ONCE = 20                    # GitHub Actions runs at most 20 checks at once on our plan
+PLAIN = {"code": "Reading the code", "build": "Testing it on a clean computer", "site": "Opening the live site",
+         "report": "Writing the report", "rank": "Ranking all the teams", "deep": "A closer look (top teams)",
+         "done": "Ready for the judges"}
 
 
 def workers() -> int:
@@ -189,10 +192,24 @@ def estimate(db: DB, event: dict, rows: list[dict]) -> dict:
     if not ranked:
         deep_left = engine.shortlist_size(db, event, max(1, sum(1 for r in rows if r["team"]["repo_url"])))
     build_wall = math.ceil(builds_left / GITHUB_AT_ONCE) * sec["build"]
-    seconds = max(work / w, build_wall + sec["vision"] + sec["review"] if builds_left else 0) + rank + math.ceil(deep_left / w) * sec["deep"]
+    # 27 Nov: a step waiting to be tried again (after a failure) holds the ranking back until then; count that wait
+    from datetime import datetime, timezone
+    from . import clock
+    now = clock.utcnow()
+    retry_wait = 0.0
+    for j in db.all("SELECT run_at, kind FROM jobs WHERE event_id = ? AND status = 'queued' AND attempts > 0", (event["id"],)):
+        try:
+            due = datetime.fromisoformat(j["run_at"].replace("Z", "+00:00"))
+            if due.tzinfo is None:
+                due = due.replace(tzinfo=timezone.utc)
+            retry_wait = max(retry_wait, (due - now).total_seconds() + sec.get(j["kind"], 30))
+        except (ValueError, AttributeError):
+            pass
+    seconds = max(work / w, build_wall + sec["vision"] + sec["review"] if builds_left else 0, retry_wait) + rank + math.ceil(deep_left / w) * sec["deep"]
     minutes = max(1, math.ceil(seconds / 60))
     most = max(minutes + 2, math.ceil(minutes * 1.5 / 5) * 5)
-    return {"minutes": minutes, "at_most": most, "text": "about " + say_minutes(minutes), "most_text": "at most " + say_minutes(most)}
+    return {"minutes": minutes, "at_most": most, "seconds": int(seconds), "text": "about " + say_minutes(minutes),
+            "most_text": "at most " + say_minutes(most), "retrying": retry_wait > 0}
 
 
 def say_minutes(minutes: int) -> str:
@@ -202,3 +219,54 @@ def say_minutes(minutes: int) -> str:
         return f"{minutes} minutes"
     h, m = divmod(minutes, 60)
     return f"{h} hour{'s' if h > 1 else ''}" + (f" {m} minutes" if m >= 5 else "")
+
+
+def people(db: DB, event: dict) -> dict:
+    """What organizers and judges want to know at a glance: who is taking part."""
+    eid = event["id"]
+    return {"teams": db.value("SELECT COUNT(*) AS n FROM teams WHERE event_id = ? AND status = 'active'", (eid,), 0),
+            "students": db.value("SELECT COUNT(DISTINCT m.user_id) AS n FROM team_members m JOIN teams t ON t.id = m.team_id "
+                                 "WHERE t.event_id = ?", (eid,), 0),
+            "projects": db.value("SELECT COUNT(*) AS n FROM teams WHERE event_id = ? AND status = 'active' AND repo_url != ''", (eid,), 0),
+            "live_sites": db.value("SELECT COUNT(*) AS n FROM teams WHERE event_id = ? AND status = 'active' AND live_url != ''", (eid,), 0),
+            "judges": db.value("SELECT COUNT(*) AS n FROM event_judges WHERE event_id = ?", (eid,), 0)}
+
+
+def started_at(db: DB, event: dict) -> str:
+    """When judging started (UTC ISO), or ''."""
+    return db.value("SELECT created_at AS n FROM audit_log WHERE event_id = ? AND action = 'judging_started' ORDER BY created_at",
+                    (event["id"],), "") or ""
+
+
+def founder_details(db: DB, event: dict) -> dict:
+    """Founders see everything: for each team every step (tries, start, time taken, the full error) and every AI call (model,
+    tokens, seconds, rupees); for the event the calls, failures and every open problem."""
+    from datetime import datetime
+
+    def secs(a, b):
+        try:
+            return round((datetime.fromisoformat(b) - datetime.fromisoformat(a)).total_seconds())
+        except (ValueError, TypeError):
+            return None
+    eid = event["id"]
+    out: dict = {"teams": {}, "problems": []}
+    names = {t["id"]: (t["project_name"] or t["name"]) for t in db.all("SELECT id, name, project_name FROM teams WHERE event_id = ?", (eid,))}
+    for j in db.all("SELECT * FROM jobs WHERE event_id = ? ORDER BY created_at", (eid,)):
+        row = {"kind": j["kind"], "status": j["status"], "tries": j["attempts"], "started": (j.get("started_at") or "")[11:19],
+               "took": secs(j.get("started_at") or "", j["finished_at"]) if j["finished_at"] else None,
+               "error": (j["last_error"] or "").split("\n")[0][:400], "next_try": j["run_at"][11:19] if j["status"] == "queued" and j["attempts"] else ""}
+        out["teams"].setdefault(j["team_id"] or "_event", {"jobs": [], "calls": [], "rupees": 0.0})["jobs"].append(row)
+        if j["status"] == "failed" or (j["status"] == "queued" and j["attempts"]):
+            out["problems"].append({**row, "team": names.get(j["team_id"], "All teams")})
+    calls = failed = 0
+    for r in db.all("SELECT * FROM agent_runs WHERE event_id = ? ORDER BY started_at", (eid,)):
+        calls += 1
+        failed += r["status"] not in ("ok", "running")
+        rupees = (r["cost_paise"] or 0) / 100
+        t = out["teams"].setdefault(r["team_id"] or "_event", {"jobs": [], "calls": [], "rupees": 0.0})
+        t["calls"].append({"step": r["step"], "model": r["model"].split("/")[-1], "status": r["status"], "tokens_in": r["tokens_in"],
+                           "tokens_out": r["tokens_out"], "secs": secs(r["started_at"], r["finished_at"]) if r["finished_at"] else None,
+                           "rupees": rupees, "error": (r["error"] or "")[:200], "at": r["started_at"][11:19]})
+        t["rupees"] += rupees
+    out["calls"], out["failed_calls"] = calls, failed
+    return out

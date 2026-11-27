@@ -13,6 +13,10 @@
     <a class="btn" href="#score">{{ 'Change your scores' if scored else 'Score this team' }}</a></div>
 </div>
 {% include "report/_report.html" %}
+{% if g.as_judge is defined and not g.as_judge %}
+<div class="panel" id="score"><h2>Judges' scores</h2><p class="hint">You're seeing this room as an organizer: exactly what your judges
+  see. Only judges score here; their scores appear on the results page.</p></div>
+{% else %}
 <form method="post" action="/judge/{{ event.slug }}/t/{{ t.slug }}/score" class="panel" id="score">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>Your scores</h2>
@@ -26,4 +30,5 @@
   </div>
   {% if event.status not in ('results', 'closed') %}<button class="btn" type="submit" style="margin-top:18px">Save my scores</button>{% endif %}
 </form>
+{% endif %}
 {% endblock %}

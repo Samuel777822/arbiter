@@ -20,7 +20,7 @@ def test_a_long_event_no_longer_inflates_the_price():
     assert est["watched_hours"] == 48
     base_line = est["lines"][0]
     assert base_line[1] / 10 < 10                                              # every team's own work: under ₹10 a team
-    assert est["lines"][2][2] == "9 teams × ₹30"                              # the deep reviews are the real cost, shown
+    assert est["lines"][2][2] == "9 teams × ₹35"                              # the deep reviews are the real cost, shown
     assert est["per_team"] < 100
 
 

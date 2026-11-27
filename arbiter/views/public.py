@@ -106,6 +106,7 @@ def register(app):
     @login_required
     def request_org():
         f = {k: request.form.get(k, "").strip() for k in ("name", "kind", "city", "website", "about", "contact_name", "contact_role", "phone")}
+        f["co_emails"] = [e.strip().lower() for e in request.form.getlist("co_email") if e.strip()][:20]
         detailed = "judge_email" in request.form                      # the /organize page; the short form sends 'judges' text
         if detailed:
             cols = {k: request.form.getlist(f"judge_{k}") for k in JUDGE_FIELDS}
@@ -136,6 +137,9 @@ def register(app):
                     problems.append(f"Judge {i}: please give their full name.")
                 if not r["title"]:
                     problems.append(f"Judge {i}: please give their qualification or title.")
+            for e in f["co_emails"]:
+                if not EMAIL.fullmatch(e):
+                    problems.append(f"Other organizers: {e} is not an email address.")
         if not rows:
             problems.append("Please add at least one judge (name and email): judges belong to your organization.")
         if problems:
@@ -147,6 +151,9 @@ def register(app):
         org = people.request_organization(g.db, g.user, name=f["name"], kind=f["kind"] or "other", website=f["website"],
                                           city=f["city"], contact_phone=f["phone"], about=f["about"], judges=rows,
                                           contact_name=f["contact_name"], contact_role=f["contact_role"])
+        for e in f["co_emails"]:
+            if e != g.user["email"].lower():
+                people.invite_co_organizer(g.db, org, e, g.user)
         return redirect(f"/org/{org['slug']}")
 
     @app.post("/join")

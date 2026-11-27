@@ -40,6 +40,10 @@
         <input id="phone" name="phone" type="tel" required maxlength="30" placeholder="+91 98765 43210" value="{{ form.phone or '' }}"></div>
       <div class="field"><label>Email</label><input type="email" value="{{ me.email }}" disabled><small>You signed in with this email.</small></div>
     </div>
+    <div class="field"><label>Other organizers <span class="muted">(optional)</span></label>
+      <div id="co-list">{% for e in (form.co_emails or ['']) %}<input class="co-email" name="co_email" type="email" maxlength="200" placeholder="colleague@college.edu" value="{{ e }}">{% endfor %}</div>
+      <button type="button" class="btn link" id="add-co">＋ Add another organizer</button>
+      <small>They sign in with Google using these emails and see everything you see: the setup, every team, the progress and the judging room.</small></div>
   </section>
 
   <section class="panel">
@@ -81,6 +85,10 @@
       c.querySelector("[data-remove]").hidden = cards.length === 1;
     });
   }
+  document.getElementById("add-co").addEventListener("click", function () {
+    var list = document.getElementById("co-list"), input = list.querySelector("input").cloneNode();
+    input.value = ""; list.appendChild(input); input.focus();
+  });
   document.getElementById("add-judge").addEventListener("click", function () {
     var first = box.querySelector("[data-judge]"), copy = first.cloneNode(true);
     copy.querySelectorAll("input").forEach(function (i) { i.value = ""; });

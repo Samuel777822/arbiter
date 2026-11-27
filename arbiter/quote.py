@@ -22,8 +22,8 @@ COSTS = {                          # rupees
     "watch_hours_cap": 48,         # watching is counted for at most 48 hours, however long the event
     "rank_per_team": 0.2,          # Sonnet ranking every team from the short reports
     "rank_per_team_worst": 0.3,
-    "deep_typical": 25.0,          # one Sonnet deep review (measured ₹14.80-27.40)
-    "deep_worst": 30.0,
+    "deep_typical": 25.0,          # one Sonnet deep review (measured ₹14.70-34.10 on 27 Nov; capped at ~100K tokens: about ₹29)
+    "deep_worst": 35.0,            # the cap (100K tokens in) plus the longest answer we allow, with room for one retry of it
     "deep_short": 12.0,            # optional shorter deep review (Sonnet checks the first report instead of rewriting it)
     "safety": 1.2,                 # +20% on the worst case
     "margin": 0.6,                 # suggested price: the worst case is at most 60% of the price

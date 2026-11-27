@@ -4,6 +4,7 @@ trick), so an open tab costs almost nothing."""
 from __future__ import annotations
 
 import hashlib
+import json
 
 from flask import Response, abort, g, render_template, request
 
@@ -25,6 +26,8 @@ def viewer(db, user, slug):
             return event, "organizer", org
     if people.event_for_judge(db, user["id"], slug):
         return event, "judge", None
+    if people.team_for_student(db, user["id"], slug):
+        return event, "student", None                     # students get a calm message, never the board
     return None, "", None
 
 
@@ -40,13 +43,46 @@ def register(app):
             abort(404)
         return event, role, org
 
+    def when(event, b):
+        """The start time in the event's own clock, how long ago, and (when finished) how long it took."""
+        from datetime import datetime, timedelta
+        from .. import clock
+        raw = progress.started_at(g.db, event)
+        if not raw:
+            return {}
+        try:
+            start = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            return {}
+        tz = clock.tz(event.get("timezone") or "Asia/Kolkata")
+        mins = int((clock.utcnow() - start).total_seconds() // 60)
+        out = {"started": start.astimezone(tz).strftime("%H:%M"), "ago": "just now" if mins < 1 else progress.say_minutes(mins) + " ago"}
+        if b["eta"] and not b["finished"]:
+            out["ready_by"] = (clock.utcnow() + timedelta(seconds=b["eta"]["seconds"])).astimezone(tz).strftime("%H:%M")
+        if b["finished"]:
+            done = json.loads(event.get("settings") or "{}").get("reports_ready", "")
+            try:
+                took = int((datetime.fromisoformat(done.replace("Z", "+00:00")) - start).total_seconds() // 60)
+                out["took"] = progress.say_minutes(max(1, took))
+                out["ago"] = ""
+            except ValueError:
+                pass
+        return out
+
     def render_board(event, role):
-        return render_template("progress/_board.html", b=progress.board(g.db, event), event=event, money=role != "judge")
+        b = progress.board(g.db, event)
+        return render_template("progress/_board.html", b=b, event=event, role=role, ppl=progress.people(g.db, event),
+                               when=when(event, b), plain=progress.PLAIN,
+                               d=progress.founder_details(g.db, event) if role == "founder" else {})
 
     @app.get("/progress/<slug>")
     @login_required
     def progress_page(slug):
         event, role, org = load(slug)
+        if role == "student":
+            return render_template("progress/student.html", event=event,
+                                   here={"art": "angel-relief", "role": "team", "role_label": "Team view",
+                                         "back": {"label": "Your team", "url": f"/e/{slug}/team"}})
         label, url = BACK[role]
         here = {"art": "seal", "role": role, "role_label": LABEL[role],
                 "back": {"label": label, "url": url.format(org=event["org_slug"], slug=slug)}}
@@ -57,6 +93,8 @@ def register(app):
     @login_required
     def progress_live(slug):
         event, role, _org = load(slug)
+        if role == "student":
+            abort(404)
         html = render_board(event, role)
         digest = hashlib.sha1(html.encode("utf-8")).hexdigest()[:16]
         if request.headers.get("X-Live-Hash") == digest:

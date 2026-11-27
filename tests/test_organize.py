@@ -169,3 +169,29 @@ def test_a_lost_connection_is_recorded_as_a_failed_call(app, monkeypatch):
     rows = d.all("SELECT status, error FROM agent_runs WHERE event_id = ?", (event["id"],))
     d.close()
     assert rows and all(r["status"] == "failed" and "quiet" in r["error"] for r in rows)        # never left "running"
+
+
+def test_other_organizers_given_at_sign_up_become_organizers(client):
+    token = sign_in(client, "meera@rvce.edu.in", "Meera")
+    client.post("/organizations", data={"csrf": token, **GOOD, "co_email": ["ravi@rvce.edu.in", "", "MEERA@rvce.edu.in"]})
+    d = DB()
+    invites = [r["email"] for r in d.all("SELECT email FROM org_invites")]
+    d.close()
+    assert invites == ["ravi@rvce.edu.in"]                                    # blank and the sign-up's own email skipped
+
+
+def test_organizers_see_the_judging_room_but_only_judges_score(app, monkeypatch):
+    from tests.test_engine import FakeGitHub, FakeModels, live_event, run_all
+    FakeGitHub(monkeypatch)
+    FakeModels(monkeypatch)
+    c, token, org, slug = live_event(app, n_teams=2)
+    run_all("2026-12-05T10:00")
+    run_all("2026-12-06T09:20", rounds=40)
+    room = c.get(f"/judge/{slug}")
+    assert room.status_code == 200 and "teams ranked" in room.get_data(as_text=True)
+    d = DB()
+    team = d.one("SELECT t.* FROM teams t JOIN events e ON e.id = t.event_id WHERE e.slug = ? LIMIT 1", (slug,))
+    d.close()
+    page = c.get(f"/judge/{slug}/t/{team['slug']}").get_data(as_text=True)
+    assert "exactly what your judges" in page and 'action="/judge/' + slug not in page.split("Judges' scores")[1][:400]
+    assert c.post(f"/judge/{slug}/t/{team['slug']}/score", data={"csrf": token}).status_code == 404     # organizers can't score

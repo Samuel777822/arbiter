@@ -20,7 +20,10 @@ from . import ai, clock, events as ev, files, github, mail, prompts, runner, sna
 from .db import DB, new_id, now
 
 REVIEW_CODE_CHARS = 220_000          # ≈ 55K tokens: fits DeepSeek cheaply and stays under Haiku's 100K fallback limit
-DEEP_CODE_CHARS = 420_000            # ≈ 105K tokens for Sonnet's deep review
+DEEP_CODE_CHARS = 420_000            # the most code a deep review may ever see (before the token budget below)
+DEEP_PROMPT_TOKENS = 100_000         # 27 Nov: the WHOLE deep-review prompt (rules, facts, first report and code) stays near this.
+                                     # GateHub's was 189K tokens and cost ₹53; at 100K a deep review costs about ₹29.
+CHARS_PER_TOKEN = 3.0                # careful: code and minified text pack more tokens per character than prose
 WATCH_EVERY_MIN = 30
 JUDGING_GRACE_MIN = 10
 
@@ -462,13 +465,20 @@ def _inputs(db: DB, event: dict, team: dict):
     return setup, repo, rb, tb, fb
 
 
-def _code(team: dict, repo: dict, budget: int):
+def _code(team: dict, repo: dict, budget: int, names: bool = False):
     if not repo.get("sha"):
-        return [], 0
+        return ([], 0, []) if names else ([], 0)
     owner, name = _repo(team)
     snap = snapshot.read_tarball(github.tarball(owner, name, repo["sha"]))
     files = snapshot.pick_files(snap, budget)
-    return files, max(0, len(snap["files"]) - len(files))
+    omitted = max(0, len(snap["files"]) - len(files))
+    return (files, omitted, snapshot.omitted_names(snap, files)) if names else (files, omitted)
+
+
+def deep_code_budget(other_chars: int) -> int:
+    """Characters of code that still fit once the rest of the deep-review prompt is counted (never below 60K, so even a
+    long first report leaves Sonnet the most important files)."""
+    return max(60_000, min(DEEP_CODE_CHARS, int(DEEP_PROMPT_TOKENS * CHARS_PER_TOKEN) - other_chars))
 
 
 def job_review(db: DB, job: dict) -> None:
@@ -658,10 +668,11 @@ def job_deep(db: DB, job: dict) -> None:
     event, team = _event(db, job), _team(db, job)
     setup, repo, rb, tb, fb = _inputs(db, event, team)
     first = latest_report(db, team["id"])
-    files, omitted = _code(team, repo, DEEP_CODE_CHARS)
     from . import quote
     short = quote.short_deep(setup)                       # only when the founders' quote chose the shorter deep review
-    system, user = prompts.deep_prompt(rb, tb, fb, (first or {}).get("data", {}), files, omitted, short=short)
+    bare_system, bare_user = prompts.deep_prompt(rb, tb, fb, (first or {}).get("data", {}), [], 0, short=short)
+    files, omitted, names = _code(team, repo, deep_code_budget(len(bare_system) + len(bare_user)), names=True)
+    system, user = prompts.deep_prompt(rb, tb, fb, (first or {}).get("data", {}), files, omitted, short=short, omitted_names=names)
     out = ai.call(db, event=event, team_id=team["id"], step="deep", role="deep", system=system, user=user,
                   max_tokens=6000 if short else 16000,
                   demo=lambda: {**(first or {}).get("data", {}), "corrections": [], "judge_brief": {

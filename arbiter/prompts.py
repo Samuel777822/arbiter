@@ -212,8 +212,11 @@ Reply with JSON, every team exactly once, best first:
 
 
 def deep_prompt(rulebook_text: str, team_text: str, facts_text: str, first_report: dict, files: list[tuple[str, str]],
-                omitted: int, short: bool = False) -> tuple[str, str]:
+                omitted: int, short: bool = False, omitted_names: list[str] | None = None) -> tuple[str, str]:
     code = "\n".join(f"=== {path} ===\n{text}" for path, text in files)
+    if omitted_names:
+        code += ("\n\n=== files not shown (to keep this review focused; judge only what you can see, and say so if a "
+                 "conclusion would need one of these) ===\n" + "\n".join(omitted_names))
     system = PRINCIPLES + """
 
 Your job now: this team is on the judges' shortlist. A first report was written by a faster model. Verify EVERY check, claim and

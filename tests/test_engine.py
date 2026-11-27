@@ -173,7 +173,7 @@ def test_snapshot_reads_code_skips_dependencies_and_finds_stack_ai_and_leaked_ke
     in_tests = snapshot.facts(snapshot.read_tarball(tarball({"tests/test_api.py": "KEY = 'sk-" + "b" * 40 + "'"})))
     assert in_tests["secrets_committed"] == 0 and in_tests["secret_like_in_tests"] == 1        # a fake key in a test: not a leak
     picked = [p for p, _ in snapshot.pick_files(snap, 10_000)]
-    assert picked[0] == "package.json"
+    assert picked[:2] == ["README.md", "package.json"]                                  # what it is, then what it's built with
 
 
 def test_score_uses_the_organizers_weights_not_the_model():

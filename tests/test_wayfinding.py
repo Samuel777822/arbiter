@@ -52,8 +52,9 @@ def test_the_organizer_sees_the_steps_and_a_big_join_code(app):
     event = DB().one("SELECT * FROM events WHERE org_id = ?", (org["id"],))
     setup = c.get(f"/org/{org['slug']}/e/{event['slug']}/setup").get_data(as_text=True)
     assert f'<span class="code" id="joincode">{event["join_code"]}</span>' in setup
-    assert "Send on WhatsApp" in setup and f"/e/{event['slug']}" in setup
-    assert "from the moment the hackathon is ready" in setup                    # not yet priced
+    assert "Copy the code" in setup and "Copy the invitation" in setup and f"/e/{event['slug']}" in setup
+    assert "WhatsApp" not in setup and "wa.me" not in setup                    # 27 Nov: copy, no WhatsApp button
+    assert "once the hackathon is ready" in setup                               # not yet priced
     home = c.get(f"/org/{org['slug']}").get_data(as_text=True)
     assert event["join_code"] in home and "Continue setup" in home
 
@@ -201,9 +202,9 @@ def test_only_open_hackathons_and_never_ones_the_student_is_already_in(app):
 def test_an_organizer_can_make_a_hackathon_invite_only(app):
     c, token, org, event = ready_event(app)
     setup = c.get(f"/org/{org['slug']}/e/{event['slug']}/setup").get_data(as_text=True)
-    assert "Sent automatically." in setup and "Stop emailing it" in setup
+    assert "Arbiter also emails this code" in setup and "Make it invite-only" in setup
     c.post(f"/org/{org['slug']}/e/{event['slug']}/open-join", data={"csrf": token, "open_join": "0"})
-    assert "Only by hand." in c.get(f"/org/{org['slug']}/e/{event['slug']}/setup").get_data(as_text=True)
+    assert "Invite-only: students join only with the code" in c.get(f"/org/{org['slug']}/e/{event['slug']}/setup").get_data(as_text=True)
     sign_in(app.test_client(), "quiet@student.edu")
     assert codes_sent_to("quiet@student.edu") == []
     other = app.test_client()

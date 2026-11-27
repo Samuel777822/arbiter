@@ -11,11 +11,19 @@ from ..db import new_id, now
 
 
 def register(app):
-    def room(slug):
+    def room(slug, scoring=False):
+        """The hackathon's judging room. Its judges score in it; its organizers (and founders) see exactly what the judges see
+        (27 Nov), but only judges can score."""
         event = people.event_for_judge(g.db, g.user["id"], slug)
-        if not event:
-            abort(404)
-        return event
+        if event:
+            g.as_judge = True
+            return event
+        if not scoring:
+            event = g.db.one("SELECT e.*, o.slug AS org_slug FROM events e JOIN organizations o ON o.id = e.org_id WHERE e.slug = ?", (slug,))
+            if event and people.org_for_member(g.db, g.user["id"], event["org_slug"]):
+                g.as_judge = False
+                return event
+        abort(404)
 
     def team_in(event, team_slug):
         team = g.db.one("SELECT * FROM teams WHERE event_id = ? AND slug = ?", (event["id"], team_slug))
@@ -65,7 +73,7 @@ def register(app):
     @app.post("/judge/<slug>/t/<team_slug>/score")
     @login_required
     def judge_score(slug, team_slug):
-        event = room(slug)
+        event = room(slug, scoring=True)
         team = team_in(event, team_slug)
         if event["status"] in ("results", "closed"):
             abort(403, "Results are out; scores can no longer change.")

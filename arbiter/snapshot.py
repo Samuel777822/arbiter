@@ -134,29 +134,68 @@ def facts(snap: dict) -> dict:
             "notes": notes}
 
 
+LONG_FILE_CHARS = 60_000          # longer files keep their start and end (where imports, setup and exports are)
+DATA_LIKE = (".csv", ".tsv", ".svg", ".map", ".geojson", ".ipynb")
+
+
+def is_noise(path: str, text: str) -> bool:
+    """Generated, minified or data files: they fill a model's room and say little about what the team built."""
+    p = path.lower()
+    name = PurePosixPath(p).name
+    if name.endswith((".min.js", ".min.css", ".bundle.js", ".chunk.js")) or p.endswith(DATA_LIKE):
+        return True
+    if name.endswith(".json") and name not in ("package.json", "tsconfig.json", "manifest.json", "app.json") and len(text) > 20_000:
+        return True                                    # a data dump (questions, products, translations), not code
+    lines = text.count("\n") + 1
+    return len(text) > 5_000 and len(text) / lines > 300   # minified: a few enormous lines
+
+
+def _shorten(path: str, text: str) -> str:
+    if len(text) <= LONG_FILE_CHARS:
+        return text
+    head, tail = text[:48_000], text[-8_000:]
+    hidden = text[48_000:-8_000].count("\n")
+    return f"{head}\n[... {hidden} lines in the middle of {path} not shown: the file is very long ...]\n{tail}"
+
+
 def pick_files(snap: dict, budget_chars: int) -> list[tuple[str, str]]:
-    """The files that explain the project best, within a character budget: manifests and entry points first, then the rest of
-    the source by importance, tests last. Files that don't fit are listed by name only."""
+    """The files that explain the project best, within a character budget (27 Nov, so a deep review stays near 100,000
+    tokens without losing what matters): the README and manifests first, then entry points and routes, then the rest of the
+    source by importance, docs and config after, tests last. Generated, minified and data files are left out; very long
+    files keep their start and end. Files that don't fit are listed by name only (see omitted_names)."""
     files = snap["files"]
 
     def rank(path: str) -> tuple:
         p = path.lower()
         name = PurePosixPath(p).name
-        if name in ("package.json", "requirements.txt", "pyproject.toml", "pom.xml", "go.mod", "pubspec.yaml", "dockerfile"):
-            return (0, len(p))
-        if re.search(r"(^|/)(main|app|index|server|api|routes?|views?|models?)\.[a-z]+$", p) or "/api/" in p:
-            return (1, len(p))
+        depth = p.count("/")
+        if name in ("readme.md", "readme.txt", "readme"):
+            return (0, depth, len(p))
+        if name in ("package.json", "requirements.txt", "pyproject.toml", "pom.xml", "go.mod", "pubspec.yaml", "dockerfile",
+                    "cargo.toml", "build.gradle", "project.godot"):
+            return (1, depth, len(p))
+        if re.search(r"(^|/)(main|app|index|server|api|routes?|views?|models?|schema|urls|handlers?)\.[a-z]+$", p) or "/api/" in p:
+            return (2, depth, len(p))
         if re.search(r"test|spec", p):
-            return (4, len(p))
-        if p.endswith((".md", ".json", ".yml", ".yaml", ".css", ".scss", ".html")):
-            return (3, len(p))
-        return (2, len(p))
+            return (5, depth, len(p))
+        if p.endswith((".md", ".json", ".yml", ".yaml", ".css", ".scss", ".html", ".txt", ".toml", ".xml")):
+            return (4, depth, len(p))
+        return (3, depth, len(p))
 
     out, used = [], 0
     for path in sorted(files, key=rank):
         text = files[path]
+        if is_noise(path, text) and rank(path)[0] > 1:
+            continue
+        text = _shorten(path, text)
         if used + len(text) > budget_chars:
             continue
         out.append((path, text))
         used += len(text)
     return out
+
+
+def omitted_names(snap: dict, picked: list[tuple[str, str]], limit: int = 80) -> list[str]:
+    """The names of the files a model did not get, most important first, so it knows they exist and doesn't guess."""
+    shown = {p for p, _ in picked}
+    return [p for p in snap["files"] if p not in shown][:limit]

@@ -1,38 +1,99 @@
-{# The live board (also what /progress/<slug>/live returns). b = progress.board(); money = show the AI spend (not to judges). #}
+{# The live board (also what /progress/<slug>/live returns).
+   b = progress.board(); role = founder | organizer | judge; ppl = who takes part; when = start time; d = founders' details.
+   Founders see everything (times, tries, full errors, every AI call and rupee). Organizers and judges see a clear countdown,
+   who is taking part and each team's step in plain words: never money or model names. #}
 {% set icon = {'done': '✓', 'failed': '×', 'skipped': '–', 'active': '', 'queued': '', 'waiting': ''} %}
+{% set founder = role == 'founder' %}
+{% set state_word = {'done':'done','failed':'could not be done','skipped':'not needed','active':'working on it now','queued':'next in line','waiting':'not yet'} %}
+
 <div class="pb-head panel" data-active="{{ 1 if b.counts.active else 0 }}">
   <div class="pb-top">
     <div>
       <div class="over">{% if b.finished %}Finished{% elif b.judging %}Judging in progress{% else %}Waiting for the deadline{% endif %}</div>
-      <div class="pb-pct"><b>{{ b.percent }}%</b><span>of {{ b.teams }} team{{ 's' if b.teams != 1 }}' steps done</span></div>
+      <div class="pb-pct"><b>{{ b.percent }}%</b><span>of the work for {{ b.teams }} team{{ 's' if b.teams != 1 }} is done</span></div>
+      {% if when.started %}<p class="pb-when">Started at <b>{{ when.started }}</b>{% if when.ago %} · {{ when.ago }}{% endif %}{% if b.finished and when.took %} · took {{ when.took }}{% endif %}</p>{% endif %}
     </div>
-    <div class="pb-eta">{% if b.finished %}<b>All done</b><span>reports, ranking and deep reviews are ready</span>
-      {% elif b.eta %}<b>{{ b.eta.text }}</b><span>{{ b.eta.most_text }} · {{ b.workers }} jobs at once</span>
-      {% else %}<b>Not started</b><span>starts when the last deadline passes</span>{% endif %}</div>
+    <div class="pb-eta">
+      {% if b.finished %}<b>Ready</b><span>The judging room is open: reports, ranking and the closer looks are all done.</span>
+      {% elif b.eta %}
+        <span class="pb-eta-label">Ready in</span>
+        <b class="countdown" data-seconds="{{ b.eta.seconds }}">{{ b.eta.text|replace('about ', '') }}</b>
+        <span>{{ b.eta.text|capitalize }}, {{ b.eta.most_text }}{% if when.ready_by %} · ready by about {{ when.ready_by }}{% endif %}</span>
+        {% if b.eta.retrying %}<span class="pb-note">Includes a short wait: a step is being tried again.</span>{% endif %}
+      {% else %}<b>Not started</b><span>Arbiter starts as soon as the last deadline passes.</span>{% endif %}
+    </div>
   </div>
   <div class="pb-bar{{ ' moving' if b.counts.active }}" role="progressbar" aria-valuenow="{{ b.percent }}" aria-valuemin="0" aria-valuemax="100"><i style="width:{{ b.percent }}%"></i></div>
   <div class="figures pb-figs">
-    <div><b>{{ b.counts.done }}</b><span>done</span></div>
-    <div><b>{{ b.counts.active }}</b><span>working now</span></div>
-    <div><b>{{ b.counts.waiting }}</b><span>waiting</span></div>
-    <div><b{% if b.counts.failed %} style="color:var(--fail)"{% endif %}>{{ b.counts.failed }}</b><span>need a look</span></div>
-    {% if money %}<div><b>₹{{ '{:,.0f}'.format(b.spent_paise / 100) }}</b><span>AI spent{% if b.budget_paise %} of ₹{{ '{:,.0f}'.format(b.budget_paise / 100) }}{% endif %}</span></div>{% endif %}
+    <div><b>{{ ppl.teams }}</b><span>teams</span></div>
+    <div><b>{{ ppl.students }}</b><span>students joined</span></div>
+    <div><b>{{ ppl.projects }}</b><span>projects with code</span></div>
+    <div><b>{{ ppl.live_sites }}</b><span>live sites</span></div>
+    <div><b>{{ ppl.judges }}</b><span>judges</span></div>
+    <div><b>{{ b.counts.done }}</b><span>teams ready</span></div>
+    <div><b{% if b.counts.failed %} style="color:var(--fail)"{% endif %}>{{ b.counts.failed }}</b><span>with a step that couldn't be done</span></div>
   </div>
+  {% if founder %}
+  <div class="figures pb-figs pb-money">
+    <div><b>₹{{ '{:,.2f}'.format(b.spent_paise / 100) }}</b><span>AI spent{% if b.budget_paise %} of the ₹{{ "{:,.0f}".format(b.budget_paise / 100) }} budget{% endif %}</span></div>
+    <div><b>{{ d.calls }}</b><span>AI calls</span></div>
+    <div><b{% if d.failed_calls %} style="color:var(--fail)"{% endif %}>{{ d.failed_calls }}</b><span>calls that failed</span></div>
+    <div><b>{{ b.workers }}</b><span>jobs at once</span></div>
+    <div><a class="btn quiet" href="/founders/events/{{ event.id }}/report">Full run report →</a></div>
+  </div>
+  {% endif %}
 </div>
 
+{% if not founder and not b.finished and b.judging %}
+<div class="panel pb-explain">
+  <h3>What is happening now</h3>
+  <ol class="plain-list">
+    <li><b>Every team, at the same time:</b> Arbiter reads the code, tests the app on a clean computer, opens the live site, and writes a short report.</li>
+    <li><b>Then all teams are ranked</b> on your criteria, and the top teams get a closer look with questions for the judges.</li>
+    <li><b>Then the judging room opens.</b> {% if role == 'judge' %}You'll get an email; your scores and your order decide.{% else %}Your judges get an email; their scores and order decide.{% endif %}</li>
+  </ol>
+  <p class="small muted">If a step couldn't be done for a team (for example, an empty repository), the team still gets a report from what Arbiter could see, and it says why.</p>
+</div>
+{% endif %}
+
+{% if founder and d.problems %}
+<div class="panel pb-problems"><h3>Needs a look ({{ d.problems|length }})</h3>
+  <table class="plain"><thead><tr><th>Team</th><th>Step</th><th>Tries</th><th>What happened</th><th>Next try</th></tr></thead><tbody>
+  {% for p in d.problems %}<tr><td class="small">{{ p.team }}</td><td class="small">{{ p.kind }}</td><td class="small">{{ p.tries }}</td>
+    <td class="small mono-ish">{{ p.error }}</td><td class="small">{{ p.next_try or ('gave up: fallback report' if p.status == 'failed' else '') }}</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endif %}
+
 <ol class="flow" aria-label="Where the teams are">{% for key, label in b.steps %}{% set n = b.at_step[key] %}
-  <li class="{{ 'busy' if n and key != 'done' else '' }}{{ ' end' if key == 'done' }}"><span class="fl-n">{{ b.counts.done if key == 'done' else n }}</span><span class="fl-l">{{ label }}</span></li>{% endfor %}
+  <li class="{{ 'busy' if n and key != 'done' else '' }}{{ ' end' if key == 'done' }}"><span class="fl-n">{{ b.counts.done if key == 'done' else n }}</span><span class="fl-l">{{ label if founder else plain[key] }}</span></li>{% endfor %}
 </ol>
 
 <div class="pb-rows">
-  <div class="pb-legend" aria-hidden="true"><span></span>{% for key, label in b.steps %}<span>{{ label }}</span>{% endfor %}</div>
+  <div class="pb-grid pb-legend" aria-hidden="true"><span class="pb-name">Team</span>{% for key, label in b.steps %}<span>{{ label }}</span>{% endfor %}</div>
   {% for r in b.rows %}{% set t = r.team %}
-  <div class="pb-row {{ r.status }}">
-    <div class="pb-name"><b>{{ t.project_name or t.name }}</b>{% if r.rank %}<small>#{{ r.rank }}</small>{% endif %}
-      <span class="pb-line">{{ r.line }}</span></div>
-    <ol class="track">{% for key, label, state, why in r.steps %}
-      <li class="s-{{ state }}" title="{{ label }}: {{ {'done':'done','failed':'failed','skipped':'skipped','active':'working now','queued':'next in line','waiting':'not yet'}[state] }}{% if why %} · {{ why }}{% endif %}"><i>{{ icon[state] }}</i></li>{% endfor %}
-    </ol>
-  </div>
+  {% if founder %}<details class="pb-item {{ r.status }}">{% else %}<div class="pb-item {{ r.status }}">{% endif %}
+    {% if founder %}<summary>{% endif %}
+    <div class="pb-grid pb-row">
+      <div class="pb-name"><b>{{ t.project_name or t.name }}</b>{% if r.rank %}<small>#{{ r.rank }}</small>{% endif %}
+        <span class="pb-line">{{ r.line }}</span>
+        {% if founder %}<span class="pb-cost">₹{{ '%.2f'|format((d.teams.get(t.id) or {}).get('rupees', 0)) }} · details ▾</span>{% endif %}</div>
+      {% for key, label, state, why in r.steps %}
+      <span class="pb-step s-{{ state }}" title="{{ (label if founder else plain[key]) }}: {{ state_word[state] }}{% if why %} · {{ why }}{% endif %}"><i>{{ icon[state] }}</i><em class="pb-step-name">{{ label if founder else plain[key] }}</em></span>
+      {% endfor %}
+    </div>
+    {% if founder %}</summary>
+    {% set td = d.teams.get(t.id) or {'jobs': [], 'calls': []} %}
+    <div class="pb-detail">
+      <div><h4>Steps</h4><table class="plain"><thead><tr><th>Step</th><th>State</th><th>Tries</th><th>Started (UTC)</th><th>Took</th><th>Error</th></tr></thead><tbody>
+        {% for j in td.jobs %}<tr><td class="small">{{ j.kind }}</td><td class="small">{{ j.status }}</td><td class="small">{{ j.tries }}</td><td class="small">{{ j.started or '—' }}</td>
+          <td class="small">{{ (j.took|string ~ 's') if j.took is not none else '—' }}</td><td class="small mono-ish">{{ j.error or '' }}</td></tr>{% endfor %}
+      </tbody></table></div>
+      <div><h4>AI calls</h4>{% if td.calls %}<table class="plain"><thead><tr><th>At</th><th>Step</th><th>Model</th><th>Tokens in / out</th><th>Secs</th><th>₹</th></tr></thead><tbody>
+        {% for c in td.calls %}<tr><td class="small">{{ c.at }}</td><td class="small">{{ c.step }}{% if c.status != 'ok' %} <span style="color:var(--fail)">{{ c.status }}</span>{% endif %}</td>
+          <td class="small">{{ c.model }}</td><td class="small">{{ '{:,}'.format(c.tokens_in) }} / {{ '{:,}'.format(c.tokens_out) }}</td>
+          <td class="small">{{ c.secs if c.secs is not none else '—' }}</td><td class="small">{{ '%.2f'|format(c.rupees) }}</td></tr>{% endfor %}
+      </tbody></table>{% else %}<p class="small muted">No AI calls yet.</p>{% endif %}</div>
+    </div>
+    </details>{% else %}</div>{% endif %}
   {% else %}<div class="panel empty"><h3>No teams yet</h3></div>{% endfor %}
 </div>

@@ -14,7 +14,7 @@ def add_judge(app, c, token, org, slug):
     return judge
 
 
-def test_founders_organizers_and_judges_watch_but_only_founders_and_organizers_see_money(app, monkeypatch):
+def test_founders_organizers_and_judges_watch_but_only_founders_see_money(app, monkeypatch):
     FakeGitHub(monkeypatch, runner=True)
     FakeModels(monkeypatch)
     c, token, org, slug = live_event(app)
@@ -22,13 +22,17 @@ def test_founders_organizers_and_judges_watch_but_only_founders_and_organizers_s
     run_all("2026-12-05T10:00")
     run_all("2026-12-06T09:20", rounds=40)
     page = c.get(f"/progress/{slug}").get_data(as_text=True)
-    assert "Judging progress" in page and "Organizer view" in page and "AI spent" in page and 'data-live="/progress/' in page
+    assert "Judging progress" in page and "Organizer view" in page and 'data-live="/progress/' in page
+    assert "AI spent" not in page and "₹" not in page.split("<main>")[1].split("</main>")[0]       # 27 Nov: money is founders' only
+    assert "students joined" in page and "projects with code" in page and "Ready for the judges" in page
     assert f'href="/org/{org["slug"]}/e/{slug}/teams"' in page                                 # a way back
     jpage = judge.get(f"/progress/{slug}").get_data(as_text=True)
     assert "Judging progress" in jpage and "Judge view" in jpage and "AI spent" not in jpage and "₹" not in jpage
     founder = app.test_client()
     sign_in(founder, "founder@arbiter.test")
-    assert "Founder console" in founder.get(f"/progress/{slug}").get_data(as_text=True)
+    fpage = founder.get(f"/progress/{slug}").get_data(as_text=True)
+    assert "Founder console" in fpage and "AI spent" in fpage and "AI calls" in fpage and "Full run report" in fpage
+    assert "<details class=\"pb-item" in fpage and "Tokens in / out" in fpage                     # every team's steps and calls
     stranger = app.test_client()
     sign_in(stranger, "nobody@else.org")
     assert stranger.get(f"/progress/{slug}").status_code == 404
@@ -73,7 +77,7 @@ def test_each_team_shows_its_steps_while_judging_runs_then_all_done(app, monkeyp
     d.close()
     assert end["finished"] and end["percent"] == 100 and end["counts"]["done"] == 3 and end["eta"] is None
     page = c.get(f"/progress/{slug}").get_data(as_text=True)
-    assert "All done" in page and page.count('class="pb-row done"') == 3
+    assert "The judging room is open" in page and page.count('class="pb-item done"') == 3
 
 
 def test_a_failed_step_is_red_with_a_plain_reason(app, monkeypatch):
@@ -126,3 +130,40 @@ def test_measured_step_times_replace_the_defaults(app):
     assert progress.measured_seconds(d)["review"] == 30 and progress.measured_seconds(d)["deep"] == progress.DEFAULT_SECONDS["deep"]
     d.close()
     assert progress.plain_error("GitHubError: Repository or commit not found") == "The repository could not be opened (it may be private or deleted)."
+
+
+def test_students_get_a_calm_message_never_the_board(app, monkeypatch):
+    FakeGitHub(monkeypatch)
+    FakeModels(monkeypatch)
+    c, token, org, slug = live_event(app, n_teams=1)
+    run_all("2026-12-06T09:20", rounds=1)                                   # judging has started
+    from arbiter.db import DB
+    d = DB()
+    d.run("UPDATE events SET status = 'judging' WHERE slug = ?", (slug,))
+    d.commit()
+    d.close()
+    student = app.test_client()
+    sign_in(student, "lead0@college.edu")
+    page = student.get(f"/progress/{slug}").get_data(as_text=True)
+    assert "Judging is under way" in page and "wait for the judges" in page and "pb-rows" not in page and "₹" not in page
+    assert student.get(f"/progress/{slug}/live").status_code == 404
+
+
+def test_the_countdown_counts_a_retry_wait(app, monkeypatch):
+    from datetime import timedelta
+    from arbiter import clock, progress
+    from arbiter.db import DB
+    FakeGitHub(monkeypatch)
+    FakeModels(monkeypatch)
+    c, token, org, slug = live_event(app, n_teams=2)
+    run_all("2026-12-06T09:20", rounds=1)
+    d = DB()
+    event = d.one("SELECT * FROM events WHERE slug = ?", (slug,))
+    d.run("UPDATE events SET status = 'judging' WHERE id = ?", (event["id"],))
+    event["status"] = "judging"
+    calm = progress.estimate(d, event, progress.board(d, event)["rows"])
+    later = (clock.utcnow() + timedelta(minutes=9)).isoformat(timespec="seconds")
+    d.run("UPDATE jobs SET status = 'queued', attempts = 1, run_at = ? WHERE event_id = ? AND kind = 'facts'", (later, event["id"]))
+    waiting = progress.estimate(d, event, progress.board(d, event)["rows"])
+    d.close()
+    assert waiting["retrying"] and waiting["seconds"] >= 9 * 60 and waiting["seconds"] > calm["seconds"]

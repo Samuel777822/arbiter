@@ -6,8 +6,9 @@
 <div class="hero" style="min-height:0">
   <div class="over">{{ event.name }}</div>
   <h1>Judging progress</h1>
-  <p class="lede">Every team goes through the same steps. A moving step is being worked on right now; ticks are done; a red cross
-    needs a look (the team still gets a report). <span id="live-dot" class="live-dot" data-state="on">● Live</span></p>
+  <p class="lede">{% if role == 'founder' %}Everything, live: every team's steps with their times, tries and errors, every AI call
+    and what it cost. Open a team for its details.{% else %}Every team goes through the same steps, all at the same time. A ring means
+    Arbiter is working on that step right now; a tick means done.{% endif %} <span id="live-dot" class="live-dot" data-state="on">● Live</span></p>
 </div>
 <div id="board" data-live="/progress/{{ event.slug }}/live">{{ board_html|safe }}</div>
 <script>
@@ -33,6 +34,16 @@
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { clearTimeout(timer); tick(); } });
   schedule();
+  // the countdown: the server's estimate counts down second by second; each refresh resets it to the newest estimate
+  var shownFor = null, endsAt = 0;
+  setInterval(function () {
+    var el = box.querySelector('.countdown');
+    if (!el) { return; }
+    var secs = parseInt(el.getAttribute('data-seconds') || '0', 10);
+    if (shownFor !== el) { shownFor = el; endsAt = Date.now() + secs * 1000; }
+    var left = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
+    el.textContent = left > 0 ? Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2) : 'any moment now';
+  }, 1000);
 })();
 </script>
 {% endblock %}
