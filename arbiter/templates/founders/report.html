@@ -33,7 +33,7 @@
 <div class="grid2">
 <div class="panel table-wrap"><h2>Each team</h2>
   <table class="plain"><thead><tr><th>Team</th><th>Score</th><th>AI cost</th></tr></thead><tbody>
-  {% for t in r.teams %}<tr><td class="small"><b>{{ t.name }}</b>{% if t.deep %} <span class="pill ok">deep review</span>{% endif %}<br><span class="muted">{{ t.repo|replace('https://github.com/', '') }}</span></td>
+  {% for t in r.teams %}<tr><td class="small"><b>{{ t.name }}</b> <a href="/founders/teams/{{ t.id }}/story">writer trial →</a>{% if t.deep %} <span class="pill ok">deep review</span>{% endif %}<br><span class="muted">{{ t.repo|replace('https://github.com/', '') }}</span></td>
     <td class="small">{{ t.score if t.score is not none else '—' }}</td><td class="small">₹{{ '%.2f'|format(t.rupees) }}</td></tr>{% endfor %}
   </tbody></table></div>
 <div class="panel table-wrap"><h2>How long each step took</h2>

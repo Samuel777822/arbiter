@@ -27,12 +27,14 @@ ROLE_MODELS = {
     "vision": ("ARBITER_MODEL_VISION", ["anthropic/claude-haiku-5.5"]),
     "select": ("ARBITER_MODEL_SELECT", ["anthropic/claude-sonnet-5.5"]),
     "deep": ("ARBITER_MODEL_DEEP", ["anthropic/claude-sonnet-5.5"]),
+    "writer": ("ARBITER_MODEL_WRITER", ["anthropic/claude-haiku-5.5", "deepseek/deepseek-v4.1-flash"]),   # 27 Nov
 }
 # USD per million tokens: (input, output, cached input, long-prompt threshold, multiplier above it)
 PRICES = {
     "deepseek/deepseek-v4.1-flash": (0.05, 0.199, 0.001, 10**9, 1),
     "anthropic/claude-haiku-5.5": (0.10, 0.50, 0.01, 100_000, 5),
     "anthropic/claude-sonnet-5.5": (2.0, 10.0, 0.10, 10**9, 1),
+    "google/gemini-3.8-flash": (0.83, 4.12, 0.21, 10**9, 1),
 }
 INR_PER_USD = float(os.getenv("ARBITER_INR_PER_USD", "85")) * 1.055        # + OpenRouter's 5.5% credit fee
 
@@ -127,7 +129,7 @@ def parse_json(text: str) -> dict:
 
 
 def call(db: DB, *, event: dict, team_id: str, step: str, role: str, system: str, user: str | list,
-         max_tokens: int = 4000, json_mode: bool = True, demo=None) -> dict:
+         max_tokens: int = 4000, json_mode: bool = True, demo=None, models: list[str] | None = None) -> dict:
     """One model call, recorded with its cost. Returns {'data': dict, 'model': str, 'cost_paise': int}.
     Tries the role's models in order; a bad JSON answer gets one retry."""
     transport, demo_mode = TRANSPORT, False
@@ -138,7 +140,7 @@ def call(db: DB, *, event: dict, team_id: str, step: str, role: str, system: str
     content = user if isinstance(user, list) else [{"type": "text", "text": user}]
     messages = [{"role": "system", "content": system}, {"role": "user", "content": content}]
     errors = []
-    for model in (["demo (no AI key)"] if demo_mode else models_for(role)):
+    for model in (["demo (no AI key)"] if demo_mode else (models or models_for(role))):
         for attempt in range(2):
             run = db.insert("agent_runs", {"id": new_id(), "event_id": event["id"], "team_id": team_id, "step": step,
                                            "model": model if transport is not None else "", "tokens_in": 0, "tokens_cached": 0,

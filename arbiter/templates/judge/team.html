@@ -4,6 +4,8 @@
 {% block subtitle %}the judging room{% endblock %}
 {% block nav %}{% include "judge/_nav.html" %}{% endblock %}
 {% block content %}
+{% set s = v.story %}{% set team = t %}{% set shots = v.shots %}
+{% set scores_by_name = {} %}{% for r in (v.breakdown.rows if v.breakdown else []) %}{% set _ = scores_by_name.update({r.name|lower: r.out_of}) %}{% endfor %}
 <div class="hero" style="min-height:280px">
   <div class="over">{% if v.place %}Place {{ v.place.rank }}{% if v.place.g and v.place.g.pick %} · Arbiter's pick{% elif v.report and v.report.kind == 'deep' %} · deep-reviewed{% endif %}{% else %}Team{% endif %}{% if v.track %} · {{ v.track.name }}{% endif %}{% if v.problem %} · {{ v.problem.code }}{% endif %}</div>
   <h1>{{ t.project_name or t.name }}</h1>
@@ -12,7 +14,14 @@
   <div class="tbar">{% if v.report %}<a href="#why-score" class="tbar-score"><b>{{ v.report.score }}</b><small>Arbiter's score · why</small></a>{% endif %}
     <a class="btn" href="#score">{{ 'Change your scores' if scored else 'Score this team' }}</a></div>
 </div>
+{% if v.story %}
+{% include "report/_story.html" with context %}
+<details class="panel story-findings"><summary><b>Arbiter's full findings</b> <span class="muted small">the investigators' scores, checks and evidence, for anyone who wants every detail</span></summary>
 {% include "report/_report.html" %}
+</details>
+{% else %}
+{% include "report/_report.html" %}
+{% endif %}
 {% if g.as_judge is defined and not g.as_judge %}
 <div class="panel" id="score"><h2>Judges' scores</h2><p class="hint">You're seeing this room as an organizer: exactly what your judges
   see. Only judges score here; their scores appear on the results page.</p></div>

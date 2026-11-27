@@ -56,7 +56,7 @@ def build(db: DB, event: dict) -> dict:
                                                 "(SELECT id FROM teams WHERE event_id = ?) ORDER BY version", (eid,))}
     deep = {r["team_id"] for r in db.all("SELECT DISTINCT team_id FROM reports WHERE kind = 'deep' AND team_id IN "
                                          "(SELECT id FROM teams WHERE event_id = ?)", (eid,))}
-    team_rows = sorted(({"name": t["name"], "repo": t["repo_url"], "rupees": round(per_team.get(tid, 0.0), 2),
+    team_rows = sorted(({"id": tid, "name": t["name"], "repo": t["repo_url"], "rupees": round(per_team.get(tid, 0.0), 2),
                          "score": (reports.get(tid) or {}).get("score"), "deep": tid in deep} for tid, t in teams.items()),
                        key=lambda x: -x["rupees"])
     jobs = db.all("SELECT kind, status, started_at, finished_at, created_at, last_error FROM jobs WHERE event_id = ?", (eid,))

@@ -1,0 +1,66 @@
+{# The judges' explanation of one team, written by the writer model from everything Arbiter found (27 Nov).
+   s = the story; team = the team; scores_by_name = {criterion name: (score, weight)} from the report; shots = screenshot views. #}
+{% macro prose(text) %}{% for p in (text or '').split('\n\n') if p.strip() %}<p>{{ p.strip() }}</p>{% endfor %}{% endmacro %}
+<article class="story">
+  <header class="story-head">
+    <div class="over">The explanation for judges</div>
+    <p class="story-verdict">{{ s.verdict }}</p>
+  </header>
+
+  {% if s.what_it_is %}
+  <section class="story-sec"><h2>What they built</h2>
+    {% for para in s.what_it_is %}{{ prose(para) }}{% endfor %}</section>
+  {% endif %}
+
+  {% if s.walkthrough %}
+  <section class="story-sec"><h2>How someone uses it</h2>
+    {% if shots %}<div class="story-shots">{% for v in shots %}<figure><img src="/screens/{{ team.id }}/{{ v }}" alt="The live site on a {{ 'phone' if v == 'mobile' else 'computer' }}" loading="lazy"><figcaption>The live site on a {{ 'phone' if v == 'mobile' else 'computer' }}, as Arbiter saw it</figcaption></figure>{% endfor %}</div>{% endif %}
+    <ol class="story-steps">{% for w in s.walkthrough %}<li><h3>{{ w.title }}</h3>{{ prose(w.text) }}</li>{% endfor %}</ol></section>
+  {% endif %}
+
+  {% if s.checks %}
+  <section class="story-sec"><h2>What Arbiter checked, and what it found</h2>
+    <div class="story-checks">{% for c in s.checks %}
+      <div class="story-check"><h3>{{ c.what }}</h3>
+        <dl><dt>How</dt><dd>{{ c.how }}</dd><dt>Found</dt><dd>{{ c.found }}</dd><dt>What it means</dt><dd>{{ c.means }}</dd></dl></div>{% endfor %}</div></section>
+  {% endif %}
+
+  {% if s.claims %}
+  <section class="story-sec"><h2>What they said, and whether it holds</h2>
+    {% for c in s.claims %}{% set v = (c.verdict or '')|lower %}
+    <div class="story-claim"><span class="claim-pill {{ 'ok' if v == 'true' else ('part' if v == 'partly' else ('no' if v == 'false' else 'unknown')) }}">{{ {'true': 'Holds', 'partly': 'Partly', 'false': 'Does not hold'}.get(v, "Couldn't check") }}</span>
+      <div><b>“{{ c.claim }}”</b>{{ prose(c.explanation) }}</div></div>{% endfor %}</section>
+  {% endif %}
+
+  {% if s.github and (s.github.story or s.github.timeline) %}
+  <section class="story-sec"><h2>How they built it</h2>
+    {% if s.github.explainer %}<aside class="story-aside">{{ prose(s.github.explainer) }}</aside>{% endif %}
+    {% for para in s.github.story %}{{ prose(para) }}{% endfor %}
+    {% if s.github.timeline %}<ol class="story-timeline">{% for t in s.github.timeline %}<li><span class="tl-when">{{ t.when }}</span><span class="tl-who">{{ t.who }}</span><p>{{ t.what }}</p></li>{% endfor %}</ol>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if s.scores %}
+  <section class="story-sec"><h2>Why each score</h2>
+    {% for c in s.scores %}{% set w = scores_by_name.get((c.criterion or '')|lower) %}
+    <div class="story-score"><div class="ss-head"><h3>{{ c.criterion }}</h3><span class="ss-num">{{ c.score }}<small>/10</small></span>{% if w %}<span class="ss-weight">counts for {{ w }} of 100</span>{% endif %}</div>
+      {{ prose(c.explanation) }}</div>{% endfor %}</section>
+  {% endif %}
+
+  {% if s.strengths or s.concerns %}
+  <section class="story-sec story-two">
+    <div><h2>Its strengths</h2><ul>{% for x in s.strengths %}<li>{{ x }}</li>{% endfor %}</ul></div>
+    <div><h2>What to weigh</h2><ul>{% for x in s.concerns %}<li>{{ x }}</li>{% endfor %}</ul></div>
+  </section>
+  {% endif %}
+
+  {% if s.questions %}
+  <section class="story-sec"><h2>What to ask them</h2>
+    <ol class="story-questions">{% for q in s.questions %}<li><b>{{ q.ask }}</b>{% if q.why %}<p>{{ q.why }}</p>{% endif %}</li>{% endfor %}</ol></section>
+  {% endif %}
+
+  {% if s.glossary %}
+  <section class="story-sec"><h2>Words used above</h2>
+    <dl class="story-glossary">{% for g in s.glossary %}<dt>{{ g.term }}</dt><dd>{{ g.meaning }}</dd>{% endfor %}</dl></section>
+  {% endif %}
+</article>

@@ -638,3 +638,57 @@ input:disabled{opacity:.7}
 @media (max-width:900px){ .told{grid-template-columns:1fr 1fr} .told > div:nth-child(n+7){grid-column:1 / -1} .price-card{grid-template-columns:1fr} .price-math > .op{display:none} }
 .calc-table tr.loss td[data-k=keep],.calc-table tr.loss td[data-k=margin]{color:var(--fail)}
 .founders-only{display:inline-block; margin:12px 0 0; padding:6px 12px; border-radius:20px; background:var(--wine-soft); border:1px solid #E5CFC8; color:var(--wine); font-size:13px; font-weight:500}
+
+/* 27 Nov: the judges' explanation. A reading column: generous type, room to breathe, one idea per block. */
+.story{position:relative; z-index:1; background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow);
+  padding:38px clamp(20px, 5vw, 64px) 30px; margin-bottom:22px}
+.story p{font-size:16.5px; line-height:1.75; color:var(--ink); margin:0 0 14px; max-width:72ch}
+.story-head{border-bottom:1px solid var(--hair); padding-bottom:24px; margin-bottom:8px}
+.story-verdict{font-family:var(--serif); font-size:23px; line-height:1.55; color:var(--ink); margin:10px 0 0; max-width:62ch}
+.story-sec{padding:26px 0 8px; border-bottom:1px solid var(--hair)}
+.story-sec:last-child{border-bottom:0}
+.story-sec h2{font-size:27px; margin:0 0 14px}
+.story-sec h3{font-family:var(--serif); font-size:19px; font-weight:600; margin:0 0 6px}
+.story-shots{display:flex; gap:16px; flex-wrap:wrap; margin:4px 0 18px}
+.story-shots figure{margin:0; flex:1 1 260px; max-width:420px}
+.story-shots img{width:100%; border-radius:10px; border:1px solid var(--line); box-shadow:var(--shadow); display:block}
+.story-shots figcaption{font-size:12.5px; color:var(--muted); margin-top:6px}
+.story-steps{list-style:none; counter-reset:st; padding:0; margin:0}
+.story-steps li{counter-increment:st; position:relative; padding:4px 0 8px 52px}
+.story-steps li::before{content:counter(st); position:absolute; left:0; top:2px; width:34px; height:34px; border-radius:50%; display:grid; place-items:center;
+  background:var(--wine); color:#FBF3EF; font-family:var(--serif); font-weight:700; font-size:17px}
+.story-checks{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+.story-check{border:1px solid var(--hair); border-radius:14px; padding:16px 18px; background:rgba(255,255,255,.55)}
+.story-check dl{margin:6px 0 0; display:grid; grid-template-columns:auto 1fr; gap:6px 12px; font-size:15px; line-height:1.55}
+.story-check dt{font:600 11px var(--sans); letter-spacing:.12em; text-transform:uppercase; color:var(--muted); padding-top:3px}
+.story-check dd{margin:0; color:var(--ink)}
+.story-claim{display:grid; grid-template-columns:auto 1fr; gap:14px; padding:12px 0; border-top:1px solid var(--hair)}
+.story-claim:first-of-type{border-top:0}
+.story-claim b{display:block; font-size:16px; margin-bottom:4px}
+.claim-pill{font:600 11.5px var(--sans); padding:5px 10px; border-radius:20px; white-space:nowrap; align-self:start}
+.claim-pill.ok{background:#E8EEE3; color:var(--pass)} .claim-pill.part{background:#F3EBD9; color:var(--partial)}
+.claim-pill.no{background:#F5E3DF; color:var(--fail)} .claim-pill.unknown{background:var(--paper-deep); color:var(--muted)}
+.story-aside{background:var(--wine-soft); border-radius:14px; padding:14px 18px 2px; margin:0 0 16px}
+.story-aside p{font-size:15px}
+.story-timeline{list-style:none; margin:8px 0 0; padding:0 0 0 18px; border-left:2px solid #E2D3CB}
+.story-timeline li{position:relative; padding:0 0 14px 12px}
+.story-timeline li::before{content:""; position:absolute; left:-25px; top:6px; width:12px; height:12px; border-radius:50%; background:var(--wine); border:2px solid #FCFAF6}
+.tl-when{font-weight:600; font-size:14px; color:var(--ink)} .tl-who{font-size:13px; color:var(--muted); margin-left:10px}
+.story-timeline p{font-size:15px; margin:2px 0 0}
+.story-score{padding:12px 0; border-top:1px solid var(--hair)}
+.story-score:first-of-type{border-top:0}
+.ss-head{display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; margin-bottom:6px}
+.ss-head h3{margin:0}
+.ss-num{font-family:var(--serif); font-size:26px; font-weight:600; color:var(--wine)} .ss-num small{font-size:14px; color:var(--muted)}
+.ss-weight{font-size:13px; color:var(--muted)}
+.story-two{display:grid; grid-template-columns:1fr 1fr; gap:28px}
+.story-two ul{margin:0; padding-left:20px} .story-two li{font-size:15.5px; line-height:1.65; margin-bottom:10px}
+.story-questions{padding-left:22px; margin:0} .story-questions li{margin-bottom:14px; font-size:16px}
+.story-questions p{font-size:15px; color:var(--ink-2); margin:4px 0 0}
+.story-glossary{display:grid; grid-template-columns:minmax(140px, auto) 1fr; gap:8px 18px; margin:0}
+.story-glossary dt{font-weight:600} .story-glossary dd{margin:0; color:var(--ink-2); line-height:1.55}
+.story-findings > summary{cursor:pointer; list-style:none}
+.story-findings > summary::-webkit-details-marker{display:none}
+.writer-tabs{display:flex; gap:12px; flex-wrap:wrap; margin-top:18px}
+.writer-tabs form{display:flex; align-items:center; gap:6px}
+@media (max-width:900px){ .story{padding:24px 18px} .story-verdict{font-size:20px} .story-checks,.story-two{grid-template-columns:1fr} .story-glossary{grid-template-columns:1fr} .story-claim{grid-template-columns:1fr} }

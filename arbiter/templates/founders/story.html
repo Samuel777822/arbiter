@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Writer trial · {{ team.project_name or team.name }}{% endblock %}
+{% block subtitle %}founders' console{% endblock %}
+{% block nav %}{% set ftab = "events" %}{% include "founders/_nav.html" %}{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">Writer trial · {{ event.name }}</div>
+  <h1>{{ team.project_name or team.name }}</h1>
+  <p class="lede">The same findings, written for judges by different models. Read each, then choose the writer for every team.</p>
+  <div class="writer-tabs">{% for k, m in models.items() %}{% set got = versions[k] %}
+    <form method="post" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="model" value="{{ k }}">
+      <a class="btn {{ '' if k == key else 'quiet' }}" href="?model={{ k }}">{{ {'haiku': 'Claude Haiku', 'deepseek': 'DeepSeek', 'gemini': 'Gemini Flash'}[k] }}{% if got %} · ₹{{ '%.2f'|format((got.cost_paise or 0) / 100) }}{% endif %}</a>
+      <button class="btn link" type="submit">{{ 'Write again' if got else 'Write it' }}</button></form>{% endfor %}</div>
+</div>
+{% if waiting %}<div class="panel"><p><b>Being written…</b> It takes about a minute. This page refreshes by itself.</p></div>
+<script>setTimeout(function () { location.reload(); }, 8000);</script>{% endif %}
+{% if s %}
+{% set team = team %}{% set shots = v.shots %}
+{% set scores_by_name = {} %}{% for r in (v.breakdown.rows if v.breakdown else []) %}{% set _ = scores_by_name.update({r.name|lower: r.out_of}) %}{% endfor %}
+<p class="small muted">Written by {{ s.model }} · ₹{{ '%.2f'|format((s.cost_paise or 0) / 100) }}</p>
+{% include "report/_story.html" with context %}
+{% elif not waiting %}<div class="panel"><p>Not written with this model yet. Press “Write it” above.</p></div>{% endif %}
+{% endblock %}

@@ -699,6 +699,8 @@ def job_finish(db: DB, job: dict) -> None:
         sha = get_facts(db, t["id"], "repo").get("sha", "")
         if sha:
             github.forget_tarball(sha)
+    for t in db.all("SELECT id FROM teams WHERE event_id = ? AND status = 'active'", (event["id"],)):
+        enqueue(db, "write", event["id"], t["id"], dedupe=f"write:{t['id']}")      # the judges' explanation (27 Nov)
     settings = json.loads(event.get("settings") or "{}")
     settings["reports_ready"] = now()
     db.update("events", {"id": event["id"]}, {"settings": json.dumps(settings), "updated_at": now()})
@@ -763,5 +765,11 @@ def demo_report(db: DB, setup: dict, team: dict) -> dict:
             "confidence": "low", "confidence_note": "Demo mode: no AI model was used."}
 
 
+def job_write(db: DB, job: dict) -> None:
+    from . import writer
+    writer.job_write(db, job)
+
+
 HANDLERS = {"watch": job_watch, "freeze": job_freeze, "facts": job_facts, "build": job_build, "build_poll": job_build_poll,
-            "vision": job_vision, "review": job_review, "rank": job_rank, "shortlist": job_rank, "deep": job_deep, "finish": job_finish}
+            "vision": job_vision, "review": job_review, "rank": job_rank, "shortlist": job_rank, "deep": job_deep, "finish": job_finish,
+            "write": job_write}

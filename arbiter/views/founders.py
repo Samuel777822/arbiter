@@ -133,6 +133,37 @@ def register(app):
         return Response(buf.getvalue(), mimetype="text/csv",
                         headers={"Content-Disposition": f"attachment; filename=arbiter-ai-calls-{event['slug']}.csv"})
 
+    @app.get("/founders/teams/<team_id>/story")
+    @founders_only
+    def founders_story(team_id):
+        """Try the writer on one team with DeepSeek, Haiku or Gemini, and read each version (27 Nov)."""
+        from .. import reports, writer
+        team = g.db.one("SELECT * FROM teams WHERE id = ?", (team_id,))
+        if not team:
+            abort(404)
+        event = g.db.one("SELECT * FROM events WHERE id = ?", (team["event_id"],))
+        key = request.args.get("model", "haiku")
+        key = key if key in writer.MODELS else "haiku"
+        versions = {k: writer.story_of(g.db, team_id, k) for k in writer.MODELS}
+        waiting = g.db.one("SELECT 1 AS x FROM jobs WHERE team_id = ? AND kind = 'write' AND status IN ('queued', 'running') "
+                           "AND payload LIKE ?", (team_id, f'%"{key}"%'))
+        view = reports.team_view(g.db, event, team)
+        return render_template("founders/story.html", team=team, event=event, key=key, models=writer.MODELS, versions=versions,
+                               s=versions.get(key) or {}, waiting=bool(waiting), v=view)
+
+    @app.post("/founders/teams/<team_id>/story")
+    @founders_only
+    def founders_story_write(team_id):
+        from .. import engine, writer
+        from ..db import new_id
+        team = g.db.one("SELECT * FROM teams WHERE id = ?", (team_id,))
+        key = request.form.get("model", "")
+        if not team or key not in writer.MODELS:
+            abort(404)
+        engine.enqueue(g.db, "write", team["event_id"], team_id, {"model": key}, dedupe=f"write-try:{team_id}:{key}:{new_id()}")
+        g.db.audit("writer_tried", g.user["email"], event_id=team["event_id"], team=team["name"], model=key)
+        return redirect(f"/founders/teams/{team_id}/story?model={key}")
+
     @app.post("/founders/events/<event_id>/end-now")
     @founders_only
     def founders_end_now(event_id):

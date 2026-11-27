@@ -33,6 +33,7 @@ PLACES = {
     "founders_events": ("seal", "founder", "Founders' console", "/founders"),
     "founders_outbox": ("wing", "founder", "Founders' console", "/founders"),
     "founders_health": ("guardian", "founder", "Founders' console", "/founders"),
+    "founders_story": ("angel-relief", "founder", "Hackathons", "/founders/events"),
     "founders_run_report": ("seal", "founder", "Hackathons", "/founders/events"),
     "founders_quote": ("seal", "founder", "Founders' console", "/founders"),
     "org_home": ("angel-relief", "organizer", "Your roles", "/choose"),

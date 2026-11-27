@@ -34,6 +34,8 @@ def team_view(db: DB, event: dict, team: dict) -> dict:
             "watch": engine.get_facts(db, team["id"], "watch"), "arch_svg": arch_svg(data.get("architecture") or {}),
             "arch_links": arch_links(data.get("architecture") or {}),
             "breakdown": score_breakdown(ev.load(db, event), data), "brief": brief_of(data),
+            "story": engine.get_facts(db, team["id"], "story"),
+            "shots": sorted((engine.get_facts(db, team["id"], "browser").get("screens") or {}).keys()),
             "journey": journey(data, engine.get_facts(db, team["id"], "browser"), team["id"]),
             "glossary": [g for g in data.get("glossary") or [] if isinstance(g, dict) and g.get("term")][:8],
             "place": _place(db, event, team)}
