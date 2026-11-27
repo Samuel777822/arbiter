@@ -49,9 +49,14 @@ def test_mistakes_are_explained_and_nothing_typed_is_lost(client):
     d.close()
 
 
-def test_host_a_hackathon_goes_to_the_registration_page(client):
-    page = client.get("/").get_data(as_text=True)
-    assert 'href="/organize">Host a hackathon' in page
+def test_signed_out_visitors_only_see_what_arbiter_is_and_actions_start_with_sign_in(client):
+    for url in ("/", "/pricing", "/how-it-works", "/demo"):
+        page = client.get(url).get_data(as_text=True)
+        assert 'href="/organize"' not in page and "Get your price" not in page and "Ask for a price" not in page, url
+    assert 'href="/login?next=/organize">Sign in to get started' in client.get("/").get_data(as_text=True)
+    assert "Organizers pay nothing" in client.get("/pricing").get_data(as_text=True)
+    sign_in(client, "meera@rvce.edu.in")
+    assert 'href="/organize">Host a hackathon' in client.get("/").get_data(as_text=True)      # signed in: the action
 
 
 def test_setup_marks_where_to_start_and_every_row_has_an_arrow(app):

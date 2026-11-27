@@ -13,7 +13,7 @@
   {% endif %}
 </section>
 <section class="sec cta-band panel">
-  <div><h2>Want this for your hackathon?</h2><p class="muted">Tell us the date and size. We'll send a price before you pay anything.</p></div>
-  <div class="cta-row"><a class="btn" href="/organize">Host a hackathon</a><a class="btn quiet" href="/pricing">See pricing</a></div>
+  <div><h2>Want this for your hackathon?</h2><p class="muted">Free for organizers: each team pays a small fee when it joins.</p></div>
+  <div class="cta-row"><a class="btn" href="{{ '/organize' if me else '/login?next=/organize' }}">{{ 'Host a hackathon' if me else 'Sign in to get started' }}</a><a class="btn quiet" href="/pricing">See pricing</a></div>
 </section>
 {% endblock %}
