@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Check with Brevo · Arbiter{% endblock %}
+{% block subtitle %}founders' console{% endblock %}
+{% block nav %}{% set ftab = "outbox" %}{% include "founders/_nav.html" %}{% endblock %}
+{% block content %}
+<div class="hero page-head">
+  <div class="over">Founders' console · Emails</div>
+  <h1>What happened to the emails</h1>
+  <p class="lede">Straight from Brevo: every step of every email sent to one address in the last 7 days, newest first.</p>
+</div>
+<form method="get" class="panel mail-actions"><input type="email" name="email" value="{{ email }}" placeholder="name@example.com" aria-label="Email address" style="flex:1; min-width:240px">
+  <button class="btn" type="submit">Check with Brevo</button></form>
+{% if result.error %}<div class="flash">{{ result.error }}</div>
+{% elif email %}
+  {% if result.events %}
+  <div class="panel"><table class="my-table"><thead><tr><th>When (UTC)</th><th>What happened</th><th>Email</th><th>Why</th></tr></thead><tbody>
+  {% for e in result.events %}<tr><td class="small">{{ e.when }}</td>
+    <td><b style="color:{{ 'var(--pass)' if e.event in ('delivered', 'opened', 'clicks', 'loadedByProxy') else ('var(--fail)' if e.event in ('hardBounces', 'softBounces', 'blocked', 'spam', 'invalid', 'error') else 'var(--ink)') }}">{{ e.what }}</b></td>
+    <td class="small">{{ e.subject }}</td><td class="small muted">{{ e.reason }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<div class="panel empty"><p>Brevo has no emails to {{ email }} in the last 7 days.</p></div>{% endif %}
+{% endif %}
+<p><a href="/founders/outbox">← Back to Emails</a></p>
+{% endblock %}

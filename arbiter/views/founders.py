@@ -147,6 +147,15 @@ def register(app):
         return render_template("founders/outbox.html", mails=mails, email_ready=ready, q=q, counts=counts,
                                sender=_os.getenv("EMAIL_FROM", "").strip())
 
+    @app.get("/founders/outbox/track")
+    @founders_only
+    def founders_mail_track():
+        """What really happened to the emails sent to one address, straight from Brevo."""
+        from .. import mail
+        email = request.args.get("email", "").strip().lower()[:200]
+        result = mail.brevo_events(email) if email else {}
+        return render_template("founders/track.html", email=email, result=result)
+
     @app.post("/founders/outbox/test")
     @founders_only
     def founders_mail_test():

@@ -90,3 +90,16 @@ def test_founders_find_an_email_send_themselves_a_copy_and_send_again(app):
     stranger = app.test_client()
     stoken = sign_in(stranger, "nobody@x.org")
     assert stranger.post(f"/founders/outbox/{first['id']}/resend", data={"csrf": stoken}).status_code == 404
+
+
+def test_founders_ask_brevo_what_happened_to_an_email(app, monkeypatch):
+    from arbiter import mail
+    monkeypatch.setattr(mail, "brevo_events", lambda email, days=7: {"events": [
+        {"when": "2026-11-27 16:19:02", "subject": "Your room", "event": "blocked", "what": mail.EVENT_WORDS["blocked"], "reason": "hard bounce before"}]})
+    founder = app.test_client()
+    sign_in(founder, "founder@arbiter.test")
+    page = founder.get("/founders/outbox/track?email=naveena@x.com").get_data(as_text=True)
+    assert "Blocked by Brevo" in page and "hard bounce before" in page
+    stranger = app.test_client()
+    sign_in(stranger, "nobody@x.org")
+    assert stranger.get("/founders/outbox/track?email=naveena@x.com").status_code == 404

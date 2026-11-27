@@ -32,9 +32,11 @@
       <span class="mail-pill {{ m.status }}">{{ {'sent':'Delivered','local':'Not sent','failed':'Failed','queued':'Sending'}[m.status] }}</span>
       <span class="mail-main"><b>{{ m.subject }}</b><span class="small muted">to {{ m.to_email }} · {{ m.created_at.replace('T', ' ')[:16] }} UTC</span></span>
       <span class="caret" aria-hidden="true">▾</span></summary>
+    {% if m.status == 'sent' %}<p class="small muted" style="margin:10px 0 0">“Delivered” here means Brevo accepted it. Press “Check with Brevo” to see whether the inbox got it.</p>{% endif %}
     {% if m.status == 'failed' and m.error %}<p class="small" style="color:var(--fail); margin:10px 0 0">Why it failed: {{ m.error }}</p>{% endif %}
     <pre class="mail-body">{{ m.body }}</pre>
     <div class="mail-again">
+      <a class="btn quiet" href="/founders/outbox/track?email={{ m.to_email|urlencode }}">Check with Brevo</a>
       <form method="post" action="/founders/outbox/{{ m.id }}/copy{{ '?q=' ~ q if q }}"><input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="btn quiet" type="submit">Send me a test copy</button></form>
       {% if m.status in ('local', 'failed') and m.error != 'sent again' %}
