@@ -107,3 +107,24 @@ def test_founders_see_a_run_report_with_every_ai_call(app, monkeypatch):
     assert csv.count("\n") == calls + 1 and csv.startswith("started_at,")
     assert "Run report" in founder.get("/founders/events").get_data(as_text=True)
     assert c.get(f"/founders/events/{event['id']}/report").status_code in (302, 403, 404)   # organizers cannot
+
+
+def test_founders_can_open_every_organization_to_support_it(app):
+    from tests.test_setup import approved_org, new_event
+    from tests.conftest import sign_in as sign
+    c, token, org = approved_org(app)
+    slug, base = new_event(c, token, org)
+    founder = app.test_client()
+    sign(founder, "founder@arbiter.test")
+    assert founder.get(f"/org/{org['slug']}").status_code == 200
+    assert founder.get(base).status_code == 200
+    assert f'href="/org/{org["slug"]}">Open its pages' in founder.get("/founders").get_data(as_text=True)
+    stranger = app.test_client()
+    sign(stranger, "someone@else.org")
+    assert stranger.get(f"/org/{org['slug']}").status_code == 404                 # still private to everyone else
+
+
+def test_a_nothing_here_page_never_claims_a_role(client):
+    sign_in(client, "student@college.edu")
+    page = client.get("/founders").get_data(as_text=True)
+    assert "Nothing here" in page and "Founder console" not in page

@@ -159,9 +159,16 @@ def set_org_status(db: DB, org_id: str, status: str, founder_email: str) -> None
 
 
 def org_for_member(db: DB, user_id: str, slug: str) -> dict | None:
-    """The organization with this slug, only if the user is one of its members (owner or admin)."""
-    return db.one("SELECT o.*, m.role AS my_role FROM organizations o JOIN org_members m ON m.org_id = o.id "
-                  "WHERE o.slug = ? AND m.user_id = ?", (slug, user_id))
+    """The organization with this slug, only if the user is one of its members (owner or admin). Founders reach every
+    organization too (27 Nov: founders see everything, to support organizers); their role shows as 'founder'."""
+    org = db.one("SELECT o.*, m.role AS my_role FROM organizations o JOIN org_members m ON m.org_id = o.id "
+                 "WHERE o.slug = ? AND m.user_id = ?", (slug, user_id))
+    if org:
+        return org
+    user = get_user(db, user_id)
+    if user and is_founder(user["email"]):
+        org = db.one("SELECT o.*, 'founder' AS my_role FROM organizations o WHERE o.slug = ?", (slug,))
+    return org
 
 
 # ---------------------------------------------------------------- roles

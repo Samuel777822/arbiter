@@ -172,18 +172,22 @@ def register(app):
 
     @app.errorhandler(500)
     def server_error(e):
+        g.error_page = True
         return render_template("message.html", title="Something went wrong on our side",
                                text="It's been noted. Please try again in a minute.", back="/home"), 500
 
     @app.errorhandler(400)
     def bad_request(e):
+        g.error_page = True
         return render_template("message.html", title="Something was missing", text=getattr(e, "description", ""), back="/home"), 400
 
     @app.errorhandler(403)
     def forbidden(e):
+        g.error_page = True
         return render_template("message.html", title="Not allowed", text=getattr(e, "description", ""), back="/home"), 403
 
     @app.errorhandler(404)
     def not_found(e):
+        g.error_page = True
         return render_template("message.html", title="Nothing here", text="This page does not exist, or it is not yours to see.",
                                back="/home"), 404

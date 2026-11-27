@@ -63,7 +63,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         if "csrf" not in session:
             session["csrf"] = secrets.token_urlsafe(32)
         from .wayfinding import place
-        here = place(request.endpoint, request.view_args)
+        here = place(None if getattr(g, "error_page", False) else request.endpoint, request.view_args)   # error pages claim no role
         me = getattr(g, "user", None)
         if me and not here["back"] and request.endpoint not in ("landing", "choose"):
             try:

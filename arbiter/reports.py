@@ -231,6 +231,10 @@ def arch_links(arch: dict) -> list[str]:
 
 def can_view_team(db: DB, user_id: str, team: dict) -> bool:
     event = db.one("SELECT * FROM events WHERE id = ?", (team["event_id"],))
+    user = db.one("SELECT email FROM users WHERE id = ?", (user_id,))
+    from .people import is_founder
+    if user and is_founder(user["email"]):
+        return True
     return bool(db.one("SELECT 1 AS x FROM event_judges WHERE event_id = ? AND user_id = ?", (event["id"], user_id))
                 or db.one("SELECT 1 AS x FROM org_members m JOIN organizations o ON o.id = m.org_id WHERE m.org_id = ? AND m.user_id = ? "
                           "AND o.status = 'approved'", (event["org_id"], user_id))
