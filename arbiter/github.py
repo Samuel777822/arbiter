@@ -48,6 +48,7 @@ def request(method: str, url: str, *, params=None, json=None, raw: bool = False)
         raise GitHubError(f"GitHub could not be reached ({type(exc).__name__})") from None
     if resp.status_code >= 400:
         raise GitHubError({404: "Repository or commit not found (private, renamed or deleted?)",
+                           409: "The repository is empty (nothing has been pushed to it)",
                            403: "GitHub refused (rate limit or no access)", 401: "GitHub token is invalid"}.get(
                                resp.status_code, f"GitHub error {resp.status_code}"), resp.status_code)
     if raw:

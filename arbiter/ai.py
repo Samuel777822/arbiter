@@ -66,15 +66,48 @@ def openrouter_transport(model: str, messages: list, max_tokens: int, json_mode:
         # Found in the 23 Nov live test: with thinking on, DeepSeek spent all 6,000 answer tokens thinking and returned
         # nothing. Our prompts already say exactly what to write, so it answers directly: faster, cheaper, valid JSON.
         body["reasoning"] = {"enabled": False}
-    resp = httpx.post("https://openrouter.ai/api/v1/chat/completions", json=body, timeout=httpx.Timeout(240, connect=15),
-                      headers={"Authorization": f"Bearer {key}", "HTTP-Referer": "https://arbiter.agentdaemon.xyz", "X-Title": "Arbiter"})
-    if resp.status_code >= 400:
-        raise AIUnavailable(f"{model}: HTTP {resp.status_code} {resp.text[:200]}")
-    data = resp.json()
-    usage = data.get("usage") or {}
-    choice = (data.get("choices") or [{}])[0]
-    return {"text": (choice.get("message") or {}).get("content") or "", "finish": choice.get("finish_reason") or "",
-            "tokens_in": usage.get("prompt_tokens", 0), "tokens_out": usage.get("completion_tokens", 0),
+    # 27 Nov live test: deep reviews of big projects (Sonnet writing for 2+ minutes) were cut off after ~2 minutes of a
+    # silent connection, and the attempt was lost. Streaming keeps bytes flowing the whole time (OpenRouter also sends
+    # keep-alive comments), so a long answer arrives; the read timeout only applies between pieces.
+    body["stream"] = True
+    try:
+        with httpx.stream("POST", "https://openrouter.ai/api/v1/chat/completions", json=body,
+                          timeout=httpx.Timeout(600, connect=15, read=150),
+                          headers={"Authorization": f"Bearer {key}", "HTTP-Referer": "https://arbiter.agentdaemon.xyz",
+                                   "X-Title": "Arbiter"}) as resp:
+            if resp.status_code >= 400:
+                resp.read()
+                raise AIUnavailable(f"{model}: HTTP {resp.status_code} {resp.text[:200]}")
+            return read_stream(model, resp.iter_lines())
+    except httpx.HTTPError as exc:                       # a dropped or timed-out connection is a failed call, recorded as such
+        raise AIUnavailable(f"{model}: connection lost ({type(exc).__name__})") from None
+
+
+def read_stream(model: str, lines) -> dict:
+    """Put a streamed answer back together: its text, why it stopped, and its token counts and cost (in the last piece)."""
+    parts, usage, finish = [], {}, ""
+    for line in lines:
+        if not line.startswith("data: "):
+            continue                                     # keep-alive comments (": OPENROUTER PROCESSING") and blank lines
+        payload = line[6:].strip()
+        if payload == "[DONE]":
+            break
+        try:
+            chunk = json.loads(payload)
+        except ValueError:
+            continue
+        if chunk.get("error"):
+            raise AIUnavailable(f"{model}: {str(chunk['error'])[:200]}")
+        choice = (chunk.get("choices") or [{}])[0]
+        piece = (choice.get("delta") or {}).get("content")
+        if piece:
+            parts.append(piece)
+        if choice.get("finish_reason"):
+            finish = choice["finish_reason"]
+        if chunk.get("usage"):
+            usage = chunk["usage"]
+    return {"text": "".join(parts), "finish": finish, "tokens_in": usage.get("prompt_tokens", 0),
+            "tokens_out": usage.get("completion_tokens", 0),
             "cached": (usage.get("prompt_tokens_details") or {}).get("cached_tokens", 0) or 0, "cost_usd": usage.get("cost")}
 
 
@@ -114,7 +147,7 @@ def call(db: DB, *, event: dict, team_id: str, step: str, role: str, system: str
             db.commit()                                  # a model can take a minute: other workers must keep writing meanwhile
             try:
                 out = transport(model, messages, max_tokens, json_mode)
-            except AIUnavailable as exc:
+            except (AIUnavailable, OSError, TimeoutError) as exc:   # anything that stops the answer: the call is marked failed
                 db.update("agent_runs", {"id": run["id"]}, {"status": "failed", "error": str(exc)[:300], "finished_at": now()})
                 errors.append(str(exc))
                 break                                            # try the next model

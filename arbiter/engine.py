@@ -86,7 +86,7 @@ def run_one(db: DB) -> bool:
         db.update("jobs", {"id": job["id"]}, {"status": "done", "finished_at": now(), "last_error": ""})
     except Exception as exc:
         db.rollback()
-        retry = job["attempts"] + 1 < 3 and not isinstance(exc, PermanentError)
+        retry = job["attempts"] + 1 < 3 and not isinstance(exc, PermanentError) and not never_retry(exc)
         when = (clock.utcnow() + timedelta(minutes=2 * (job["attempts"] + 1))).isoformat(timespec="seconds")
         message = f"{type(exc).__name__}: {exc}"[:500]
         db.update("jobs", {"id": job["id"]}, {"status": "queued" if retry else "failed", "run_at": when if retry else job["run_at"],
@@ -135,6 +135,12 @@ def recover_stuck(db: DB) -> int:
 
 class PermanentError(RuntimeError):
     """Retrying will not help (e.g. the repository is gone)."""
+
+
+def never_retry(exc: Exception) -> bool:
+    """27 Nov: an empty (409) or missing (404, 410, 451) repository won't change in minutes. Retrying only held every other
+    team back (the ranking waits for all reports): fail at once, so the team gets its report and the rest go on."""
+    return isinstance(exc, github.GitHubError) and getattr(exc, "status", 0) in (404, 409, 410, 451)
 
 
 # ---------------------------------------------------------------- the clock

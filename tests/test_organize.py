@@ -128,3 +128,44 @@ def test_a_nothing_here_page_never_claims_a_role(client):
     sign_in(client, "student@college.edu")
     page = client.get("/founders").get_data(as_text=True)
     assert "Nothing here" in page and "Founder console" not in page
+
+
+def test_an_empty_repository_fails_at_once_and_says_so_plainly():
+    from arbiter import engine, github, progress
+    assert engine.never_retry(github.GitHubError("The repository is empty (nothing has been pushed to it)", 409))
+    assert engine.never_retry(github.GitHubError("Repository or commit not found", 404))
+    assert not engine.never_retry(github.GitHubError("GitHub refused (rate limit or no access)", 403))   # that one passes
+    assert not engine.never_retry(RuntimeError("anything"))
+    assert progress.plain_error("GitHubError: The repository is empty (nothing has been pushed to it)") == \
+        "The repository is empty: nothing has been pushed to it."
+
+
+def test_a_streamed_answer_is_put_back_together_with_its_cost():
+    from arbiter import ai
+    lines = [": OPENROUTER PROCESSING", "", 'data: {"choices":[{"delta":{"content":"{\\"a\\": "}}]}',
+             'data: {"choices":[{"delta":{"content":"1}"},"finish_reason":"stop"}]}',
+             'data: {"choices":[],"usage":{"prompt_tokens":120,"completion_tokens":7,"cost":0.0123,"prompt_tokens_details":{"cached_tokens":100}}}',
+             "data: [DONE]"]
+    out = ai.read_stream("m", lines)
+    assert out == {"text": '{"a": 1}', "finish": "stop", "tokens_in": 120, "tokens_out": 7, "cached": 100, "cost_usd": 0.0123}
+    import pytest
+    with pytest.raises(ai.AIUnavailable):
+        ai.read_stream("m", ['data: {"error":{"message":"overloaded"}}'])
+
+
+def test_a_lost_connection_is_recorded_as_a_failed_call(app, monkeypatch):
+    from arbiter import ai
+    from tests.test_engine import live_event
+    c, token, org, slug = live_event(app, n_teams=0)
+
+    def dropped(model, messages, max_tokens, json_mode):
+        raise TimeoutError("connection went quiet")
+    monkeypatch.setattr(ai, "TRANSPORT", dropped)
+    d = DB()
+    event = d.one("SELECT * FROM events WHERE slug = ?", (slug,))
+    import pytest
+    with pytest.raises(ai.AIUnavailable):
+        ai.call(d, event=event, team_id="", step="deep", role="deep", system="s", user="u")
+    rows = d.all("SELECT status, error FROM agent_runs WHERE event_id = ?", (event["id"],))
+    d.close()
+    assert rows and all(r["status"] == "failed" and "quiet" in r["error"] for r in rows)        # never left "running"

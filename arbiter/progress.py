@@ -33,6 +33,8 @@ def plain_error(text: str) -> str:
     """The first line of a job's error, said plainly for organizers and judges."""
     first = (text or "").split("\n")[0]
     low = first.lower()
+    if "repository is empty" in low or "error 409" in low:
+        return "The repository is empty: nothing has been pushed to it."
     if "not found" in low and ("repository" in low or "404" in low):
         return "The repository could not be opened (it may be private or deleted)."
     if "no valid github repository" in low:

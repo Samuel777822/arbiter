@@ -365,15 +365,24 @@ def test_deepseek_is_asked_to_answer_without_thinking(monkeypatch):
         status_code = 200
         text = ""
 
-        def json(self):
-            return {"choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 5, "completion_tokens": 2}}
+        def __enter__(self):
+            return self
 
-    def fake_post(url, json, timeout, headers):
+        def __exit__(self, *a):
+            return False
+
+        def iter_lines(self):
+            yield 'data: {"choices":[{"delta":{"content":"{}"},"finish_reason":"stop"}]}'
+            yield 'data: {"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":2}}'
+            yield "data: [DONE]"
+
+    def fake_stream(method, url, json, timeout, headers):
         sent[json["model"]] = json
         return Reply()
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
-    monkeypatch.setattr(ai.httpx, "post", fake_post)
+    monkeypatch.setattr(ai.httpx, "stream", fake_stream)
     assert ai.openrouter_transport("deepseek/deepseek-v4.1-flash", [], 100, True)["finish"] == "stop"
     ai.openrouter_transport("anthropic/claude-haiku-5.5", [], 100, True)
     assert sent["deepseek/deepseek-v4.1-flash"]["reasoning"] == {"enabled": False}
+    assert sent["deepseek/deepseek-v4.1-flash"]["stream"] is True                  # long answers stream (27 Nov)
     assert "reasoning" not in sent["anthropic/claude-haiku-5.5"]
