@@ -34,7 +34,7 @@ def test_the_gallery_opens_only_with_the_results_and_shows_only_what_teams_chose
 def test_a_project_page_is_shareable_and_private_things_stay_private(app, monkeypatch):
     c, token, org, slug, carbon, winners = published(app, monkeypatch)
     c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish", f"award_{carbon['id']}": winners["id"]})
-    page = app.test_client().get(f"/p/{slug}/{carbon['slug']}").get_data(as_text=True).split("<main>")[1]
+    page = app.test_client().get(f"/p/{slug}/{carbon['slug']}").get_data(as_text=True).split("<main>")[1].split("</main>")[0]   # the page itself, not the site footer
     assert "CampusCarbon" in page and "Built at" in page and "Winners" in page and "Open the app" in page
     for private in ("@college.edu", "Arbiter's score", "judge", "Ask them", "flags", "Not passed"):
         assert private not in page, private

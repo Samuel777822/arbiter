@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=11">
+<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=12">
 </head>
 <body>
 <div class="frame" aria-hidden="true"></div>
@@ -32,7 +32,12 @@
 <svg class="corner bl" aria-hidden="true"><use href="#flourish"/></svg>
 <svg class="corner br" aria-hidden="true"><use href="#flourish"/></svg>
 
-<div class="app {% block layout %}{% endblock %}">
+{% if false %}{% block layout %}{% endblock %}{% endif %}
+{% set layout_kind = self.layout() | trim %}
+{% set site = layout_kind == "site" %}
+{% if site %}{% include "_site_header.html" %}{% endif %}
+<div class="app {{ layout_kind }}">
+  {% if not site %}
   {% block side %}
   <aside class="side">
     <a class="brand" href="/home"><img src="{{ url_for('static', filename='art/emblem.webp') }}?v=5" alt=""><b>ARBITER</b><span>{% block subtitle %}by Agent Daemon{% endblock %}</span></a>
@@ -44,17 +49,35 @@
     {% endif %}
   </aside>
   {% endblock %}
+  {% endif %}
   <main>
-    <img class="page-art art-{{ here.art }}" src="{{ url_for('static', filename='art/' ~ here.art ~ '.webp') }}?v=5" alt="" aria-hidden="true">
-    {% if here.back or here.role_label %}
+    <img class="page-art art-{{ here.art }}{% if here.quiet %} quiet{% endif %}" src="{{ url_for('static', filename='art/' ~ here.art ~ '.webp') }}?v=6" alt="" aria-hidden="true">
+    {% if not site %}
     <div class="topbar">
       {% if here.back %}<a class="back" href="{{ here.back.url }}"><span aria-hidden="true">←</span> {{ here.back.label }}</a>{% else %}<span></span>{% endif %}
-      {% if here.role_label %}<span class="viewer">{{ here.role_label }}</span>{% endif %}
+      <div class="topbar-r">
+        {% if here.role_label %}<span class="viewer">{{ here.role_label }}</span>{% endif %}
+        {% if me %}{% include "_account.html" %}{% endif %}
+      </div>
     </div>
+    {% elif here.back %}
+    <div class="topbar"><a class="back" href="{{ here.back.url }}"><span aria-hidden="true">←</span> {{ here.back.label }}</a><span></span></div>
     {% endif %}
     {% with messages = get_flashed_messages() %}{% for m in messages %}<div class="flash">{{ m }}</div>{% endfor %}{% endwith %}
     <section class="view">{% block content %}{% endblock %}</section>
   </main>
 </div>
+{% include "_footer.html" %}
+<script>
+/* menus: close when you click elsewhere or press Escape, and only one open at a time */
+document.addEventListener("click", function (e) {
+  document.querySelectorAll("details.drop[open], details.acct[open], details.site-menu[open]").forEach(function (d) {
+    if (!d.contains(e.target) && !(d.classList.contains("drop") && d.closest(".site-menu"))) d.removeAttribute("open");
+  });
+});
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") document.querySelectorAll("details.drop[open], details.acct[open], details.site-menu[open]").forEach(function (d) { d.removeAttribute("open"); });
+});
+</script>
 </body>
 </html>

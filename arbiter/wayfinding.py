@@ -4,6 +4,10 @@ Every page shows one of the six sketches (never none), a 'Back to …' link to i
 view this is (organizer, judge, team, founder), so nobody wonders whether a page is meant for them."""
 from __future__ import annotations
 
+# working pages (forms, tables, the judging room): the drawing is fainter there, so it never competes with the work
+QUIET = {"judge_home", "judge_team", "judge_teams", "judge_flags", "setup_page", "org_teams", "org_team", "org_results",
+         "progress_page", "founders", "founders_events", "founders_quote", "founders_health", "founders_outbox", "team_round"}
+
 ARTS = ("herald", "guardian", "angel-relief", "wing", "seal", "emblem")
 
 ROLE_LABEL = {"organizer": "Organizer view", "judge": "Judge view", "team": "Team view", "founder": "Founder console",
@@ -12,6 +16,15 @@ ROLE_LABEL = {"organizer": "Organizer view", "judge": "Judge view", "team": "Tea
 # endpoint -> (sketch, role, back label, back url pattern). The url pattern is filled from the page's own URL parts.
 PLACES = {
     "landing": ("herald", None, None, None),
+    "how_it_works": ("wing", None, None, None),
+    "pricing": ("seal", None, None, None),
+    "about": ("guardian", None, None, None),
+    "contact": ("angel-relief", None, None, None),
+    "contact_send": ("angel-relief", None, None, None),
+    "faq": ("emblem", None, None, None),
+    "privacy": ("seal", None, None, None),
+    "terms": ("seal", None, None, None),
+    "demo": ("wing", None, None, None),
     "login": ("guardian", None, "Home", "/"),
     "welcome": ("angel-relief", None, "Home", "/"),
     "choose": ("wing", None, "Home", "/"),
@@ -57,4 +70,5 @@ def place(endpoint: str | None, args: dict | None) -> dict:
             back = {"label": label, "url": pattern.format(**args)}
         except KeyError:
             back = {"label": "Home", "url": "/home"}
-    return {"art": art, "role": role, "role_label": ROLE_LABEL.get(role or "", ""), "back": back}
+    return {"art": art, "role": role, "role_label": ROLE_LABEL.get(role or "", ""), "back": back,
+            "quiet": (endpoint or "") in QUIET}

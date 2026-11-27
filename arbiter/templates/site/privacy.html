@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block layout %}site{% endblock %}
+{% block title %}Privacy · Arbiter{% endblock %}
+{% block content %}
+<div class="hero"><div class="over">Legal</div><h1>Privacy</h1><p class="lede">Last updated 27 November 2026. What we collect, why, and how to have it removed.</p></div>
+<article class="panel prose">
+  <h2>Who we are</h2><p>Arbiter is run by Agent Daemon, Bengaluru, India. Contact: <a href="mailto:contact@agentdaemon.xyz">contact@agentdaemon.xyz</a>.</p>
+  <h2>What we collect</h2>
+  <ul><li><b>Your Google account basics:</b> name, email address and Google account ID, when you sign in. We never see your password.</li>
+    <li><b>What teams submit:</b> team and project names, answers, files, repository and live-site links.</li>
+    <li><b>What Arbiter produces:</b> facts about the code and commits, results of building and running the app, screenshots of the live site, reports, scores and rankings.</li>
+    <li><b>What judges and organizers do:</b> scores, notes, changes to the order (with who and when), and published results.</li>
+    <li><b>Emails we send</b>, and messages you send through the contact page.</li></ul>
+  <h2>Why we use it</h2><p>Only to run hackathons on Arbiter: to read, test and report on teams for their organizers and judges, to send the emails the service needs, and to keep it secure. We don't sell data, show ads, or use teams' code to train AI models.</p>
+  <h2>Who sees what</h2><p>A team's reports are visible to that hackathon's organizers and assigned judges only. Teams see their own work. After results are published, a project page shows only what is meant to be public: the project, its links and awards, never scores, judges' notes or emails.</p>
+  <h2>Services we use</h2><p>Hosting (Render), the database (Neon), email (Brevo), AI models (through OpenRouter), GitHub (to read repositories and run checks) and Google (sign-in). Each receives only what it needs for its part.</p>
+  <h2>How long we keep it</h2><p>For as long as the organizer keeps the hackathon on Arbiter. Organizers can ask us to delete a hackathon or their whole organization; we then remove every row and file that belongs to it, leaving only a note that the deletion happened.</p>
+  <h2>Your rights</h2><p>You can ask to see, correct or delete your data at <a href="mailto:contact@agentdaemon.xyz">contact@agentdaemon.xyz</a>. We reply within 30 days.</p>
+</article>
+{% endblock %}

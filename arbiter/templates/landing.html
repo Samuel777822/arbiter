@@ -1,25 +1,63 @@
 {% extends "base.html" %}
-{% block title %}Arbiter · a calm second reader for every hackathon{% endblock %}
-{% block nav %}<a href="/login" class="on">Sign in</a>{% endblock %}
+{% block layout %}site{% endblock %}
+{% block title %}Arbiter · every hackathon project read, tested and explained{% endblock %}
 {% block content %}
-<div class="hero">
+<div class="hero hero-home">
   <div class="over">For hackathon organizers and judges</div>
   <h1>Every project, read.<br>Every app, tested.</h1>
-  <p class="lede">Arbiter watches each team's work through the event, runs and tests what they built, and gives your judges a calm,
-    simple report on every team, with a recommended shortlist <span class="accent">and the questions worth asking.</span></p>
-  <p style="margin-top:28px"><a class="btn" href="/login">Sign in with Google</a></p>
+  <p class="lede">Arbiter reads each team's code, opens the app they built on a computer and a phone, and gives your judges a short,
+    plain report on every team: <span class="accent">a ranked shortlist, the reasons, and the questions worth asking.</span></p>
+  <div class="cta-row">
+    <a class="btn" href="/contact?topic=host">Host a hackathon</a>
+    <a class="btn quiet" href="/demo">▶ Watch the demo</a>
+  </div>
+  <p class="small muted" style="margin-top:14px">Already invited as a judge, organizer or team? <a href="/login">Sign in with Google</a>.</p>
 </div>
-<div class="rule" aria-hidden="true"><svg><use href="#diamond"/></svg></div>
-<h2 style="text-align:center; margin-bottom:18px">Who is Arbiter for?</h2>
-<div class="who-for">
-  <div class="panel"><h3>Organizers <small>sign up</small></h3>
-    <p class="muted small">Register your college, company or club <b>with your judges' emails</b>. We approve you, you set up the
-      hackathon, and you get a <b>join code</b> to share with your students.</p></div>
-  <div class="panel"><h3>Judges <small>no sign-up</small></h3>
-    <p class="muted small">Your organizer adds your email. Sign in with Google using that same email and your <b>judging room</b> opens:
-      the teams to see first, a five-minute brief on each, and the questions to ask. You decide.</p></div>
-  <div class="panel"><h3>Students <small>join code</small></h3>
-    <p class="muted small">Sign in with Google and we email you the join code of every hackathon open for teams (it's on your
-      welcome page too). Join, create your team or join your friends', add your GitHub repository and live link, and submit each round.</p></div>
-</div>
+
+<section class="sec">
+  <div class="sec-head"><div class="over">The problem</div><h2>Two hundred teams. Five judges. One afternoon.</h2></div>
+  <div class="grid3">
+    <div class="panel"><h3>Nobody can read it all</h3><p class="muted">Judges get a few minutes a team. The best code often hides behind a weak demo, and a polished slide can hide an app that doesn't run.</p></div>
+    <div class="panel"><h3>Apps break on the day</h3><p class="muted">Links are dead, sites don't load on a phone, the "AI" is a hard-coded answer. Judges find out too late, or never.</p></div>
+    <div class="panel"><h3>Fairness is hard to show</h3><p class="muted">Students ask why they lost. Without notes on every team, organizers can't answer.</p></div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><div class="over">How it works</div><h2>From the last commit to a calm judging room</h2>
+    <p class="lede">Arbiter does the reading and the checking. Your judges make every decision.</p></div>
+  <ol class="steps big">
+    <li><div><b>Teams join and submit</b><span class="muted">Students sign in with Google, join with your code, and add their GitHub repository and live link. Arbiter watches their commits during the event.</span></div></li>
+    <li><div><b>Arbiter reads and tests every team</b><span class="muted">At the deadline it reads the code, builds and runs the app, and opens the live site on a computer and a phone, with screenshots.</span></div></li>
+    <li><div><b>Every team is ranked, with reasons</b><span class="muted">Each team gets a score on your own criteria, with the reason for every point. The strongest teams get a deeper review and questions to ask.</span></div></li>
+    <li><div><b>Judges decide</b><span class="muted">Judges open their room, read a five-minute brief on each team, move any team up or down, and score. Results go out when you publish them.</span></div></li>
+  </ol>
+  <p style="margin-top:18px"><a class="btn quiet" href="/how-it-works">See it step by step →</a></p>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><div class="over">Who it's for</div><h2>One place, three kinds of people</h2></div>
+  <div class="who-for">
+    <div class="panel"><h3>Organizers <small>sign up</small></h3>
+      <p class="muted small">Register your college, company or club with your judges' emails. Set up rounds, criteria and prizes, get a price, and share a <b>join code</b> with students. Watch every team's progress live.</p></div>
+    <div class="panel"><h3>Judges <small>no sign-up</small></h3>
+      <p class="muted small">Your organizer adds your email. Sign in with Google and your <b>judging room</b> opens: every team ranked, a short brief on each, and the questions to ask. You decide the order.</p></div>
+    <div class="panel"><h3>Students <small>join code</small></h3>
+      <p class="muted small">Sign in with Google, join your hackathon, create or join a team, and submit each round. After the results, your project gets its own page to share.</p></div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><div class="over">Fair by design</div><h2>Arbiter recommends. People decide.</h2></div>
+  <div class="grid3">
+    <div class="panel"><h3>Your criteria, your weights</h3><p class="muted">Scores use the criteria you set. The 0–100 total is worked out from your weights, never invented by a model.</p></div>
+    <div class="panel"><h3>Evidence for every claim</h3><p class="muted">Every point in a report points at what it saw: a file, a commit, a screenshot, a check that passed or failed.</p></div>
+    <div class="panel"><h3>Judges have the last word</h3><p class="muted">Any judge or organizer can move any team. Each move is saved with who and when, and the final order is the people's.</p></div>
+  </div>
+</section>
+
+<section class="sec cta-band panel">
+  <div><h2>Running a hackathon soon?</h2><p class="muted">Tell us the date and roughly how many teams. We'll set you up and send a price per team before you pay anything.</p></div>
+  <div class="cta-row"><a class="btn" href="/contact?topic=host">Host a hackathon</a><a class="btn quiet" href="/pricing">See pricing</a></div>
+</section>
 {% endblock %}

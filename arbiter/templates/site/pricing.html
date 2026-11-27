@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block layout %}site{% endblock %}
+{% block title %}Pricing · Arbiter{% endblock %}
+{% block content %}
+<div class="hero"><div class="over">Pricing</div><h1>Pay per team.<br>Know the price first.</h1>
+  <p class="lede">Every hackathon gets its own price, sent before you pay anything. No subscription, no seats.</p></div>
+
+<section class="sec grid2 price">
+  <div class="panel">
+    <div class="over">Typical</div>
+    <p class="big-price">₹{{ costs.floor_per_team }}–₹70 <small>per team</small></p>
+    <p class="muted">Minimum ₹{{ "{:,}".format(costs.min_fee) }} per hackathon. Most hackathons land here.</p>
+    <ul class="ticks">
+      <li>Every team read, built, run and opened on a computer and a phone</li>
+      <li>A plain report and a score with reasons on every team</li>
+      <li>All teams ranked; the top teams get a deep review with questions</li>
+      <li>Judging room, live progress board, results and project pages</li>
+      <li>Email to organizers, judges and teams</li>
+    </ul>
+    <a class="btn" href="/contact?topic=host">Get your price</a>
+  </div>
+  <div class="panel">
+    <div class="over">What changes the price</div>
+    <h3>Two things only</h3>
+    <ol class="plain-list">
+      <li><b>How many teams.</b> Each team is read, tested and ranked.</li>
+      <li><b>How many get the deep review.</b> The closest look, by our strongest AI model. You choose the number; the default follows your prizes.</li>
+    </ol>
+    <p class="muted small">We work the price out from what each part costs us, measured on real hackathons, and show you the result. If a hackathon ends up smaller, you pay for the teams that took part, never less than the minimum.</p>
+  </div>
+</section>
+
+<section class="sec cta-band panel">
+  <div><h2>Questions about the price?</h2><p class="muted">Tell us your hackathon and we'll explain each line.</p></div>
+  <div class="cta-row"><a class="btn" href="/contact?topic=host">Contact us</a><a class="btn quiet" href="/faq">Read the questions</a></div>
+</section>
+{% endblock %}

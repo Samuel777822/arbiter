@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block layout %}site{% endblock %}
+{% block title %}About us · Arbiter{% endblock %}
+{% block content %}
+<div class="hero"><div class="over">About us</div><h1>Built by students<br>who sat on both sides</h1>
+  <p class="lede">We've built projects at hackathons and watched judges try to read a hundred of them in an afternoon. Arbiter is
+    made by the team behind <a href="https://agentdaemon.xyz">Agent Daemon</a>, so that every team is read properly and every
+    result can be explained.</p></div>
+
+<section class="sec founders">
+  {% for f in founders %}
+  <article class="panel founder">
+    <div class="founder-top"><img src="{{ url_for('static', filename=f.photo) }}" alt="{{ f.name }}" width="96" height="96">
+      <div><h2>{{ f.name }}</h2><span class="founder-role">{{ f.role }}</span></div></div>
+    {% for p in f.bio %}<p>{{ p }}</p>{% endfor %}
+    <div class="founder-links">{% for label, url in f.links %}<a class="btn quiet" href="{{ url }}" rel="noopener" target="_blank">{{ label }}</a>{% endfor %}
+      <a class="btn quiet" href="/contact">Contact</a></div>
+  </article>
+  {% endfor %}
+</section>
+
+<section class="sec">
+  <div class="grid3">
+    <div class="panel"><h3>Why we built it</h3><p class="muted">Judging is the part of a hackathon students care most about and organizers have least time for. We wanted every team to get a real look.</p></div>
+    <div class="panel"><h3>What we believe</h3><p class="muted">AI should do the reading and checking, and show its evidence. People should make the decisions, and be able to change any of them.</p></div>
+    <div class="panel"><h3>Where we are</h3><p class="muted">Bengaluru, India. Write to us at <a href="mailto:contact@agentdaemon.xyz">contact@agentdaemon.xyz</a>.</p></div>
+  </div>
+</section>
+{% endblock %}

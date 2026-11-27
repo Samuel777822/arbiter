@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block layout %}site{% endblock %}
+{% block title %}Demo · Arbiter{% endblock %}
+{% block content %}
+<div class="hero"><div class="over">Demo</div><h1>Arbiter in two minutes</h1>
+  <p class="lede">A demo hackathon from start to finish: setting it up, the live progress board, the judging room and a team's report.</p></div>
+<section class="sec">
+  {% if has_video %}
+  <div class="video panel"><video controls preload="metadata" playsinline poster="{{ url_for('static', filename='demo/poster.png') }}">
+    <source src="{{ url_for('static', filename='demo/arbiter-demo.webm') }}" type="video/webm"></video></div>
+  {% else %}
+  <div class="panel"><p class="muted">The video is being recorded. Meanwhile, <a href="/how-it-works">read how it works</a>.</p></div>
+  {% endif %}
+</section>
+<section class="sec cta-band panel">
+  <div><h2>Want this for your hackathon?</h2><p class="muted">Tell us the date and size. We'll send a price before you pay anything.</p></div>
+  <div class="cta-row"><a class="btn" href="/contact?topic=host">Host a hackathon</a><a class="btn quiet" href="/pricing">See pricing</a></div>
+</section>
+{% endblock %}

@@ -1,0 +1,30 @@
+{# The site's links: shown in the top bar on wide screens and inside the Menu button on phones. #}
+<nav class="site-nav" aria-label="Site">
+  <details class="drop"{% if in_menu %} open{% endif %}>
+    <summary>Product <span class="caret" aria-hidden="true">▾</span></summary>
+    <div class="menu">
+      <a href="/how-it-works"><b>How it works</b><span>From submission to a ranked, explained shortlist</span></a>
+      <a href="/demo"><b>Watch the demo</b><span>Two minutes, start to finish</span></a>
+      <a href="/pricing"><b>Pricing</b><span>Per team, quoted before you pay</span></a>
+      <a href="/faq"><b>Questions</b><span>Fairness, privacy, AI, judges</span></a>
+    </div>
+  </details>
+  <details class="drop"{% if in_menu %} open{% endif %}>
+    <summary>Company <span class="caret" aria-hidden="true">▾</span></summary>
+    <div class="menu">
+      <a href="/about"><b>About us</b><span>The founders and why we built Arbiter</span></a>
+      <a href="/contact"><b>Contact</b><span>Host a hackathon, or ask us anything</span></a>
+    </div>
+  </details>
+  <a class="plain" href="/how-it-works">How it works</a>
+  <a class="plain" href="/pricing">Pricing</a>
+  <div class="site-actions">
+    {% if me %}
+      <a class="btn" href="/home">Open Arbiter</a>
+      {% include "_account.html" %}
+    {% else %}
+      <a class="site-signin" href="/login">Sign in</a>
+      <a class="btn" href="/contact?topic=host">Host a hackathon</a>
+    {% endif %}
+  </div>
+</nav>

@@ -1,0 +1,17 @@
+<footer class="site-foot">
+  <div class="foot-grid">
+    <div class="foot-brand">
+      <a class="site-brand" href="/"><img src="{{ url_for('static', filename='art/emblem.webp') }}?v=5" alt=""><span><b>ARBITER</b><i>by Agent Daemon</i></span></a>
+      <p>Every hackathon project read, tested and explained, so judges can spend their time on the teams.</p>
+    </div>
+    <div><h4>Product</h4><a href="/how-it-works">How it works</a><a href="/demo">Demo</a><a href="/pricing">Pricing</a><a href="/faq">Questions</a></div>
+    <div><h4>Company</h4><a href="/about">About us</a><a href="/contact">Contact</a><a href="mailto:contact@agentdaemon.xyz">contact@agentdaemon.xyz</a></div>
+    <div><h4>Legal</h4><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
+    <div><h4>Account</h4>
+      {% if me %}<a href="/home">Open Arbiter</a><a href="/choose">All your places</a>
+        <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="foot-out">Sign out</button></form>
+      {% else %}<a href="/login">Sign in</a><a href="/contact?topic=host">Host a hackathon</a>{% endif %}
+    </div>
+  </div>
+  <p class="foot-note">© 2026 Agent Daemon · Made in Bengaluru · Arbiter recommends; people decide.</p>
+</footer>

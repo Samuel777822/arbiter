@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block layout %}site{% endblock %}
+{% block title %}Contact · Arbiter{% endblock %}
+{% block content %}
+<div class="hero"><div class="over">Contact</div><h1>Talk to the founders</h1>
+  <p class="lede">Hosting a hackathon, judging one, or just curious? Your message goes straight to both founders. We usually reply within a day.</p></div>
+
+<section class="sec grid2 contact">
+  {% if request.args.get("sent") %}
+  <div class="panel"><h2>Thank you, it's sent.</h2><p class="muted">We'll reply to your email soon. If it's urgent, write to
+    <a href="mailto:contact@agentdaemon.xyz">contact@agentdaemon.xyz</a>.</p><p><a class="btn quiet" href="/">Back to home</a></p></div>
+  {% else %}
+  <form class="panel" method="post" action="/contact">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="field hp" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+    <div class="field"><label for="topic">What is it about?</label>
+      <select id="topic" name="topic">{% for key, label in topics.items() %}<option value="{{ key }}"{% if key == topic %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="grid2 tight">
+      <div class="field"><label for="name">Your name</label><input id="name" name="name" type="text" required maxlength="120" value="{{ form.name or '' }}"></div>
+      <div class="field"><label for="email">Your email</label><input id="email" name="email" type="email" required value="{{ form.email or '' }}"></div>
+    </div>
+    <div class="grid2 tight">
+      <div class="field"><label for="org">College, company or club <span class="muted">(optional)</span></label><input id="org" name="org" type="text" maxlength="200" value="{{ form.org or '' }}"></div>
+      <div class="field"><label for="teams">Expected teams <span class="muted">(optional)</span></label><input id="teams" name="teams" type="text" inputmode="numeric" maxlength="20" value="{{ form.teams or '' }}"></div>
+    </div>
+    <div class="field"><label for="message">Message</label><textarea id="message" name="message" rows="6" required minlength="10" maxlength="5000" placeholder="The date, how many teams, and anything you'd like to know.">{{ form.message or '' }}</textarea></div>
+    <button class="btn" type="submit">Send to the founders</button>
+  </form>
+  {% endif %}
+  <div class="panel">
+    <h3>Other ways to reach us</h3>
+    <p><b>Email</b><br><a href="mailto:contact@agentdaemon.xyz">contact@agentdaemon.xyz</a></p>
+    <p><b>Already using Arbiter?</b><br><span class="muted">Organizers and judges can also reply to any email Arbiter sends.</span></p>
+    <p><b>The founders</b><br><a href="/about">Read about us →</a></p>
+  </div>
+</section>
+{% endblock %}

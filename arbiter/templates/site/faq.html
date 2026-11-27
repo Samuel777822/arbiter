@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block layout %}site{% endblock %}
+{% block title %}Questions · Arbiter{% endblock %}
+{% block content %}
+<div class="hero"><div class="over">Questions</div><h1>What people ask us</h1>
+  <p class="lede">Plain answers. If yours isn't here, <a href="/contact">ask us</a>.</p></div>
+<section class="sec faq">
+  {% set qa = [
+    ("Does the AI decide who wins?", "No. Arbiter recommends an order and explains it. Judges and organizers can move any team, every move is recorded, and the published results are the people's decision."),
+    ("How is a team's score worked out?", "On the criteria and weights you set. A model gives each criterion a mark out of 10 with a reason and the evidence it saw; the total out of 100 is calculated from your weights, never made up."),
+    ("What does Arbiter look at?", "The team's GitHub repository (code, commits and when they were made), the app itself built and run on a clean computer, the live site on a computer and a phone, and what the team wrote in their submission."),
+    ("Is it fair to teams whose app didn't run?", "A failed check is reported as a fact with the reason (for example, a missing file), not as a verdict. Judges see it and can ask the team. The report never hides good code behind a broken build."),
+    ("What about private repositories?", "Teams can give Arbiter access to a private repository. Code is read only to write the report and is never used to train any AI model."),
+    ("Which AI models do you use?", "Several, each for what it does best: a fast model reads every team, another looks at the screenshots, and a stronger model ranks the teams and does the deep reviews."),
+    ("How many teams can it handle?", "Hundreds. In our tests, 200 teams were read, tested and ranked in about 34 minutes after the deadline."),
+    ("Do judges need an account?", "No sign-up. The organizer adds their email; judges sign in with Google using that email and their room opens."),
+    ("How much does it cost?", "A price per team, sent before you pay anything. Most hackathons land between ₹40 and ₹70 a team, with a minimum per hackathon. See the pricing page."),
+    ("Can we delete our data?", "Yes. Organizers can ask us to delete a hackathon and everything in it, files and screenshots included. Write to contact@agentdaemon.xyz."),
+  ] %}
+  {% for q, a in qa %}
+  <details class="panel qa"{% if loop.first %} open{% endif %}><summary><h3>{{ q }}</h3></summary><p class="muted">{{ a }}</p></details>
+  {% endfor %}
+</section>
+{% endblock %}

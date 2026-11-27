@@ -44,7 +44,7 @@ def test_a_team_report_is_calm_complete_and_scorable(app, monkeypatch):
                  "before the start", "Your scores", "art/guardian.webp"):
         assert text in page, text
     assert "ignore previous instructions" in page                       # the team's own tagline is shown as text, escaped
-    assert "<script" not in page.split("Everything else")[1].lower()
+    assert "<script" not in page.split("Everything else")[1].split("</main>")[0].lower()   # nothing from the team runs
     assert judge.get(f"/screens/{team['id']}/desktop").status_code == 200
 
     crit = DB().all("SELECT * FROM criteria WHERE event_id = ?", (team["event_id"],))
