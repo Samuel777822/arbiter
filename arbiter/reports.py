@@ -38,7 +38,8 @@ def team_view(db: DB, event: dict, team: dict) -> dict:
             "shots": sorted((engine.get_facts(db, team["id"], "browser").get("screens") or {}).keys()),
             "journey": journey(data, engine.get_facts(db, team["id"], "browser"), team["id"]),
             "glossary": [g for g in data.get("glossary") or [] if isinstance(g, dict) and g.get("term")][:8],
-            "place": _place(db, event, team)}
+            "place": _place(db, event, team),
+            "total": db.value("SELECT COUNT(*) AS n FROM teams WHERE event_id = ? AND status = 'active'", (event["id"],), 0)}
 
 
 def _place(db: DB, event: dict, team: dict) -> dict | None:
@@ -289,5 +290,14 @@ def room(db: DB, event: dict) -> dict:
         r["summary"] = ranking.summary_of(r["report"])
         r["breakdown"] = score_breakdown(setup, data) if r["report"] else None
         r["flags"] = [f for f in data.get("flags") or [] if isinstance(f, dict) and f.get("severity") == "warn"]
+    lines = {}                                       # each team's one line from the writer, for the room's list
+    for f in db.all("SELECT f.team_id, f.data FROM facts f JOIN teams tm ON tm.id = f.team_id WHERE tm.event_id = ? AND f.kind = 'story'",
+                    (event["id"],)):
+        try:
+            lines[f["team_id"]] = (json.loads(f["data"]) or {}).get("one_line") or ""
+        except ValueError:
+            pass
+    for r in t["all"]:
+        r["one_line"] = lines.get(r["team"]["id"], "")
     t["total"] = len(t["all"])
     return t

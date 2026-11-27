@@ -25,8 +25,8 @@ def test_the_judge_sees_the_recommended_teams_first(app, monkeypatch):
     page = judge.get(f"/judge/{slug}").get_data(as_text=True)
     assert "Welcome,<br>Ritika." in page and "your order decides" in page
     assert page.index("FarmAssist") < page.index("CampusCarbon") < page.index("MediQueue")         # every team, ranked, best first
-    assert "<b>0</b><span>scored by you" in page and "FarmAssist works." in page and "Deep-reviewed" in page
-    assert page.count('<details class="trow') == 3 and "Open the full report" in page and "Move to place" in page
+    assert "Your job, in four steps" in page and "<b>0</b> of 3 scored" in page and "Start with FarmAssist" in page
+    assert "FarmAssist works." in page and page.count('<article class="jrow') == 3 and "Open and score" in page and "Move to place" in page
     everyone = judge.get(f"/judge/{slug}/teams").get_data(as_text=True)
     assert "MediQueue" in everyone and "FarmAssist" in everyone
     assert "MediQueue" in judge.get(f"/judge/{slug}/teams?q=medi").get_data(as_text=True)
@@ -52,7 +52,8 @@ def test_a_team_report_is_calm_complete_and_scorable(app, monkeypatch):
     judge.post(f"/judge/{slug}/t/{team['slug']}/score", data=form)
     scores = DB().all("SELECT * FROM judge_scores WHERE team_id = ?", (team["id"],))
     assert {(s["score"], s["note"]) for s in scores} == {(8, "Works offline, impressive"), (10, "")}     # 11 is capped at 10
-    assert "<b>1</b><span>scored by you" in judge.get(f"/judge/{slug}").get_data(as_text=True)
+    room = judge.get(f"/judge/{slug}").get_data(as_text=True)
+    assert "<b>1</b> of 3 scored" in room and "Next: CampusCarbon" in room and "✓ Scored" in room
 
 
 def test_flags_are_listed_as_facts(app, monkeypatch):

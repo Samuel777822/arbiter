@@ -17,7 +17,10 @@ STORY = {"verdict": "FarmAssist is a website that helps farmers spot crop diseas
                     "story": ["They saved 40 changes during the event."], "timeline": [{"when": "5 Dec, 10:00", "who": "Asha", "what": "Started"}]},
          "scores": [{"criterion": "It works", "score": 8, "explanation": "It loads and does what it says."}],
          "strengths": ["It works on a phone."], "concerns": ["No tests."],
-         "questions": [{"ask": "Show a real photo.", "why": "To see it work live."}],
+         "questions": [{"category": "How it works", "level": "core", "ask": "Show a real photo.", "why": "To see it work live.",
+                        "strong_answer": "They upload one and it answers.", "weak_answer": "They cannot show it."}],
+         "one_line": "A crop-disease helper for farmers.",
+         "at_a_glance": [{"label": "Does it work?", "answer": "Yes", "tone": "good", "why": "It loads."}],
          "glossary": [{"term": "GitHub", "meaning": "A website where programmers store their code."}]}
 
 
@@ -49,9 +52,11 @@ def test_every_team_gets_its_story_after_the_ranking_and_judges_read_it_first(ap
     judge = app.test_client()
     sign_in(judge, "founder@arbiter.test")
     page = c.get(f"/judge/{slug}/t/{teams[0]['slug']}").get_data(as_text=True)
-    assert "The explanation for judges" in page and "How someone uses it" in page and "What Arbiter checked, and what it found" in page
-    assert "How they built it" in page and "Why each score" in page and "Arbiter's full findings" in page
-    assert page.index("The explanation for judges") < page.index("Arbiter's full findings")
+    for text in ("How to use this page", "FarmAssist is a website", "How someone uses it", "What Arbiter checked, and what it found",
+                 "How they built it", "Arbiter's score, part by part", "Questions to ask them", "Everything the team submitted",
+                 "Full findings", "Judges' scores"):           # seen as the organizer: no score form
+        assert text in page, text
+    assert page.index("FarmAssist is a website") < page.index("The investigators' own notes")
 
 
 def test_founders_can_try_each_writer_on_one_team(app, monkeypatch):
@@ -76,3 +81,34 @@ def test_founders_can_try_each_writer_on_one_team(app, monkeypatch):
     page = founder.get(f"/founders/teams/{team['id']}/story?model=gemini").get_data(as_text=True)
     assert "Written by google/gemini-3.8-flash" in page and "The explanation for judges" in page
     assert c.get(f"/founders/teams/{team['id']}/story").status_code == 404           # founders only
+    founder.post(f"/founders/teams/{team['id']}/story/use", data={"csrf": ftoken, "model": "gemini"})
+    d = DB()
+    assert writer.story_of(d, team["id"])["model"] == "google/gemini-3.8-flash"       # judges now read the chosen version
+    d.close()
+    assert c.post(f"/founders/teams/{team['id']}/story/use", data={"csrf": token, "model": "gemini"}).status_code == 404
+
+
+def test_founders_can_write_every_teams_explanation_again(app, monkeypatch):
+    FakeGitHub(monkeypatch)
+    real = FakeModels(monkeypatch)
+    asked = []
+
+    def models(model, messages, max_tokens, json_mode):
+        if "Arbiter's writer" in messages[0]["content"]:
+            asked.append(model)
+            return {"text": json.dumps(STORY), "finish": "stop", "tokens_in": 9000, "tokens_out": 3000, "cached": 0, "cost_usd": 0.004}
+        return real(model, messages, max_tokens, json_mode)
+    monkeypatch.setattr(ai, "TRANSPORT", models)
+    c, token, org, slug = live_event(app, n_teams=2)
+    run_all("2026-12-05T10:00")
+    run_all("2026-12-06T09:20", rounds=60)
+    first = len(asked)
+    assert first == 2
+    event = one("SELECT * FROM events WHERE slug = ?", (slug,))
+    founder = app.test_client()
+    ftoken = sign_in(founder, "founder@arbiter.test")
+    assert "Write the judges' explanations" in founder.get("/founders/events").get_data(as_text=True)
+    founder.post(f"/founders/events/{event['id']}/write-all", data={"csrf": ftoken})
+    run_all("2026-12-06T09:40", rounds=10)
+    assert len(asked) == first + 2 and set(asked) == {"anthropic/claude-haiku-5.5"}
+    assert c.post(f"/founders/events/{event['id']}/write-all", data={"csrf": token}).status_code == 404     # founders only

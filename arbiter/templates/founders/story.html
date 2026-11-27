@@ -17,7 +17,9 @@
 {% if s %}
 {% set team = team %}{% set shots = v.shots %}
 {% set scores_by_name = {} %}{% for r in (v.breakdown.rows if v.breakdown else []) %}{% set _ = scores_by_name.update({r.name|lower: r.out_of}) %}{% endfor %}
-<p class="small muted">Written by {{ s.model }} · ₹{{ '%.2f'|format((s.cost_paise or 0) / 100) }}</p>
+<div class="story-use"><p class="small muted">Written by {{ s.model }} · ₹{{ '%.2f'|format((s.cost_paise or 0) / 100) }}</p>
+  <form method="post" action="/founders/teams/{{ team.id }}/story/use"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="model" value="{{ key }}">
+    <button class="btn quiet" type="submit">Judges read this version</button></form></div>
 {% include "report/_story.html" with context %}
 {% elif not waiting %}<div class="panel"><p>Not written with this model yet. Press “Write it” above.</p></div>{% endif %}
 {% endblock %}

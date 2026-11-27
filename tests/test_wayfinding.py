@@ -82,7 +82,7 @@ def test_every_page_has_a_sketch_a_way_back_and_says_whose_view_it_is(app, monke
     judge = app.test_client()
     sign_in(judge, "ritika@judges.org", "Ritika")
     page = judge.get(f"/judge/{slug}").get_data(as_text=True)
-    assert "Judge view" in page and "How judging works" in page and "art/angel-relief.webp" in page
+    assert "Judge view" in page and "What Arbiter did before you arrived" in page and "art/angel-relief.webp" in page
     page = judge.get(f"/judge/{slug}/t/{team['slug']}").get_data(as_text=True)
     assert "Judge view" in page and "The ranking" in page and f'href="/judge/{slug}#team-{team['slug']}"' in page and "art/guardian.webp" in page
     for url in ("/", "/login"):

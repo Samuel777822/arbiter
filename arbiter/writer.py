@@ -13,7 +13,9 @@ from . import ai, engine, events as ev, prompts
 from .db import DB
 
 MODELS = {"haiku": "anthropic/claude-haiku-5.5", "deepseek": "deepseek/deepseek-v4.1-flash", "gemini": "google/gemini-3.8-flash"}
-MAX_TOKENS = 12_000
+MAX_TOKENS = 16_000
+GLANCE = ["Does it work?", "Built during the event?", "Fits the brief?", "Quality of the build", "Do its claims hold up?",
+          "Ready for real people?"]
 
 
 def findings(db: DB, event: dict, team: dict) -> dict:
@@ -23,7 +25,12 @@ def findings(db: DB, event: dict, team: dict) -> dict:
     commits = db.all("SELECT committed_at, author_login, message, additions, deletions, files_changed, before_start, after_deadline "
                      "FROM commits WHERE team_id = ? ORDER BY committed_at", (team["id"],))
     browser = {k: v for k, v in engine.get_facts(db, team["id"], "browser").items() if k not in ("text", "screens")}
+    place = db.one("SELECT ai_rank, human_rank, deep, pick FROM ranking WHERE event_id = ? AND team_id = ?", (event["id"], team["id"])) or {}
+    total = db.value("SELECT COUNT(*) AS n FROM teams WHERE event_id = ? AND status = 'active'", (event["id"],), 0)
     return {
+        "rulebook": prompts.rulebook(setup, team, ev.hours_between(event.get("starts_at", ""), event.get("ends_at", ""))),
+        "place_in_arbiter_ranking": {"place": place.get("human_rank") or place.get("ai_rank"), "of_teams": total,
+                                     "arbiter_top_pick": bool(place.get("pick")), "had_the_deep_review": bool(place.get("deep"))},
         "hackathon": {"name": event["name"], "starts": event.get("starts_at", ""), "ends": event.get("ends_at", ""),
                       "theme": event.get("tagline", ""), "winning_looks_like": event.get("winning_looks_like", "")},
         "criteria": [{"name": c["name"], "what_it_means": c.get("description", ""), "weight": c["weight"]} for c in setup["criteria"]],
@@ -64,7 +71,9 @@ def demo_story(data: dict) -> dict:
             "scores": [{"criterion": c.get("name", ""), "score": c.get("score"), "explanation": c.get("reason", "")}
                        for c in r.get("criteria") or []],
             "strengths": r.get("strengths") or [], "concerns": r.get("weaknesses") or [],
-            "questions": [{"ask": q, "why": ""} for q in r.get("questions") or []], "glossary": []}
+            "questions": [{"category": "How it works", "level": "core", "ask": q, "why": "", "strong_answer": "", "weak_answer": ""}
+                          for q in r.get("questions") or []], "glossary": [], "one_line": r.get("plain_summary", ""),
+            "at_a_glance": [{"label": label, "answer": "Not checked", "tone": "unknown", "why": "Demo mode."} for label in GLANCE]}
 
 
 def story_of(db: DB, team_id: str, model_key: str = "") -> dict:

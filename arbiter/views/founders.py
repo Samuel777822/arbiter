@@ -208,6 +208,40 @@ def register(app):
         g.db.audit("writer_tried", g.user["email"], event_id=team["event_id"], team=team["name"], model=key)
         return redirect(f"/founders/teams/{team_id}/story?model={key}")
 
+    @app.post("/founders/teams/<team_id>/story/use")
+    @founders_only
+    def founders_story_use(team_id):
+        """The founder liked a trial version better: judges read that one from now on."""
+        from .. import engine, writer
+        team = g.db.one("SELECT * FROM teams WHERE id = ?", (team_id,))
+        key = request.form.get("model", "")
+        story = writer.story_of(g.db, team_id, key) if team and key in writer.MODELS else {}
+        if not story:
+            abort(404)
+        engine.put_facts(g.db, team_id, "story", story)
+        g.db.audit("writer_chosen", g.user["email"], event_id=team["event_id"], team=team["name"], model=key)
+        flash(f"Judges now read the {key} version for {team['name']}.")
+        return redirect(f"/founders/teams/{team_id}/story?model={key}")
+
+    @app.post("/founders/events/<event_id>/write-all")
+    @founders_only
+    def founders_write_all(event_id):
+        """Write (or write again) the explanation judges read, for every team, with the default writer (27 Nov)."""
+        from .. import engine
+        from ..db import new_id
+        event = g.db.one("SELECT * FROM events WHERE id = ?", (event_id,))
+        if not event:
+            abort(404)
+        teams = g.db.all("SELECT t.id FROM teams t WHERE t.event_id = ? AND t.status = 'active' "
+                         "AND EXISTS (SELECT 1 FROM reports r WHERE r.team_id = t.id)", (event_id,))
+        batch = new_id()
+        for t in teams:
+            engine.enqueue(g.db, "write", event_id, t["id"], {}, dedupe=f"write-all:{t['id']}:{batch}")
+        g.db.audit("writer_all", g.user["email"], event_id=event_id, teams=len(teams))
+        flash(f"Writing the judges' explanation for {len(teams)} team{'s' if len(teams) != 1 else ''}. "
+              "Each takes about a minute; the engine works through them one by one.")
+        return redirect("/founders/events")
+
     @app.post("/founders/events/<event_id>/end-now")
     @founders_only
     def founders_end_now(event_id):

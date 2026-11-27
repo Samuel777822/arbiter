@@ -29,6 +29,9 @@
       <details class="more-menu"><summary>More <span class="caret">▾</span></summary><div class="more-body">
         {% if test_controls and e.status in ('ready', 'live') %}<form method="post" action="/founders/events/{{ e.id }}/end-now"><input type="hidden" name="csrf" value="{{ csrf }}">
           <p class="small muted">Laptop only, for testing: ends it now and starts judging.</p><button class="btn quiet" type="submit">End it now (test)</button></form>{% endif %}
+        {% if e.status in ('judging', 'results', 'closed') and e.teams %}<form method="post" action="/founders/events/{{ e.id }}/write-all"><input type="hidden" name="csrf" value="{{ csrf }}">
+          <p class="small muted">Writes the explanation judges read again, for every team, with Claude Haiku. About ₹0.70 a team, so about {{ (e.teams * 0.7)|round(0, 'ceil')|int|rupees }} here.</p>
+          <button class="btn quiet" type="submit">Write the judges' explanations</button></form>{% endif %}
         <form method="post" action="/founders/delete"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="event"><input type="hidden" name="id" value="{{ e.id }}">
           <p class="small muted"><b>Only on a formal request.</b> Deletes this hackathon with its teams, reports and files. This cannot be undone.</p>
           <input type="text" name="confirm" placeholder="Type “{{ e.name }}” to confirm"><button class="btn danger" type="submit">Delete everything</button></form>

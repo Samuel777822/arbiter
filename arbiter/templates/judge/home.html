@@ -2,48 +2,40 @@
 {% block title %}Judging room · {{ event.name }}{% endblock %}
 {% block subtitle %}the judging room{% endblock %}
 {% block nav %}{% include "judge/_nav.html" %}{% endblock %}
-{% macro trow(r, top=false) %}{% set t = r.team %}
-<details class="trow{{ ' top' if top }}" id="team-{{ t.slug }}">
-  <summary>
-    <span class="rk">{{ r.rank }}</span>
-    <span class="tmain"><b>{{ t.project_name or t.name }}</b>{% if t.project_name and t.project_name != t.name %} <span class="pmeta">· {{ t.name }}</span>{% endif %}
-      <span class="why">{{ r.summary or 'Report not written yet.' }}</span>
-      <span class="tags">{% if r.kind == 'deep' %}<i class="tag deep">Deep-reviewed</i>{% endif %}{% if t.id in scored %}<i class="tag ok">Scored by you</i>{% endif %}
-        {% if r.flags %}<i class="tag warn">{{ r.flags|length }} to look at</i>{% endif %}{% if r.g and r.g.moved_by %}<i class="tag">Moved by {{ r.g.moved_by.split('@')[0] }}</i>{% endif %}</span></span>
-    <span class="tscore"><b>{{ r.score if r.score is not none else '—' }}</b><small>of 100</small></span>
-  </summary>
-  <div class="tbody">
-    {% if r.breakdown %}<ul class="sb compact">{% for c in r.breakdown.rows %}
-      <li><div class="sb-top"><b>{{ c.name }}</b><span class="sb-num">{{ c.score_txt }}<small>/10</small></span></div>
-        <div class="sb-bar" aria-hidden="true"><i style="width:{{ ((c.score or 0) * 10)|round|int }}%"></i></div>
-        <div class="sb-why">{{ c.reason }} <span class="muted">· weight {{ c.weight }}{% if c.score is not none %}, {{ '%g'|format(c.points) }} pts{% endif %}</span></div></li>{% endfor %}</ul>{% endif %}
-    <div class="brief4 compact">
-      <section class="good"><h3>What works</h3><ul>{% for x in r.brief.what_works[:3] %}<li>{{ x }}</li>{% else %}<li class="muted">Nothing confirmed yet.</li>{% endfor %}</ul></section>
-      <section class="bad"><h3>What doesn't</h3><ul>{% for x in r.brief.what_doesnt[:3] %}<li>{{ x }}</li>{% else %}<li class="muted">Nothing found.</li>{% endfor %}</ul></section>
-    </div>
-    <div class="tact">
-      <a class="btn" href="/judge/{{ event.slug }}/t/{{ t.slug }}">Open the full report{{ ' and score it' if t.id not in scored }}</a>
-      {% if event.status not in ('results', 'closed') %}
-      <form method="post" action="/judge/{{ event.slug }}/move" class="move"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="team_id" value="{{ t.id }}">
+{% set judge_mode = not (g.as_judge is defined and not g.as_judge) %}
+{% macro jrow(r, tier) %}{% set t = r.team %}{% set done = t.id in scored %}
+<article class="jrow{{ ' done' if done }}{{ ' pick' if tier == 'pick' }}" id="team-{{ t.slug }}">
+  <span class="jr-rank" title="Place {{ r.rank }}">{{ r.rank }}</span>
+  <a class="jr-main" href="/judge/{{ event.slug }}/t/{{ t.slug }}">
+    <span class="jr-name"><b>{{ t.project_name or t.name }}</b>{% if t.project_name and t.project_name != t.name %}<span class="muted"> · {{ t.name }}</span>{% endif %}</span>
+    <span class="jr-line">{{ r.one_line or r.summary or 'Arbiter is still writing this report.' }}</span>
+    <span class="jr-tags">{% if tier == 'pick' %}<i class="tag-pick">Arbiter's pick</i>{% elif r.kind == 'deep' or tier == 'deep' %}<i class="tag-deep">Looked at closely</i>{% endif %}
+      {% if r.flags %}<i class="jr-flag">{{ r.flags|length }} thing{{ 's' if r.flags|length != 1 }} to check</i>{% endif %}
+      {% if r.g and r.g.moved_by %}<i class="tag-soft">Moved by {{ r.g.moved_by.split('@')[0] }}</i>{% endif %}</span>
+  </a>
+  <span class="jr-score" title="Arbiter's score">{% if r.score is not none %}<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" class="ring-bg"/>
+    <circle cx="22" cy="22" r="18" class="ring-fg" stroke-dasharray="{{ (113.1 * r.score / 100)|round(1) }} 113.1"/></svg><b>{{ r.score }}</b>{% else %}<b>—</b>{% endif %}</span>
+  {% if judge_mode %}<span class="jr-state {{ 'ok' if done else 'todo' }}">{{ '✓ Scored' if done else 'Not scored' }}</span>{% endif %}
+  <span class="jr-act">
+    <a class="btn{{ ' quiet' if done }}" href="/judge/{{ event.slug }}/t/{{ t.slug }}">{{ 'Open' if done or not judge_mode else 'Open and score' }} →</a>
+    {% if event.status not in ('results', 'closed') %}
+    <details class="jr-move"><summary title="Change this team's place">Move</summary>
+      <form method="post" action="/judge/{{ event.slug }}/move"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="team_id" value="{{ t.id }}">
         <label for="to-{{ t.slug }}">Move to place</label><input id="to-{{ t.slug }}" name="to" type="number" min="1" max="{{ room.total }}" value="{{ r.rank }}">
-        <button class="btn quiet" type="submit">Move</button></form>{% endif %}
-    </div>
-  </div>
-</details>
+        <button class="btn quiet" type="submit">Move</button></form>
+    </details>{% endif %}
+  </span>
+</article>
 {% endmacro %}
 {% block content %}
-<div class="hero">
+{% set first = (me.name or me.email.split('@')[0]).split(' ')[0] %}
+{% set ns = namespace(next=none) %}{% for r in room.all %}{% if ns.next is none and r.team.id not in scored %}{% set ns.next = r %}{% endif %}{% endfor %}
+<div class="hero jhero">
   <div class="over">{{ event.name }}</div>
-  <h1>Welcome,<br>{{ (me.name or me.email.split('@')[0]).split(' ')[0] }}.</h1>
+  <h1>Welcome,<br>{{ first }}.</h1>
   {% if o.ready %}
-  <p class="lede">Arbiter read and tested all {{ room.total }} teams and ranked them: its top {{ room.picks|length }} first{% if room.deep %},
-    then the rest of the {{ room.picks|length + room.deep|length }} it looked at closely{% endif %}{% if room.others %}, then everyone else{% endif %}.
-    <span class="accent">It's a recommendation: your order decides.</span></p>
-  <div class="figures">
-    <div><b>{{ room.total }}</b><span>teams ranked</span></div>
-    <div><b>{{ scored|length }}</b><span>scored by you</span></div>
-    <div><b style="color:var(--fail)">{{ o.flagged }}</b><span>with something to look at</span></div>
-  </div>
+  <p class="lede">Arbiter has read every submission, opened every app and checked every team's code. It ranked {{ 'both' if room.total == 2 else 'all ' ~ room.total }} teams
+    and wrote each one a plain explanation and questions to ask. <span class="accent">It's a recommendation: your order decides.</span></p>
   {% else %}
   <p class="lede">{% if event.status in ('ready', 'live') %}The hackathon is still running. When the deadline passes, Arbiter reads every
     submission, tests every app and ranks every team here.{% else %}Arbiter is reading and testing the submissions:
@@ -51,19 +43,51 @@
   {% if event.status == 'judging' %}<p style="margin-top:16px"><a class="btn quiet" href="/progress/{{ event.slug }}">Watch the progress live</a></p>{% endif %}
   {% endif %}
 </div>
+
 {% if room.all %}
+{% if judge_mode %}
+{% set pct = ((scored|length) * 100 / room.total)|round|int if room.total else 0 %}
+<section class="job">
+  <div class="job-steps">
+    <h2>Your job, in four steps</h2>
+    <ol>
+      <li><b>Open the next team</b><span>The “Next” button takes you to it, in Arbiter's order.</span></li>
+      <li><b>Read its overview</b><span>About two minutes: what it is, whether it works, and what to weigh.</span></li>
+      <li><b>Ask your questions at the demo</b><span>Pick them on the team's page. Each says what a strong answer sounds like.</span></li>
+      <li><b>Give your scores</b><span>At the bottom of the team's page. Then come back for the next one.</span></li>
+    </ol>
+  </div>
+  <div class="job-next">
+    <div class="job-count"><b>{{ scored|length }}</b> of {{ room.total }} scored</div>
+    <div class="job-bar" role="progressbar" aria-valuemin="0" aria-valuemax="{{ room.total }}" aria-valuenow="{{ scored|length }}"><i style="width:{{ pct }}%"></i></div>
+    {% if ns.next %}
+    <a class="btn big" href="/judge/{{ event.slug }}/t/{{ ns.next.team.slug }}">{{ 'Start with' if not scored else 'Next:' }} {{ ns.next.team.project_name or ns.next.team.name }} →</a>
+    <p class="muted small">Place {{ ns.next.rank }} in Arbiter's ranking{% if o.flagged %} · {{ o.flagged }} team{{ 's' if o.flagged != 1 }} with something to check{% endif %}</p>
+    {% else %}
+    <p class="job-done">You've scored every team. Thank you.</p>
+    <p class="muted small">You can still change a score: open any team below.</p>
+    {% endif %}
+  </div>
+</section>
+{% else %}
+<section class="job org-note">
+  <div><h2>You're seeing the room as an organizer</h2><p class="muted">Exactly what your judges see. Only judges score here; their scores appear on your results page.</p></div>
+  <div class="figures"><div><b>{{ room.total }}</b><span>teams ranked</span></div><div><b style="color:var(--fail)">{{ o.flagged }}</b><span>with something to check</span></div></div>
+</section>
+{% endif %}
+
 <div id="ranking">
 {% if room.picks %}
-<div class="tier-head"><h2>Arbiter's top {{ room.picks|length }}</h2><span class="accent">its recommended winners</span></div>
-<div class="tier picks-tier">{% for r in room.picks %}{{ trow(r, true) }}{% endfor %}</div>
+<div class="tier-head"><h2>Arbiter's top {{ room.picks|length }}</h2><span class="muted small">the teams it would choose as winners</span></div>
+<div class="jlist">{% for r in room.picks %}{{ jrow(r, 'pick') }}{% endfor %}</div>
 {% endif %}
 {% if room.deep %}
-<div class="tier-head"><h2>Deep-reviewed: the rest of the top {{ room.picks|length + room.deep|length }}</h2><span class="muted small">looked at closely by the stronger AI</span></div>
-<div class="tier deep-tier">{% for r in room.deep %}{{ trow(r) }}{% endfor %}</div>
+<div class="tier-head"><h2>Also looked at closely</h2><span class="muted small">places {{ room.picks|length + 1 }} to {{ room.picks|length + room.deep|length }}: a stronger AI read these in depth</span></div>
+<div class="jlist">{% for r in room.deep %}{{ jrow(r, 'deep') }}{% endfor %}</div>
 {% endif %}
 {% if room.others %}
-<div class="tier-head"><h2>All other teams</h2><span class="muted small">{{ room.others|length }} teams, each with its own full report</span></div>
-<div class="tier">{% for r in room.others %}{{ trow(r) }}{% endfor %}</div>
+<div class="tier-head"><h2>Every other team</h2><span class="muted small">{{ room.others|length }} team{{ 's' if room.others|length != 1 }}, each with its own full report</span></div>
+<div class="jlist">{% for r in room.others %}{{ jrow(r, 'other') }}{% endfor %}</div>
 {% endif %}
 </div>
 {% if room.moved and event.status not in ('results', 'closed') %}
@@ -73,12 +97,16 @@
 {% else %}
 <div class="panel empty"><h3>Nothing to judge yet</h3><p>The ranked teams appear here once Arbiter has read them all.</p></div>
 {% endif %}
-<div class="panel" style="margin-top:26px">
-  <h3>How judging works</h3>
-  <ol class="steps">
-    <li><span><b>Tap a team to unfold it</b><p>Its scores, what works and what doesn't. Open the full report for the five-minute brief.</p></span><span></span></li>
-    <li><span><b>Ask the three questions at the demo</b><p>Arbiter wrote them for what it could not confirm.</p></span><span></span></li>
-    <li><span><b>Score it, and move teams if you disagree</b><p>Your scores and your order decide. Arbiter's is only a recommendation.</p></span><span></span></li>
-  </ol>
-</div>
+
+<details class="panel arbiter-did">
+  <summary><b>What Arbiter did before you arrived</b> <span class="muted small">and what it didn't</span></summary>
+  <ul>
+    <li><b>Read every submission</b>: the form answers, the README and the code itself.</li>
+    <li><b>Opened every live app</b> on a laptop and a phone, and took the screenshots you see.</li>
+    <li><b>Built and tested the code</b> on a clean machine, where the team made that possible.</li>
+    <li><b>Checked the GitHub history</b> against the hackathon's start and end, so work done before the event shows.</li>
+    <li><b>Compared what each team says</b> with what the code really does.</li>
+  </ul>
+  <p class="muted">What it can't do: sit in the demo, hear the team explain their choices, or judge what matters most at your event. That's you.</p>
+</details>
 {% endblock %}
