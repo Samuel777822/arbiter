@@ -92,7 +92,7 @@ def test_the_angels_are_embossed_with_no_rectangle(app):
 
 def test_the_demo_page_plays_the_video_and_it_is_small(client):
     page = client.get("/demo").get_data(as_text=True)
-    assert "<video" in page and "arbiter-demo.webm" in page and "poster.png" in page
+    assert "<video" in page and "arbiter-demo.webm" in page and "poster.webp" in page
     video = Path(__file__).resolve().parent.parent / "arbiter" / "static" / "demo" / "arbiter-demo.webm"
     assert video.stat().st_size < 5_000_000                                     # loads quickly on a phone
     assert client.get("/static/demo/arbiter-demo.webm").status_code == 200
