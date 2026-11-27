@@ -89,7 +89,7 @@ def test_every_page_has_a_sketch_a_way_back_and_says_whose_view_it_is(app, monke
 
 
 def test_the_wayfinding_table_only_uses_real_sketches_and_routes(app):
-    assert set(ARTS) == {"herald", "guardian", "angel-relief", "wing", "seal", "emblem"}
+    assert set(ARTS) == {"guardian", "angel-relief", "wing", "seal", "emblem"}
     endpoints = {r.endpoint for r in app.url_map.iter_rules()}
     for endpoint, (art, _role, _label, _url) in PLACES.items():
         assert endpoint in endpoints, endpoint

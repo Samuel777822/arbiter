@@ -8,32 +8,32 @@ from __future__ import annotations
 QUIET = {"judge_home", "judge_team", "judge_teams", "judge_flags", "setup_page", "org_teams", "org_team", "org_results",
          "progress_page", "founders", "founders_events", "founders_quote", "founders_health", "founders_outbox", "team_round"}
 
-ARTS = ("herald", "guardian", "angel-relief", "wing", "seal", "emblem")
+ARTS = ("angel-relief", "guardian", "wing", "seal", "emblem")      # the woman angel is the main one, on most pages
 
 ROLE_LABEL = {"organizer": "Organizer view", "judge": "Judge view", "team": "Team view", "founder": "Founder console",
               "public": "Public page"}
 
 # endpoint -> (sketch, role, back label, back url pattern). The url pattern is filled from the page's own URL parts.
 PLACES = {
-    "landing": ("herald", None, None, None),
-    "how_it_works": ("wing", None, None, None),
-    "pricing": ("seal", None, None, None),
+    "landing": ("angel-relief", None, None, None),
+    "how_it_works": ("angel-relief", None, None, None),
+    "pricing": ("guardian", None, None, None),
     "about": ("guardian", None, None, None),
     "contact": ("angel-relief", None, None, None),
     "contact_send": ("angel-relief", None, None, None),
-    "faq": ("emblem", None, None, None),
+    "faq": ("guardian", None, None, None),
     "privacy": ("seal", None, None, None),
     "terms": ("seal", None, None, None),
-    "demo": ("wing", None, None, None),
-    "login": ("guardian", None, "Home", "/"),
+    "demo": ("angel-relief", None, None, None),
+    "login": ("angel-relief", None, "Home", "/"),
     "welcome": ("angel-relief", None, "Home", "/"),
-    "choose": ("wing", None, "Home", "/"),
+    "choose": ("angel-relief", None, "Home", "/"),
     "founders": ("seal", "founder", "Your roles", "/choose"),
     "founders_events": ("seal", "founder", "Founders' console", "/founders"),
     "founders_outbox": ("wing", "founder", "Founders' console", "/founders"),
     "founders_health": ("guardian", "founder", "Founders' console", "/founders"),
     "founders_quote": ("seal", "founder", "Founders' console", "/founders"),
-    "org_home": ("herald", "organizer", "Your roles", "/choose"),
+    "org_home": ("angel-relief", "organizer", "Your roles", "/choose"),
     "org_judges": ("guardian", "organizer", "Your hackathons", "/org/{slug}"),
     "org_people": ("wing", "organizer", "Your hackathons", "/org/{slug}"),
     "setup_page": ("wing", "organizer", "Your hackathons", "/org/{slug}"),
@@ -44,15 +44,15 @@ PLACES = {
     "judge_teams": ("wing", "judge", "The ranking", "/judge/{slug}"),
     "judge_flags": ("seal", "judge", "The ranking", "/judge/{slug}"),
     "judge_team": ("guardian", "judge", "The ranking", "/judge/{slug}#team-{team_slug}"),
-    "event_public": ("herald", None, None, None),
+    "event_public": ("angel-relief", None, None, None),
     "team_join_page": ("wing", "team", "The hackathon", "/e/{slug}"),
-    "team_home": ("herald", "team", "The hackathon", "/e/{slug}"),
+    "team_home": ("angel-relief", "team", "The hackathon", "/e/{slug}"),
     "team_round": ("wing", "team", "Your team", "/e/{slug}/team"),
     "gallery": ("angel-relief", "public", None, None),
     "project_page": ("guardian", "public", "All projects", "/g/{slug}"),
     "progress_page": ("seal", None, "Home", "/home"),          # the page passes its own back link and label (it serves three roles)
 }
-SETUP_ART = ("herald", "wing", "seal", "guardian", "angel-relief", "wing", "seal", "guardian", "herald", "angel-relief", "seal")
+SETUP_ART = ("angel-relief", "wing", "seal", "guardian", "angel-relief", "wing", "seal", "guardian", "guardian", "angel-relief", "seal")
 
 
 def place(endpoint: str | None, args: dict | None) -> dict:

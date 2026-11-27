@@ -78,16 +78,17 @@ def test_the_about_page_shows_both_founders_with_photos(client):
         assert client.get(photo).status_code == 200
 
 
-def test_the_angels_are_embossed_with_no_rectangle(app):
-    """The old drawings were grey stone slabs (mostly solid, 24% solid even at the edges). Now: transparent at every edge."""
-    for name in ("herald", "guardian", "angel-relief"):
+def test_the_angels_are_carved_into_the_page_with_no_rectangle(app):
+    """27 Nov: the two angels (redrawn as reliefs on a flat wall) keep only the carving; the wall itself is see-through, so
+    the page's paper runs under them. The man looking up is gone."""
+    for name in ("angel-relief", "guardian"):
         im = Image.open(ART / f"{name}.webp").convert("RGBA")
         a = im.getchannel("A")
         w, h = im.size
-        edges = [a.getpixel((x, 0)) for x in range(0, w, 7)] + [a.getpixel((x, h - 1)) for x in range(0, w, 7)] + \
-                [a.getpixel((0, y)) for y in range(0, h, 7)] + [a.getpixel((w - 1, y)) for y in range(0, h, 7)]
-        assert max(edges) <= 2, name
-        assert sum(a.get_flattened_data()) / (w * h) < 110, name                  # mostly paper showing through
+        edges = [a.getpixel((x, 0)) for x in range(0, w, 7)] + [a.getpixel((x, h - 1)) for x in range(0, w, 7)] +                 [a.getpixel((0, y)) for y in range(0, h, 7)] + [a.getpixel((w - 1, y)) for y in range(0, h, 7)]
+        assert max(edges) == 0, name
+        assert a.getpixel((40, h // 2)) == 0, name                                 # the empty wall shows the page
+    assert not (ART / "herald.webp").exists()
 
 
 def test_the_demo_page_plays_the_video_and_it_is_small(client):

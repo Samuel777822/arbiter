@@ -11,7 +11,8 @@
     <a class="btn" href="/contact?topic=host">Host a hackathon</a>
     <a class="btn quiet" href="/demo">▶ Watch the demo</a>
   </div>
-  <p class="small muted" style="margin-top:14px">Already invited as a judge, organizer or team? <a href="/login">Sign in with Google</a>.</p>
+  {% if me %}<p class="small muted" style="margin-top:14px">You're signed in. <a href="/home">Open Arbiter →</a></p>
+  {% else %}<p class="small muted" style="margin-top:14px">Already invited as a judge, organizer or team? <a href="/login">Sign in with Google</a>.</p>{% endif %}
 </div>
 
 <section class="sec">

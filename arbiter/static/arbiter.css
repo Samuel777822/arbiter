@@ -70,17 +70,18 @@ h3{font-family:var(--serif); font-weight:600; font-size:22px; margin:0 0 4px}
 .rule{display:flex; align-items:center; gap:14px; margin:20px 0 26px; color:var(--faint)}
 .rule::before,.rule::after{content:""; flex:1; height:1px; background:linear-gradient(to right, transparent, var(--line), transparent)}
 .rule svg{width:46px; height:12px}
-/* one of the six drawings on every page, pressed into the paper. The angels are blind embosses (only the paper's own light
-   and a faint warm shadow, made by tools/emboss_art.py): no slab, no rectangle. They bleed off the right edge of the page
-   so they read as part of the sheet, not a picture placed on it. */
-.page-art{position:absolute; top:-40px; right:-120px; width:min(760px,70%); pointer-events:none; z-index:0; user-select:none;
-  -webkit-mask-image:radial-gradient(ellipse 70% 72% at 62% 42%, #000 55%, transparent 100%);
-          mask-image:radial-gradient(ellipse 70% 72% at 62% 42%, #000 55%, transparent 100%)}
-.page-art.art-wing{width:min(560px,54%); right:-40px; top:-10px; opacity:.9; -webkit-mask-image:none; mask-image:none}
-.page-art.art-seal,.page-art.art-emblem{width:min(360px,36%); right:6px; top:4px; opacity:.85; -webkit-mask-image:none; mask-image:none}
-.page-art.quiet{opacity:.5}
+/* the drawing on every page. The two angels are reliefs carved into the page itself (their wall is see-through, made by
+   tools/blend_art.py). The woman angel is the main one: on most pages and the biggest; the man with the sword ~10% smaller.
+   Both sit fully inside the page: never cut off. */
+.page-art{position:absolute; top:-6px; right:0; width:min(1000px,86%); pointer-events:none; z-index:0; user-select:none}
+.page-art.art-guardian{width:min(880px,76%); opacity:.92}
+.page-art.art-wing{width:min(560px,54%); right:-40px; top:-10px; opacity:.9}
+.page-art.art-seal,.page-art.art-emblem{width:min(360px,36%); right:6px; top:4px; opacity:.85}
+.page-art.quiet{opacity:.55}
+.page-art.art-guardian.quiet{opacity:.5}
 @media (max-width:900px){
-  .page-art{width:150%; right:-60%; top:-30px; opacity:.55}
+  .page-art{width:150%; right:-6%; top:-4px; opacity:.6}
+  .page-art.art-guardian{width:135%; opacity:.55}
   .page-art.art-wing,.page-art.art-seal,.page-art.art-emblem{width:70%; right:-14%; opacity:.5}
 }
 main > *:not(.page-art){position:relative; z-index:1}

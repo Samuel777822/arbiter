@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=12">
+<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=13">
 </head>
 <body>
 <div class="frame" aria-hidden="true"></div>
@@ -51,7 +51,7 @@
   {% endblock %}
   {% endif %}
   <main>
-    <img class="page-art art-{{ here.art }}{% if here.quiet %} quiet{% endif %}" src="{{ url_for('static', filename='art/' ~ here.art ~ '.webp') }}?v=6" alt="" aria-hidden="true">
+    <img class="page-art art-{{ here.art }}{% if here.quiet %} quiet{% endif %}" src="{{ url_for('static', filename='art/' ~ here.art ~ '.webp') }}?v=7" alt="" aria-hidden="true">
     {% if not site %}
     <div class="topbar">
       {% if here.back %}<a class="back" href="{{ here.back.url }}"><span aria-hidden="true">←</span> {{ here.back.label }}</a>{% else %}<span></span>{% endif %}
