@@ -217,15 +217,16 @@ def test_from_setup_to_an_accepted_price(app):
     assert "CodeFest 2026" in founder.get("/founders").get_data(as_text=True)
     event_id = event_row(slug)["id"]
     page = founder.get(f"/founders/quote/{event_id}").get_data(as_text=True)
-    assert "Worst case" in page and "Deployed and useful" in page
+    assert "Worst case" in page and "Deployed and useful" in page and "What one team costs us" in page
     assert c.get(f"/founders/quote/{event_id}").status_code == 404                # organizers can't see our costs
     founder.post(f"/founders/quote/{event_id}", data={"csrf": ftoken, "per_team": "50", "min_fee": "2000", "deep": "12", "note": "Welcome!"})
     e = event_row(slug)
     assert e["status"] == "quoted" and e["price_per_team_paise"] == 5000 and e["max_deep_reviews"] == 12
-    assert "₹50 per team" in outbox("quote_sent")[0]["body"]
+    mail_body = outbox("quote_sent")[0]["body"]
+    assert "Each team pays ₹50 once" in mail_body and "Your organization pays nothing." in mail_body
 
     review = c.get(f"{base}/review").get_data(as_text=True)
-    assert "₹50 per team" in review and "Welcome!" in review
+    assert "Each team pays" in review and "₹50" in review and "Your organization pays" in review
     c.post(f"{base}/review", data={"csrf": token, "do": "accept_quote"})
     e = event_row(slug)
     assert e["status"] == "ready" and e["ai_budget_paise"] > 0

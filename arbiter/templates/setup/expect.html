@@ -9,8 +9,8 @@
   <div class="field"><label>What do you want most from Arbiter?</label>
     {% for k, v in ev.WANTS.items() %}<label style="font-weight:400; display:flex; gap:8px; padding:3px 0"><input type="checkbox" name="wants" value="{{ k }}" {{ 'checked' if k in s.wants }}> {{ v }}</label>{% endfor %}</div>
   <div class="field"><label>Who pays for Arbiter?</label>
-    <label style="font-weight:400; display:flex; gap:8px"><input type="radio" name="payer" value="organizer" {{ 'checked' if event.payer != 'teams' }}> We do, for every team</label>
-    <label style="font-weight:400; display:flex; gap:8px"><input type="radio" name="payer" value="teams" {{ 'checked' if event.payer == 'teams' }}> Each team pays when it registers</label></div>
+    <p class="pay-note"><b>Each team pays a small fee when it joins with your code. Your organization pays nothing.</b>
+      We work out the fee from your hackathon's size and send it to you to accept.</p></div>
   {% if not locked %}<button class="btn" type="submit">Save and continue</button>{% endif %}
 </form>
 {% endblock %}

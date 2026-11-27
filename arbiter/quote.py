@@ -74,12 +74,12 @@ def estimate(setup: dict) -> dict:
     deep_worst = COSTS["deep_short"] * 1.25 if short else COSTS["deep_worst"]
     typical = teams * (base_typ + COSTS["rank_per_team"]) + deep * deep_typ
     worst = (teams * (base_worst + COSTS["rank_per_team_worst"]) + deep * deep_worst) * COSTS["safety"]
-    per_team = max(COSTS["floor_per_team"], math.ceil(worst / teams / COSTS["margin"] / 10) * 10)
-    revenue = max(per_team * teams, COSTS["min_fee"])
+    per_team = team_plan(setup, deep=deep)["suggested"]          # 27 Nov: each team pays; worst cost per team + 20% profit
+    revenue = per_team * teams
     saving = deep * (COSTS["deep_typical"] - COSTS["deep_short"])
     return {"teams": teams, "hours": round(hours), "watched_hours": round(watched), "shortlist": deep, "deep_short": short,
             "typical": round(typical), "worst": round(worst),
-            "per_team": per_team, "min_fee": COSTS["min_fee"], "revenue": round(revenue),
+            "per_team": per_team, "min_fee": 0, "revenue": round(revenue),
             "profit_worst": round(revenue - worst), "profit_typical": round(revenue - typical), "short_saving": round(saving),
             "lines": [("Every team: watching, testing and the full report", round(teams * base_worst * COSTS["safety"]),
                        f"{teams} teams × ₹{base_worst:.2f}"),
@@ -104,3 +104,101 @@ def cost_table(watched_hours: float) -> list[tuple[str, str, str]]:
              f"₹{c['deep_typical']:.0f} a team (measured ₹14.80-27.40)"),
             ("Optional: a shorter deep review that checks the first report instead of rewriting it", "Sonnet",
              f"₹{c['deep_short']:.0f} a team (not used unless chosen)")]
+
+
+# ---------------------------------------------------------------- 27 Nov: teams pay, the organizer pays nothing
+PROFIT = 0.20                      # at least 20% profit on the worst case
+ROUND_TO = 5                       # prices end in 0 or 5
+
+
+def teams_range(setup: dict) -> tuple[int, int]:
+    e = setup["event"]
+    most = int(e.get("expected_teams_max") or e.get("expected_teams_min") or 50)
+    fewest = int(e.get("expected_teams_min") or most)
+    return max(1, min(fewest, most)), max(1, most)
+
+
+def team_plan(setup: dict, price: int | None = None, deep: int | None = None) -> dict:
+    """What ONE team costs us, part by part (typical and worst), the price with 20% profit on top, and what we collect and
+    keep if the fewest, the expected or the most teams join. Each team pays when it joins; the organizer pays nothing.
+
+    The deep reviews are a fixed cost for the whole hackathon, shared by the teams: the fewer teams join, the bigger each
+    team's share. So the price is worked out at the FEWEST teams the organizer expects, in the worst case."""
+    c = COSTS
+    e = setup["event"]
+    fewest, most = teams_range(setup)
+    hours = ev.hours_between(e.get("starts_at", ""), e.get("ends_at", ""))
+    watched = min(hours, c["watch_hours_cap"])
+    n_deep = deep if deep is not None else deep_count(setup, most)
+    short = short_deep(setup)
+    deep_typ = c["deep_short"] if short else c["deep_typical"]
+    deep_worst = c["deep_short"] * 1.25 if short else c["deep_worst"]
+    own = [  # what each team costs by itself: (what, typical ₹, worst ₹, how)
+        ("Reading its code and writing its report", c["review_typical"], c["review_worst"], "DeepSeek; Haiku if it fails"),
+        ("Opening its live site on a computer and a phone", c["vision"], c["vision_worst"], "Haiku reads the screenshots"),
+        ("Reading its new commits during the event", c["watch_per_call"] * c["watch_calls_per_hour"] * watched,
+         c["watch_per_call"] * c["watch_calls_per_hour_worst"] * watched, f"every 30 minutes for {round(watched)} hours"),
+        ("Its part in ranking every team", c["rank_per_team"], c["rank_per_team_worst"], "Sonnet ranks all teams together"),
+    ]
+    own_typ = sum(x[1] for x in own)
+    own_worst = sum(x[2] for x in own)
+
+    def deep_share(teams, worst):
+        n = min(n_deep, teams)
+        return n * (deep_worst if worst else deep_typ) / teams
+
+    cost_typ = own_typ + deep_share(most, False)                 # usual: the expected teams, typical costs
+    cost_worst = own_worst + deep_share(fewest, True)            # careful: the fewest teams, worst costs
+    exact = cost_worst * (1 + PROFIT)
+    from_costs = max(ROUND_TO, math.ceil(exact / ROUND_TO) * ROUND_TO)
+    suggested = max(c["floor_per_team"], from_costs)
+    chosen = suggested if price is None else int(price)
+
+    def scenario(label, teams):
+        n = min(n_deep, teams)
+        collect = chosen * teams
+        worst = teams * own_worst + n * deep_worst
+        typical = teams * own_typ + n * deep_typ
+        return {"label": label, "teams": teams, "deep": n, "collect": round(collect), "cost_typ": round(typical),
+                "cost_worst": round(worst), "keep_worst": round(collect - worst), "keep_typ": round(collect - typical),
+                "margin_worst": round(100 * (collect - worst) / collect) if collect else 0}
+    middle = round((fewest + most) / 2)
+    scenarios = [scenario("Fewest expected", fewest)] + ([scenario("Halfway", middle)] if fewest < middle < most else []) + \
+                [scenario("Most expected", most)]
+    return {"fewest": fewest, "most": most, "hours": round(hours), "watched": round(watched), "deep": n_deep, "short": short,
+            "deep_typ": deep_typ, "deep_worst": deep_worst, "own": [(w, round(t, 2), round(x, 2), how) for w, t, x, how in own],
+            "own_typ": round(own_typ, 2), "own_worst": round(own_worst, 2),
+            "deep_share_typ": round(deep_share(most, False), 2), "deep_share_worst": round(deep_share(fewest, True), 2),
+            "cost_typ": round(cost_typ, 2), "cost_worst": round(cost_worst, 2), "exact": round(exact, 2), "from_costs": from_costs,
+            "floor": c["floor_per_team"], "suggested": suggested, "price": chosen, "profit_pct": round(PROFIT * 100),
+            "scenarios": scenarios}
+
+
+def organizer_message(event: dict, org: dict, plan: dict, setup_url: str, signer: str = "") -> str:
+    """The message to the organizer about the price: plain, complete, ready to copy or email."""
+    who = (org.get("contact_name") or "").split(" ")[0] or "there"
+    lines = [
+        f"Hi {who},",
+        "",
+        f"Thank you for setting up {event['name']} on Arbiter. Here is how it works and what it costs.",
+        "",
+        "Your organization pays nothing.",
+        f"Each team pays ₹{plan['price']} once, when it joins with your event code.",
+        "",
+        "For that, Arbiter:",
+        "• reads every team's code and its commits during the event,",
+        "• tests the app on a clean computer and opens the live site on a computer and a phone,",
+        "• writes a short, plain report on every team with a score on your own criteria,",
+        f"• ranks all the teams and takes a closer look at the top {plan['deep']}, with questions for your judges.",
+        "Your judges get a judging room with everything ready after the deadline. Your judges' scores decide; Arbiter only recommends.",
+        "",
+        f"This is based on what you told us: {plan['fewest']}{'–' + str(plan['most']) if plan['most'] != plan['fewest'] else ''} teams, "
+        f"a closer look at the top {plan['deep']}"
+        + (f", from {event['starts_at'].replace('T', ' ')} to {event['ends_at'].replace('T', ' ')}" if event.get("starts_at") and event.get("ends_at") else "")
+        + ".",
+        "",
+        f"To accept and open the hackathon to teams: {setup_url}",
+        "",
+        f"— {signer or 'The Arbiter team'}, Arbiter by Agent Daemon",
+    ]
+    return "\n".join(lines)

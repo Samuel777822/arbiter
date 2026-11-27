@@ -37,9 +37,13 @@
   {% elif e.status == 'quote_requested' %}
     <p class="lede">We're preparing your price. You'll get an email, usually within a few hours.</p>
   {% elif quote %}
-    {% set total = [quote.final_per_team_paise * est.teams, quote.min_fee_paise]|max %}
-    <p class="lede"><b>{{ (quote.final_per_team_paise / 100)|rupees }} per team</b> (minimum {{ (quote.min_fee_paise / 100)|rupees }}) ·
-      about <b>{{ (total / 100)|rupees }}</b> for {{ est.teams }} teams. Every team is read, tested and ranked; the top {{ quote.shortlist_size }} get a deep review. All included.</p>
+    {% set per = (quote.final_per_team_paise / 100)|int %}
+    <div class="price-card">
+      <div><span class="over">Each team pays</span><b>₹{{ per }}</b><small>once, when it joins with your code</small></div>
+      <div><span class="over">Your organization pays</span><b>₹0</b><small>nothing, ever</small></div>
+    </div>
+    <p class="muted" style="margin-top:12px">For that, every team is read, tested and ranked, and the top {{ quote.shortlist_size }} get a closer look with
+      questions for your judges. With about {{ est.teams }} teams, teams pay about {{ (per * est.teams)|rupees }} in all.</p>
     {% if (quote.detail|fromjson).note %}<p class="muted">{{ (quote.detail|fromjson).note }}</p>{% endif %}
     {% if e.status == 'quoted' %}
     <form method="post" style="margin-top:14px"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="accept_quote">

@@ -39,50 +39,53 @@ def register(app):
     @app.get("/founders/quote/<event_id>")
     @founders_only
     def founders_quote(event_id):
-        event = g.db.one("SELECT e.*, o.name AS org_name, o.slug AS org_slug FROM events e JOIN organizations o ON o.id = e.org_id "
-                         "WHERE e.id = ?", (event_id,))
+        event = g.db.one("SELECT e.*, o.name AS org_name, o.slug AS org_slug, o.contact_name, o.contact_email FROM events e "
+                         "JOIN organizations o ON o.id = e.org_id WHERE e.id = ?", (event_id,))
         if not event:
             abort(404)
         setup = ev.load(g.db, event)
-        est = quote.estimate(setup)
+        plan = quote.team_plan(setup)
         last = g.db.one("SELECT * FROM quotes WHERE event_id = ? ORDER BY created_at DESC", (event_id,))
-        return render_template("founders/quote.html", event=event, setup=setup, est=est, last=last,
+        message = quote.organizer_message(event, {"contact_name": event["contact_name"]}, plan,
+                                          f"{mail.base_url()}/org/{event['org_slug']}/e/{event['slug']}/setup/review",
+                                          signer=g.user.get("name") or "")
+        return render_template("founders/quote.html", event=event, setup=setup, plan=plan, last=last, message=message,
                                types=ev.TYPES, wants=ev.WANTS, costs=quote.COSTS)
 
     @app.post("/founders/quote/<event_id>")
     @founders_only
     def founders_send_quote(event_id):
-        event = g.db.one("SELECT e.*, o.name AS org_name, o.slug AS org_slug, o.contact_email FROM events e "
+        event = g.db.one("SELECT e.*, o.name AS org_name, o.slug AS org_slug, o.contact_email, o.contact_name FROM events e "
                          "JOIN organizations o ON o.id = e.org_id WHERE e.id = ?", (event_id,))
         if not event:
             abort(404)
-        est = quote.estimate(ev.load(g.db, event))
+        setup = ev.load(g.db, event)
+        est = quote.estimate(setup)
         try:
             per_team = int(request.form.get("per_team", est["per_team"]))
-            min_fee = int(request.form.get("min_fee", est["min_fee"]))
+            min_fee = int(request.form.get("min_fee", 0))              # 27 Nov: teams pay; no minimum charged to the organizer
             deep = int(request.form.get("deep", est["shortlist"]))
         except ValueError:
             abort(400, "Prices must be whole rupees.")
-        if per_team < 0 or min_fee < 0 or deep < 1:
-            abort(400, "Prices can't be negative and there must be at least one deep review.")
+        if per_team < 1 or min_fee < 0 or deep < 1:
+            abort(400, "The price must be at least ₹1 a team and there must be at least one deep review.")
+        plan = quote.team_plan(setup, price=per_team, deep=deep)
         g.db.run("UPDATE quotes SET status = 'superseded' WHERE event_id = ? AND status IN ('draft', 'sent')", (event_id,))
         g.db.insert("quotes", {"id": new_id(), "event_id": event_id, "typical_paise": est["typical"] * 100,
                                "worst_paise": est["worst"] * 100, "suggested_per_team_paise": est["per_team"] * 100,
                                "final_per_team_paise": per_team * 100, "min_fee_paise": min_fee * 100, "shortlist_size": deep,
-                               "detail": json.dumps({"est": est, "note": request.form.get("note", "")[:1000]}),
+                               "detail": json.dumps({"est": est, "plan": plan, "message": request.form.get("message", "")[:6000]}),
                                "status": "sent", "created_at": now(), "decided_by": g.user["email"]})
         settings = json.loads(event.get("settings") or "{}")
         settings["deep_short"] = request.form.get("deep_short") == "1"            # the shorter deep review only when ticked
         g.db.update("events", {"id": event_id}, {"status": "quoted", "price_per_team_paise": per_team * 100,
                                                  "min_fee_paise": min_fee * 100, "max_deep_reviews": deep,
                                                  "settings": json.dumps(settings), "updated_at": now()})
-        total = max(per_team * est["teams"], min_fee)
-        mail.send(g.db, event["contact_email"], f"Your price for {event['name']}",
-                  f"Arbiter for {event['name']}: ₹{per_team} per team (minimum ₹{min_fee}), about ₹{total:,} for "
-                  f"{est['teams']} teams. Every team is read, tested and ranked; the top {deep} get a deep review"
-                  f"{' (the shorter one)' if settings['deep_short'] else ''}. All included.\n\n"
-                  f"{request.form.get('note', '').strip()}\n\nAccept it here: {mail.base_url()}/org/{event['org_slug']}/e/{event['slug']}/setup/review",
-                  kind="quote_sent", org_id=event["org_id"], event_id=event_id)
+        body = request.form.get("message", "").strip()[:6000] or quote.organizer_message(
+            event, {"contact_name": event.get("contact_name", "")}, plan,
+            f"{mail.base_url()}/org/{event['org_slug']}/e/{event['slug']}/setup/review", signer=g.user.get("name") or "")
+        mail.send(g.db, event["contact_email"], f"Your price for {event['name']}: ₹{per_team} per team, paid by each team",
+                  body, kind="quote_sent", org_id=event["org_id"], event_id=event_id)
         g.db.audit("quote_sent", g.user["email"], org_id=event["org_id"], event_id=event_id, per_team=per_team, min_fee=min_fee, deep=deep)
         flash(f"Quote sent to {event['org_name']}.")
         return redirect("/founders")

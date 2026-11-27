@@ -3,55 +3,123 @@
 {% block subtitle %}founders' console{% endblock %}
 {% block nav %}{% set ftab = "orgs" %}{% include "founders/_nav.html" %}{% endblock %}
 {% block content %}
+{% set p = plan %}
 <div class="hero" style="min-height:0">
-  <div class="over">{{ event.org_name }} · {{ event.status|replace('_', ' ')|capitalize }}</div>
+  <div class="over">Price · {{ event.org_name }} · {{ event.status|replace('_', ' ')|capitalize }}</div>
   <h1>{{ event.name }}</h1>
-  <p class="lede">{{ types[event.hackathon_type][0] }} · about {{ est.teams }} teams over {{ est.hours }} hours ·
-    {{ setup.prizes|length }} recognition levels · deep reviews for {{ est.shortlist }} teams.</p>
+  <p class="lede"><b>Each team pays to join; the organizer pays nothing.</b> Below: what the organizer told us, what one team
+    really costs us, the price with {{ p.profit_pct }}% profit on top, and what we keep if fewer or more teams join.</p>
 </div>
-<div class="grid2">
-  <div class="panel">
-    <h2>What it may cost us</h2>
-    <table class="plain"><tbody>
-      {% for label, amount, how in est.lines %}<tr><td>{{ label }}<br><span class="small muted">{{ how }}</span></td><td style="text-align:right">{{ amount|rupees }}</td></tr>{% endfor %}
-      <tr><td><b>Worst case</b> <span class="small muted">(+20% safety)</span></td><td style="text-align:right"><b>{{ est.worst|rupees }}</b></td></tr>
-      <tr><td>Typical</td><td style="text-align:right">{{ est.typical|rupees }}</td></tr>
-    </tbody></table>
+
+{# ---------------------------------------------------------------- 1. what they told us #}
+<section class="panel calc">
+  <div class="calc-step"><span class="part-n">1</span><div><h2>What the organizer told us</h2>
+    <p class="hint">Everything the price is worked out from. If something looks wrong, ask them before sending a price.</p></div></div>
+  <dl class="told">
+    <div><dt>Teams expected</dt><dd>{{ p.fewest }}{% if p.most != p.fewest %}–{{ p.most }}{% endif %}</dd></div>
+    <div><dt>Deep reviews (closer looks)</dt><dd>top {{ p.deep }} teams{% if event.max_deep_reviews %} <small>their choice</small>{% else %} <small>default from their prizes</small>{% endif %}</dd></div>
+    <div><dt>When</dt><dd>{{ event.starts_at|when }} → {{ event.ends_at|when }}<small>{{ p.hours }} hours</small></dd></div>
+    <div><dt>Judges</dt><dd>{{ setup.judges|length }}</dd></div>
+    <div><dt>Kind</dt><dd>{{ types[event.hackathon_type][0] }}{% if setup.kinds %}<small>{{ setup.kinds|join(', ') }}</small>{% endif %}</dd></div>
+    <div><dt>Prizes</dt><dd>{% for z in setup.prizes %}{{ z.name or z.kind|capitalize }} ({{ z.places }}){{ ', ' if not loop.last }}{% else %}—{% endfor %}</dd></div>
+    <div><dt>A winning project</dt><dd class="long">{{ event.winning_looks_like or '—' }}</dd></div>
+    <div><dt>They want</dt><dd class="long">{% for w in setup.wants %}{{ wants[w] }}{{ ', ' if not loop.last }}{% else %}—{% endfor %}</dd></div>
+  </dl>
+</section>
+
+{# ---------------------------------------------------------------- 2. one team's cost #}
+<section class="panel calc">
+  <div class="calc-step"><span class="part-n">2</span><div><h2>What one team costs us</h2>
+    <p class="hint">Measured with the real AI models (OpenRouter's fee included). Typical is what usually happens; worst case is
+      the most it should ever cost.</p></div></div>
+  <table class="plain calc-table">
+    <thead><tr><th>For each team</th><th class="num">Typical</th><th class="num">Worst case</th></tr></thead>
+    <tbody>
+      {% for what, typ, worst, how in p.own %}<tr><td>{{ what }}<br><span class="small muted">{{ how }}</span></td>
+        <td class="num">₹{{ '%.2f'|format(typ) }}</td><td class="num">₹{{ '%.2f'|format(worst) }}</td></tr>{% endfor %}
+      <tr><td>Its share of the deep reviews<br><span class="small muted">{{ p.deep }} deep review{{ 's' if p.deep != 1 }} × ₹{{ '%.0f'|format(p.deep_typ) }} typical
+        (₹{{ '%.0f'|format(p.deep_worst) }} worst), shared by {{ p.most }} teams typically, by only {{ p.fewest }} in the worst case</span></td>
+        <td class="num">₹{{ '%.2f'|format(p.deep_share_typ) }}</td><td class="num">₹{{ '%.2f'|format(p.deep_share_worst) }}</td></tr>
+    </tbody>
+    <tfoot><tr><td><b>One team costs us</b></td><td class="num"><b>₹{{ '%.2f'|format(p.cost_typ) }}</b></td><td class="num"><b>₹{{ '%.2f'|format(p.cost_worst) }}</b></td></tr></tfoot>
+  </table>
+</section>
+
+{# ---------------------------------------------------------------- 3. the price #}
+<section class="panel calc" id="price">
+  <div class="calc-step"><span class="part-n">3</span><div><h2>The price per team</h2>
+    <p class="hint">Worst-case cost per team, plus {{ p.profit_pct }}% profit, rounded up to the next ₹5. Never below our ₹{{ p.floor }} floor.</p></div></div>
+  <div class="price-math">
+    <div><span>Worst-case cost per team</span><b>₹{{ '%.2f'|format(p.cost_worst) }}</b></div>
+    <div class="op">+ {{ p.profit_pct }}%</div>
+    <div><span>With profit</span><b>₹{{ '%.2f'|format(p.exact) }}</b></div>
+    <div class="op">→</div>
+    <div><span>Rounded up</span><b>₹{{ p.from_costs }}</b></div>
+    <div class="op">→</div>
+    <div class="final"><span>Suggested price{% if p.suggested > p.from_costs %} (our ₹{{ p.floor }} floor){% endif %}</span><b>₹{{ p.suggested }}</b></div>
   </div>
-  <div class="panel">
-    <h2>The price</h2>
-    <p class="hint">Suggested: ₹{{ est.per_team }} per team, so even the worst case is at most 60% of it. Revenue about {{ est.revenue|rupees }};
-      profit {{ est.profit_worst|rupees }} in the worst case, {{ est.profit_typical|rupees }} typically.</p>
-    <form method="post">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <div class="grid2" style="gap:0 14px">
-        <div class="field"><label>Per team (₹)</label><input name="per_team" type="number" min="0" value="{{ est.per_team }}"></div>
-        <div class="field"><label>Minimum per event (₹)</label><input name="min_fee" type="number" min="0" value="{{ est.min_fee }}"></div>
-        <div class="field"><label>Deep reviews included</label><input name="deep" type="number" min="1" value="{{ est.shortlist }}"></div>
-      </div>
-      <label style="font-weight:400; display:flex; gap:10px; align-items:flex-start; margin:0 0 16px; font-size:14px">
-        <input type="checkbox" name="deep_short" value="1" {{ 'checked' if est.deep_short }} style="margin-top:4px">
-        <span>Use the shorter deep review: Sonnet checks the first report instead of rewriting it, about ₹{{ costs.deep_short|int }} instead of
-          ₹{{ costs.deep_typical|int }} a team, saving about {{ est.short_saving|rupees }} for {{ est.shortlist }} teams. <b>Off unless you tick it.</b></span></label>
-      <div class="field"><label>A note to the organizer (optional)</label><textarea name="note" maxlength="1000" style="min-height:70px"></textarea></div>
-      <button class="btn" type="submit">Send the price</button>
-    </form>
-    {% if last %}<p class="small muted" style="margin-top:12px">Last quote: ₹{{ last.final_per_team_paise // 100 }} per team · {{ last.status }}</p>{% endif %}
-  </div>
-</div>
-<div class="panel">
-  <h2>What each part costs us</h2>
-  <p class="hint">Measured in the 23 Nov live test with the real models (OpenRouter's fee included). This event: about {{ est.teams }} teams over
-    {{ est.hours }} hours{% if est.hours > est.watched_hours %} (watching counted for {{ est.watched_hours }} of them){% endif %}, deep reviews for the top {{ est.shortlist }}.</p>
-  <table class="plain"><thead><tr><th>What Arbiter does</th><th>Model</th><th>Cost</th></tr></thead><tbody>
-    {% for what, model, cost in est.table %}<tr><td>{{ what }}</td><td class="small muted">{{ model }}</td><td class="small">{{ cost }}</td></tr>{% endfor %}
-  </tbody></table>
-  <p class="small muted" style="margin:12px 0 0">Typical total {{ est.typical|rupees }}; worst case {{ est.worst|rupees }} (+20% safety). Deep reviews are most of it:
-    {{ est.shortlist }} × ₹{{ costs.deep_typical|int }} ≈ {{ (est.shortlist * costs.deep_typical)|rupees }}.</p>
-</div>
-<div class="panel">
-  <h3>What they told us</h3>
-  <p><b>A winning project:</b> {{ event.winning_looks_like or '—' }}</p>
-  <p><b>They want:</b> {% for w in setup.wants %}{{ wants[w] }}{{ ', ' if not loop.last }}{% else %}—{% endfor %} · <b>Paid by:</b> {{ 'each team' if event.payer == 'teams' else 'the organizer' }}</p>
-</div>
+
+  <form method="post" id="quote-form" data-own-typ="{{ p.own_typ }}" data-own-worst="{{ p.own_worst }}" data-deep-typ="{{ p.deep_typ }}"
+        data-deep-worst="{{ p.deep_worst }}" data-fewest="{{ p.fewest }}" data-most="{{ p.most }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="grid2 tight">
+      <div class="field"><label for="per_team">Price each team pays (₹)</label><input id="per_team" name="per_team" type="number" min="1" value="{{ p.price }}"></div>
+      <div class="field"><label for="deep">Deep reviews included</label><input id="deep" name="deep" type="number" min="1" value="{{ p.deep }}"></div>
+    </div>
+    <label class="check-line"><input type="checkbox" name="deep_short" value="1" {{ 'checked' if p.short }}>
+      <span>Use the shorter deep review (about ₹{{ costs.deep_short|int }} instead of ₹{{ costs.deep_typical|int }} each; Sonnet checks the first report instead of rewriting it). <b>Off unless you tick it.</b></span></label>
+
+    {# ------------------------------------------------------------ 4. what we keep #}
+    <div class="calc-step" style="margin-top:22px"><span class="part-n">4</span><div><h3>What we collect and keep</h3>
+      <p class="hint">At the price above. Changes as you type.</p></div></div>
+    <table class="plain calc-table" id="scenarios">
+      <thead><tr><th>If this many teams join</th><th class="num">We collect</th><th class="num">AI costs us</th><th class="num">We keep</th><th class="num">Profit</th></tr></thead>
+      <tbody>{% for s in p.scenarios %}<tr data-teams="{{ s.teams }}"><td>{{ s.label }}: <b>{{ s.teams }} teams</b></td>
+        <td class="num" data-k="collect">₹{{ '{:,}'.format(s.collect) }}</td>
+        <td class="num" data-k="cost">₹{{ '{:,}'.format(s.cost_typ) }} <small>typical</small><br>₹{{ '{:,}'.format(s.cost_worst) }} <small>worst</small></td>
+        <td class="num" data-k="keep">₹{{ '{:,}'.format(s.keep_worst) }} <small>at worst</small></td>
+        <td class="num" data-k="margin">{{ s.margin_worst }}%</td></tr>{% endfor %}</tbody>
+    </table>
+    <p class="calc-warn" id="calc-warn" hidden>Below {{ p.profit_pct }}% profit in the worst case at the fewest teams. Raise the price or lower the deep reviews.</p>
+
+    {# ------------------------------------------------------------ 5. the message #}
+    <div class="calc-step" style="margin-top:22px"><span class="part-n">5</span><div><h3>The message to the organizer</h3>
+      <p class="hint">Copy it to send yourself, or press the button below: Arbiter emails exactly this to {{ event.contact_email or 'them' }} and they accept on their setup page.</p></div></div>
+    <textarea id="org-message" name="message" rows="16" class="message-box">{{ message }}</textarea>
+    <div class="share-actions">
+      <button class="btn quiet" type="button" onclick="navigator.clipboard.writeText(document.getElementById('org-message').value).then(()=>{this.textContent='Message copied ✓'})">Copy the message</button>
+      <button class="btn" type="submit">Save the price and email it to the organizer</button>
+    </div>
+    {% if last %}<p class="small muted" style="margin-top:12px">Last price sent: ₹{{ last.final_per_team_paise // 100 }} per team · {{ last.status }}</p>{% endif %}
+  </form>
+</section>
+
+<script>
+(function () {
+  var f = document.getElementById('quote-form'); if (!f) return;
+  var n = function (k) { return parseFloat(f.getAttribute('data-' + k)); };
+  var price = document.getElementById('per_team'), deep = document.getElementById('deep'), msg = document.getElementById('org-message');
+  var rupees = function (x) { var r = Math.round(x); return (r < 0 ? '−₹' : '₹') + Math.abs(r).toLocaleString('en-IN'); };
+  var lastPrice = price.value, lastDeep = deep.value;
+  function update() {
+    var P = parseFloat(price.value) || 0, D = parseInt(deep.value, 10) || 0, low = false;
+    document.querySelectorAll('#scenarios tbody tr').forEach(function (tr) {
+      var t = parseInt(tr.getAttribute('data-teams'), 10), d = Math.min(D, t);
+      var collect = P * t, typ = t * n('own-typ') + d * n('deep-typ'), worst = t * n('own-worst') + d * n('deep-worst');
+      var margin = collect ? Math.round(100 * (collect - worst) / collect) : 0;
+      if (t === n('fewest') && margin < 20) low = true;
+      tr.querySelector('[data-k=collect]').textContent = rupees(collect);
+      tr.querySelector('[data-k=cost]').innerHTML = rupees(typ) + ' <small>typical</small><br>' + rupees(worst) + ' <small>worst</small>';
+      tr.querySelector('[data-k=keep]').innerHTML = rupees(collect - worst) + ' <small>at worst</small>';
+      tr.querySelector('[data-k=margin]').textContent = margin + '%';
+      tr.classList.toggle('loss', collect - worst < 0);
+    });
+    document.getElementById('calc-warn').hidden = !low;
+    msg.value = msg.value.split('₹' + lastPrice + ' once').join('₹' + price.value + ' once').split('top ' + lastDeep + ',').join('top ' + deep.value + ',')
+                         .split('the top ' + lastDeep + ' ').join('the top ' + deep.value + ' ');
+    lastPrice = price.value; lastDeep = deep.value;
+  }
+  price.addEventListener('input', update); deep.addEventListener('input', update);
+})();
+</script>
 {% endblock %}

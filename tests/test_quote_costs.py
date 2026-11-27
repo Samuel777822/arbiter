@@ -62,7 +62,8 @@ def test_the_founder_chooses_the_shorter_review_on_the_quote_page(app, monkeypat
     founder = app.test_client()
     ftoken = sign_in(founder, "founder@arbiter.test")
     page = founder.get(f"/founders/quote/{e['id']}").get_data(as_text=True)
-    assert "What each part costs us" in page and "Off unless you tick it" in page and "measured ₹14.80-27.40" in page
+    assert "What one team costs us" in page and "Off unless you tick it" in page and "The message to the organizer" in page
+    assert "Each team pays to join; the organizer pays nothing." in page and "What we collect and keep" in page
     founder.post(f"/founders/quote/{e['id']}", data={"csrf": ftoken, "per_team": "40", "min_fee": "2000", "deep": "20"})
     assert json.loads(one("SELECT settings FROM events WHERE id = ?", (e["id"],))["settings"])["deep_short"] is False
     founder.post(f"/founders/quote/{e['id']}", data={"csrf": ftoken, "per_team": "40", "min_fee": "2000", "deep": "20", "deep_short": "1"})
@@ -91,3 +92,18 @@ def test_a_shorter_deep_review_keeps_the_rest_of_the_first_report(app, monkeypat
     body = json.loads(one("SELECT body FROM reports WHERE kind = 'deep'")["body"])
     assert body["judge_brief"]["what_it_is"] == ["x"] and body["checks"] and body["questions"] == ["q1", "q2", "q3"]
     assert one("SELECT score FROM reports WHERE kind = 'deep'")["score"] == 30
+
+
+def test_the_price_is_the_worst_cost_per_team_at_the_fewest_teams_plus_20_percent():
+    """27 Nov: teams pay. 10 teams, 5 deep reviews, 10 hours: one team costs ₹3.20 itself at worst, plus 5 × ₹35 deep reviews
+    shared by 10 teams (₹17.50): ₹20.70. With 20% profit ₹24.84, rounded up to ₹25; our floor makes it ₹40."""
+    s = {"event": {"expected_teams_min": 10, "expected_teams_max": 10, "starts_at": "2026-11-27T13:00", "ends_at": "2026-11-27T23:00",
+                   "max_deep_reviews": 5}, "prizes": [{"places": 3, "kind": "winner"}], "settings": {}}
+    p = quote.team_plan(s)
+    assert (p["cost_worst"], p["exact"], p["from_costs"], p["suggested"]) == (20.7, 24.84, 25, 40)
+    assert p["scenarios"][0]["collect"] == 400 and p["scenarios"][0]["margin_worst"] >= 20
+    few = quote.team_plan({**s, "event": {**s["event"], "expected_teams_min": 4, "expected_teams_max": 40}})
+    assert few["deep_share_worst"] == round(4 * 35 / 4, 2)                   # only 4 teams join: they carry the 4 deep reviews
+    assert few["from_costs"] >= 40 and all(x["margin_worst"] >= 20 for x in few["scenarios"])
+    msg = quote.organizer_message({"name": "Test", "starts_at": "", "ends_at": ""}, {"contact_name": "Asha Rao"}, p, "https://x/review")
+    assert msg.startswith("Hi Asha,") and "Your organization pays nothing." in msg and "Each team pays ₹40 once" in msg
