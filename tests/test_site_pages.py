@@ -112,3 +112,5 @@ def test_arbiter_is_by_techgates_with_its_founders_and_readable_fonts(client):
     assert "by TechGates" in home and "A TechGates project" in home and "Literata" in home
     css = (ART.parent / "arbiter.css").read_text(encoding="utf-8")
     assert '--serif:"Literata"' in css and "h1{font-family:var(--display)" in css and "h3{font-family:var(--serif)" in css
+    assert "TechGatesDisplay.woff2" in home and "--wine:#E3C48E" in css                 # TechGates' own capitals; gold accent
+    assert "#d7a35e" in (ART / "techgates-lockup.svg").read_text(encoding="utf-8")       # the logo in its own gold

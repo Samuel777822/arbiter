@@ -1,17 +1,19 @@
 /* Arbiter design system (28 Nov): the ocean. Deep blue water, white ink and foam, in the spirit of Hokusai's waves.
    Headings in Arbiter Display (our own brush face, from Reggae One), labels in Shippori Antique, reading text in Zen Kaku Gothic New.
    Rule: ornament the edges, never the data. White text on deep blue, always readable. */
+@font-face{font-family:"TechGates Display"; src:url("fonts/TechGatesDisplay.woff2") format("woff2"); font-display:swap}
 @font-face{font-family:"Arbiter Display"; src:url("fonts/ArbiterDisplay.woff2?v=2") format("woff2"); font-weight:100 900; font-display:swap}
 :root{
   --paper:#06122B; --paper-deep:#183463; --card:rgba(9,24,54,.80);
   --ink:#EAF2FC; --ink-2:#D6E1F2; --muted:#A9BBD6; --faint:#62799F;
   --line:rgba(234,242,252,.16); --hair:rgba(234,242,252,.09);
-  --wine:#EAF2FC; --wine-2:#FFFFFF; --wine-soft:rgba(120,166,228,.13);
+  --wine:#E3C48E; --wine-2:#F1DDB4; --wine-soft:rgba(227,196,142,.12);     /* the accent: TechGates gold on navy */
+  --gold:#E3C48E; --gold-2:#C7A267; --gold-deep:#B47A3C; --ivory:#F4EBD8;
   --pass:#7FD6B0; --partial:#E9C46A; --fail:#F2918A;
   --wave:#2A5596; --tide:#123064; --mist:#A9BEDB;
   --display:"Arbiter Display", "Literata", Georgia, serif;           /* big headings only */
   --serif:"Literata", Georgia, "Times New Roman", serif;            /* everything people read: like the ESV's Lexicon */
-  --label:"Shippori Antique", "Zen Kaku Gothic New", system-ui, sans-serif;
+  --label:"TechGates Display", "Shippori Antique", system-ui, sans-serif;     /* TechGates' own capitals */
   --sans:"Zen Kaku Gothic New", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, monospace;
   --shadow:0 1px 2px rgba(0,0,0,.25), 0 16px 38px -20px rgba(0,0,0,.65);
@@ -1015,3 +1017,22 @@ table th,.over,.viewer,.back,.small,.field label,.field small,.hint,.foot-grid,.
 .tg-hero{height:54px; width:auto; margin:6px 0 16px}
 .founder-top img{width:120px; height:120px; border-radius:18px; object-position:center 22%}
 .founder-lines{margin:4px 0 12px; padding-left:18px; color:var(--ink-2)} .founder-lines li{margin:3px 0}
+
+/* ---- 28 Nov: TechGates identity. Gold is the single accent; never for long text. */
+.over{color:var(--gold)}
+.brand b,.site-brand b{font-family:"TechGates Display", var(--display); font-weight:700; letter-spacing:.26em; color:var(--ivory)}
+.brand span,.site-brand i{font-family:"TechGates Display", var(--label); color:var(--gold); letter-spacing:.24em}
+.btn{background:linear-gradient(180deg, #F1DDB4 0%, #E3C48E 55%, #C7A267 100%); border-color:#C7A267; color:#0A1A3A}
+.btn:hover{background:linear-gradient(180deg, #F6E7C7 0%, #EACF9C 55%, #D1AE72 100%)}
+.btn.quiet,.btn.link,.btn.google,.btn.danger{background-image:none}
+.btn.quiet{background:rgba(14,37,80,.85); color:var(--ink); border-color:var(--line)}
+.btn.quiet:hover{border-color:var(--gold)}
+.nav a.on{box-shadow:inset 3px 0 0 var(--gold)}
+.tab.on{color:var(--ivory); border-bottom-color:var(--gold)}
+.tag-pick{background:linear-gradient(180deg, #F1DDB4, #C7A267); color:#0A1A3A}
+.place-badge{background:var(--ivory); color:#0A1A3A}
+.ring-fg,.jr-score .ring-fg{stroke:var(--gold)}
+.founder-role,.gl-label,.tile span{color:var(--gold)}
+a:hover{color:var(--ivory)}
+.tg-hero{height:78px}
+.made-by img{height:34px}
