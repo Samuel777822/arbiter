@@ -43,6 +43,22 @@ def register(app):
         auth.load_user()
         return render_template(f"site/{name}.html", **ctx)
 
+    PUBLIC_PAGES = ("/", "/how-it-works", "/pricing", "/about", "/faq", "/demo", "/contact", "/privacy", "/terms")
+
+    @app.get("/robots.txt")
+    def robots():
+        """Search engines may read the public pages; everything behind a sign-in stays out."""
+        lines = ["User-agent: *", "Allow: /", "Disallow: /org/", "Disallow: /judge/", "Disallow: /founders/", "Disallow: /progress/",
+                 "Disallow: /e/", "Disallow: /files/", "Disallow: /screens/", f"Sitemap: {mail.base_url()}/sitemap.xml"]
+        return "\n".join(lines) + "\n", 200, {"Content-Type": "text/plain; charset=utf-8"}
+
+    @app.get("/sitemap.xml")
+    def sitemap():
+        base = mail.base_url()
+        urls = "".join(f"<url><loc>{base}{path}</loc></url>" for path in PUBLIC_PAGES)
+        body = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
+        return body, 200, {"Content-Type": "application/xml; charset=utf-8"}
+
     @app.get("/how-it-works")
     def how_it_works():
         return page("how")

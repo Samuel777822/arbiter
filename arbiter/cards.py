@@ -137,7 +137,7 @@ def share_card(*, event_name: str, project: str, tagline: str, team: str, member
             y += 54
     y += 22
     who = font("TextBold", 32)
-    d.text((M, y), f"Team {team}", font=who, fill=INK)
+    d.text((M, y), team_label(team), font=who, fill=INK)
     y += 48
     if members:
         mf = font("TextMedium", 28)
@@ -169,6 +169,12 @@ def share_card(*, event_name: str, project: str, tagline: str, team: str, member
 
 
 # ---------------------------------------------------------------- certificates
+def team_label(team: str) -> str:
+    """'Team Lumen' stays as it is; 'Lumen' becomes 'Team Lumen'."""
+    team = (team or "").strip()
+    return team if team.lower().startswith("team") else f"Team {team}"
+
+
 def new_code() -> str:
     alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     return "ARB-" + "".join(secrets.choice(alphabet) for _ in range(4)) + "-" + "".join(secrets.choice(alphabet) for _ in range(4))
@@ -204,7 +210,7 @@ def _on_template(*, name, team, project, award, code, verify_url, template: byte
     _centered(d, cx, cy - size * .6, name, nf, colour)
     sub = []
     if layout.get("show_team", True):
-        sub.append(f"Team {team}" + (f" · {project}" if project and project != team else ""))
+        sub.append(team_label(team) + (f" · {project}" if project and project != team else ""))
     if award and layout.get("show_award", True):
         sub.append(award)
     sf = font("TextMedium", max(10, round(size * .42)))

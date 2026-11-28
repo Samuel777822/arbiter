@@ -110,3 +110,10 @@ def test_arbiter_is_by_techgates_with_its_founders_and_readable_fonts(client):
     assert '--serif:"Plus Jakarta Sans"' in css and "h1{font-family:var(--display)" in css and "h3{font-family:var(--serif)" in css
     assert "TechGatesDisplay.woff2" in home and "--accent:#7A1E2C" in css and "arbiter-word-ink.svg" in page
     assert "#7a2414" in (ART / "techgates-lockup.svg").read_text(encoding="utf-8")       # the logo in its ink colour, on cream
+
+
+def test_robots_and_sitemap_list_only_the_public_pages(client):
+    robots = client.get("/robots.txt").get_data(as_text=True)
+    assert "Disallow: /judge/" in robots and "Disallow: /org/" in robots and "Sitemap:" in robots
+    sitemap = client.get("/sitemap.xml").get_data(as_text=True)
+    assert "/pricing</loc>" in sitemap and "/judge" not in sitemap
