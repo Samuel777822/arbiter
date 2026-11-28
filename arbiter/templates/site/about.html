@@ -3,7 +3,9 @@
 {% block title %}About us · Arbiter{% endblock %}
 {% block content %}
 <div class="hero"><div class="over">About us</div>
-  <img class="tg-hero" src="{{ url_for('static', filename='art/techgates-lockup.svg') }}" alt="TechGates">
+  <div class="about-marks"><img class="about-arb" src="{{ url_for('static', filename='art/arbiter-word-wine.svg') }}?v=1" alt="Arbiter">
+    <span class="about-by">by</span>
+    <img class="tg-hero" src="{{ url_for('static', filename='art/techgates-lockup.svg') }}" alt="TechGates"></div>
   <h1>Built by students<br>who sat on both sides</h1>
   <p class="lede">We've built projects at hackathons and watched judges try to read a hundred of them in an afternoon. Arbiter is
     made by <img class="tg-word" src="{{ url_for('static', filename='art/techgates-word.svg') }}" alt="TechGates">, part of <a href="https://agentdaemon.xyz">Agent Daemon</a>, so that every team is read properly and every

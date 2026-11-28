@@ -7,7 +7,7 @@ Built on a 100-unit cap height with the same stroke weights as the TECH GATES le
   I  a sword: pommel, grip, crossguard and a blade that ends in a point (judgement)
   T  a lintel with a single drop on each side, its stem a column
   E  three arms, the middle one ending in a node
-Writes arbiter/static/art/arbiter-word-{gold,white}.svg.   Run:  python tools/make_arbiter.py
+Writes arbiter/static/art/arbiter-word-{gold,white,wine}.svg.   Run:  python tools/make_arbiter.py
 """
 from pathlib import Path
 
@@ -66,6 +66,7 @@ def main():
     w, body = word()
     (A / "arbiter-word-gold.svg").write_text(svg(body, w, "gold"), encoding="utf-8")
     (A / "arbiter-word-white.svg").write_text(svg(body, w, "#F4EBD8"), encoding="utf-8")
+    (A / "arbiter-word-wine.svg").write_text(svg(body, w, "#6E2B2E"), encoding="utf-8")         # on cream (28 Nov)
     print("ARBITER width", w)
 
 

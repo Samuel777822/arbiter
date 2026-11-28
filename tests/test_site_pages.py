@@ -18,7 +18,7 @@ def test_every_public_page_has_the_top_bar_the_footer_and_a_drawing(client):
         assert 'class="site-head"' in page and 'class="site-foot"' in page, url
         for link in ("/how-it-works", "/pricing", "/about", "/contact", "/faq", "/privacy", "/terms", "/demo"):
             assert f'href="{link}"' in page, (url, link)
-        assert 'class="bg-arbiter"' in page and 'class="rain"' in page, url    # 28 Nov: the Arbiter in the waves, light rain
+        assert 'class="bg-arbiter"' in page, url                               # 28 Nov: the carved Arbiter in the waves
         assert 'class="side"' not in page, url                                   # no app sidebar on public pages
     assert "Sign in" in client.get("/").get_data(as_text=True)
 
@@ -78,20 +78,16 @@ def test_the_about_page_shows_both_founders_with_photos(client):
         assert client.get(photo).status_code == 200
 
 
-def test_only_the_three_white_drawings_and_the_two_oceans_remain(app):
-    """28 Nov: no angels. The emblem, the sword and the wings are white ink with see-through paper; the two ocean backgrounds
-    are small; the custom heading font is ours and small."""
-    for name in ("angel-relief", "guardian", "herald"):
+def test_only_the_three_drawings_and_the_two_sea_sculptures_remain(app):
+    """28 Nov: back to cream. No women; the emblem, the sword and the wings as sepia engravings; the carved sea backgrounds."""
+    for name in ("angel-relief", "guardian", "herald", "ocean", "arbiter-ocean"):
         assert not (ART / f"{name}.webp").exists(), name
     for name in ("emblem", "seal", "wing"):
         im = Image.open(ART / f"{name}.webp").convert("RGBA")
-        r, g, b, a = im.getpixel((im.width // 2, im.height // 2))
-        assert a == 0 or (r > 200 and g > 200 and b > 200), name                    # white where it is drawn
         assert im.getchannel("A").getpixel((2, 2)) == 0, name                       # the paper is see-through
-    for name in ("ocean", "arbiter-ocean"):
+    for name in ("paper-waves", "arbiter-relief"):
         assert (ART / f"{name}.webp").stat().st_size < 150_000, name
-    font = ART.parent / "fonts" / "ArbiterDisplay.woff2"
-    assert font.stat().st_size < 60_000 and (ART.parent / "fonts" / "OFL.txt").exists()
+    assert (ART.parent / "fonts" / "TechGatesDisplay.woff2").exists()
 
 
 def test_the_demo_page_plays_the_video_and_it_is_small(client):
@@ -109,8 +105,8 @@ def test_arbiter_is_by_techgates_with_its_founders_and_readable_fonts(client):
     for text in ("Co-founder &amp; CEO", "Co-founder &amp; CTO", "Cyclist", "mixed martial arts", "people/pranav.webp"):
         assert text in page, text
     home = client.get("/").get_data(as_text=True)
-    assert 'by <img class="tg-word"' in home and "arbiter-word-gold.svg" in home and "Literata" in home
+    assert 'by <img class="tg-word"' in home and "arbiter-word-wine.svg" in home and "Literata" in home
     css = (ART.parent / "arbiter.css").read_text(encoding="utf-8")
     assert '--serif:"Literata"' in css and "h1{font-family:var(--display)" in css and "h3{font-family:var(--serif)" in css
-    assert "TechGatesDisplay.woff2" in home and "--wine:#E3C48E" in css                 # TechGates' own capitals; gold accent
-    assert "#d7a35e" in (ART / "techgates-lockup.svg").read_text(encoding="utf-8")       # the logo in its own gold
+    assert "TechGatesDisplay.woff2" in home and "--wine:#6E2B2E" in css and "arbiter-word-wine.svg" in page
+    assert "#7a2414" in (ART / "techgates-lockup.svg").read_text(encoding="utf-8")       # the logo in its ink colour, on cream
