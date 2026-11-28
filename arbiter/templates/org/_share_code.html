@@ -1,10 +1,10 @@
-{# The join code. Only the organizer gives it out (27 Nov): Arbiter never lists it or emails it to students. #}
+{# The join code. Only the organizer gives it out (27 Nov): Arbiter never lists it or emails it to participants. #}
 {% set join_url = request.url_root.rstrip('/') ~ '/e/' ~ event.slug %}
 {% set share_text = 'Join ' ~ event.name ~ ' on Arbiter: open ' ~ join_url ~ ' , sign in with Google, and create or join your team. Event code: ' ~ event.join_code %}
 <div class="panel" id="share">
-  <div class="over" style="margin-bottom:6px">Invite your students</div>
-  <h3 style="margin-bottom:4px">Send this code to every student taking part</h3>
-  <p class="hint">Share it however you reach your participants: email, your college or club group, your event page. Students sign in
+  <div class="over" style="margin-bottom:6px">Invite your participants</div>
+  <h3 style="margin-bottom:4px">Send this code to everyone taking part</h3>
+  <p class="hint">Share it however you reach your participants: email, your college or club group, your event page. Participants sign in
     at the link with Google and enter the code to create or join a team.</p>
   <div class="code-card">
     <span class="code" id="joincode">{{ event.join_code }}</span>

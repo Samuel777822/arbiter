@@ -26,7 +26,7 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <div class="field"><label for="lines">One team per line: name, GitHub repository, live link (optional)</label>
       <textarea id="lines" name="lines" rows="5" placeholder="Team Lumen, https://github.com/lumen/campus-carbon, https://campuscarbon.app&#10;Byte Club, https://github.com/byteclub/farm-assist"></textarea>
-      <small>They count as submitted for every round. Students can still join with the code to add their own details.</small></div>
+      <small>They count as submitted for every round. Participants can still join with the code to add their own details.</small></div>
     <button class="btn" type="submit">Add these teams</button>
   </form>
 </details>
@@ -56,7 +56,7 @@
 </table>
 </div>
 {% else %}
-<div class="panel empty"><h3>No teams yet</h3><p>Share the join code below with your students.</p></div>
+<div class="panel empty"><h3>No teams yet</h3><p>Share the join code below with your participants.</p></div>
 {% include "org/_share_code.html" %}
 {% endif %}
 {% if rows %}{% include "org/_share_code.html" %}{% endif %}

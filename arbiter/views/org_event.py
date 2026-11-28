@@ -201,8 +201,11 @@ def register(app):
     def org_certificates(slug, event_slug):
         org, event = mine(slug, event_slug)
         conf = student.settings(event)
+        people = student.participants(g.db, event)
+        made = g.db.value("SELECT COUNT(*) AS n FROM certificates WHERE event_id = ? AND kind = 'official'", (event["id"],), 0)
         return render_template("org/certificates.html", org=org, event=event, tab="certificates", cert=conf.get("cert") or {},
-                               feedback=conf.get("feedback") or {})
+                               feedback=conf.get("feedback") or {}, people=len(people), made=made,
+                               emailed=conf.get("results_emailed_at", ""), after=event["status"] in student.AFTER)
 
     @app.post("/org/<slug>/e/<event_slug>/certificates")
     @login_required
@@ -257,6 +260,24 @@ def register(app):
         elif do == "turn":
             cert["enabled"] = request.form.get("enabled") == "1"
             flash("Every team member can download their certificate after the results." if cert["enabled"] else "Certificates are off.")
+        elif do == "create_all":
+            if event["status"] not in student.AFTER or not cert.get("enabled"):
+                flash("Turn certificates on and publish the results first.")
+            else:
+                made = student.create_all_certificates(g.db, event)
+                cert["created_at"] = now()
+                flash(f"Certificates are ready for every participant ({made} new). Each one downloads theirs from their Results page.")
+        elif do == "email_results":
+            if event["status"] not in student.AFTER:
+                flash("Publish the results first.")
+            elif conf.get("results_emailed_at"):
+                flash("Every participant has already been emailed their results.")
+            else:
+                n = student.email_results(g.db, event, org)
+                save_settings(event, "results_emailed_at", now())
+                event = g.db.one("SELECT * FROM events WHERE id = ?", (event["id"],))
+                flash(f"Emailed {n} participants their results.")
+            return redirect(f"/org/{slug}/e/{event_slug}/certificates")
         elif do == "feedback":
             save_settings(event, "feedback", {"enabled": request.form.get("enabled") == "1"})
             flash("Each team will see its feedback after the results." if request.form.get("enabled") == "1" else "Feedback is off.")

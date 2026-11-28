@@ -164,13 +164,14 @@ def register(app):
         code = request.form.get("code", "").strip().upper()
         event = g.db.one("SELECT e.name, e.slug FROM events e JOIN organizations o ON o.id = e.org_id "
                          "WHERE e.join_code = ? AND o.status = 'approved'", (code,))
+        team_code = "".join(ch for ch in request.form.get("team", "").upper() if ch.isalnum())[:8]
         if not event:
             flash("That code was not found. Check it with your organizers.")
-            return redirect("/welcome")
+            return redirect(f"/e/{request.form.get('back_slug')}/join?team={team_code}" if request.form.get("back_slug", "").replace("-", "").isalnum() else "/welcome")
         from flask import session
         ok = [x for x in session.get("event_ok", []) if x != event["slug"]][-9:] + [event["slug"]]
         session["event_ok"] = ok                       # this person entered this hackathon's code (27 Nov: the only way in)
-        return redirect(f"/e/{event['slug']}/join")
+        return redirect(f"/e/{event['slug']}/join" + (f"?team={team_code}" if team_code else ""))
 
     @app.get("/alive")
     def alive():

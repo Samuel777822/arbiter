@@ -148,6 +148,8 @@ class DB:
 
 
 ADDED_COLUMNS = [
+    ("team_members", "joined_via", "TEXT NOT NULL DEFAULT ''"),    # 28 Nov: created (the lead) | team_code | organizer
+    ("certificates", "kind", "TEXT NOT NULL DEFAULT 'official'"),  # 28 Nov: official (the organizer's) | complimentary (Arbiter's)
     ("jobs", "started_at", "TEXT NOT NULL DEFAULT ''"),     # when a worker took the job: measured step times for the ETA
     ("org_judges", "title", "TEXT NOT NULL DEFAULT ''"),     # 27 Nov: a judge's qualification or title
     ("org_judges", "linkedin", "TEXT NOT NULL DEFAULT ''"),

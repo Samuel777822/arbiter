@@ -1118,3 +1118,11 @@ main a:not(.btn):not(.tab):not(.row):not(.jr-main):not(.link-btn):not(.back):hov
 @media (max-width:900px){ .project-grid,.share-grid{grid-template-columns:1fr} .cert-layout{grid-template-columns:1fr}
   .journey li{grid-template-columns:36px 1fr} .js-act{grid-column:2; justify-self:start} .result-award{align-items:flex-start} }
 .toggle-row .btn{white-space:nowrap}
+
+.join-steps{list-style:none; display:flex; gap:10px; flex-wrap:wrap; padding:0; margin:0 0 18px}
+.join-steps li{display:flex; align-items:center; gap:10px; padding:8px 16px 8px 8px; border-radius:30px; background:rgba(253,250,246,.85); border:1px solid var(--line); font:600 14px var(--sans); color:var(--muted)}
+.join-steps span{width:26px; height:26px; border-radius:50%; display:grid; place-items:center; border:1.5px solid var(--brass); font-size:13px}
+.join-steps li.now{color:var(--ink); border-color:var(--wine)} .join-steps li.now span{background:var(--wine); border-color:var(--wine); color:#FBF3EF}
+.join-steps li.done{color:var(--pass)} .join-steps li.done span{background:#E8EEE3; border-color:#CBD8C4; color:var(--pass)}
+.cert-panel.comp{border-left:4px solid var(--brass)}
+.btn[disabled]{opacity:.45; cursor:not-allowed}

@@ -80,10 +80,11 @@ def feedback(db: DB, team: dict) -> dict:
     return {"good": brief.get("what_works") or [], "improve": brief.get("what_doesnt") or [], "line": ""}
 
 
-def certificate_for(db: DB, event: dict, team: dict, user: dict) -> dict:
-    """This member's certificate record (made the first time they ask for it)."""
+def certificate_for(db: DB, event: dict, team: dict, user: dict, kind: str = "official") -> dict:
+    """This member's certificate record (made the first time it is needed). kind: official (the organizer's) or complimentary
+    (Arbiter's own congratulations, never the official one)."""
     from . import cards
-    row = db.one("SELECT * FROM certificates WHERE event_id = ? AND user_id = ?", (event["id"], user["id"]))
+    row = db.one("SELECT * FROM certificates WHERE event_id = ? AND user_id = ? AND kind = ?", (event["id"], user["id"], kind))
     award = ", ".join(awards(db, event, team))
     name = (user.get("name") or user["email"].split("@")[0]).strip()
     if row:
@@ -95,4 +96,43 @@ def certificate_for(db: DB, event: dict, team: dict, user: dict) -> dict:
     while db.one("SELECT 1 AS x FROM certificates WHERE code = ?", (code,)):
         code = cards.new_code()
     return db.insert("certificates", {"code": code, "event_id": event["id"], "team_id": team["id"], "user_id": user["id"],
-                                      "name": name, "award": award, "created_at": now()})
+                                      "name": name, "award": award, "kind": kind, "created_at": now()})
+
+
+def participants(db: DB, event: dict) -> list[dict]:
+    """Every member of every active team in the hackathon, with their team."""
+    return db.all("SELECT u.id, u.name, u.email, t.id AS team_id, t.name AS team_name, t.slug AS team_slug, t.project_name "
+                  "FROM team_members m JOIN users u ON u.id = m.user_id JOIN teams t ON t.id = m.team_id "
+                  "WHERE t.event_id = ? AND t.status = 'active' ORDER BY t.name, m.joined_at", (event["id"],))
+
+
+def create_all_certificates(db: DB, event: dict) -> int:
+    made = 0
+    for p in participants(db, event):
+        team = db.one("SELECT * FROM teams WHERE id = ?", (p["team_id"],))
+        before = db.one("SELECT 1 AS x FROM certificates WHERE event_id = ? AND user_id = ? AND kind = 'official'", (event["id"], p["id"]))
+        certificate_for(db, event, team, p)
+        made += 0 if before else 1
+    return made
+
+
+def email_results(db: DB, event: dict, org: dict) -> int:
+    """One email to every participant: the results are out, their award if any, and where to find feedback and certificates."""
+    from . import mail
+    conf = settings(event)
+    base = mail.base_url()
+    sent = 0
+    for p in participants(db, event):
+        team = db.one("SELECT * FROM teams WHERE id = ?", (p["team_id"],))
+        got = awards(db, event, team)
+        first = (p["name"] or "").split(" ")[0]
+        lines = [f"Hello {first}," if first else "Hello,", "",
+                 f"The results of {event['name']} are out." + (f" Congratulations: {team['name']} won {', '.join(got)}." if got else ""), "",
+                 f"See your results{', feedback' if (conf.get('feedback') or {}).get('enabled') else ''}"
+                 f"{' and your certificate' if (conf.get('cert') or {}).get('enabled') else ''}: {base}/e/{event['slug']}/team/results",
+                 f"Your project card and page: {base}/e/{event['slug']}/team/share", "",
+                 f"Thank you for taking part.", f"{org['name']}, with Arbiter"]
+        mail.send(db, p["email"], f"Results of {event['name']}", "\n".join(lines), kind="results", org_id=event["org_id"], event_id=event["id"])
+        sent += 1
+    return sent
+

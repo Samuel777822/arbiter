@@ -10,7 +10,7 @@
   <p class="lede">Your organization is waiting for approval by the Arbiter team, usually within a few hours. We will contact
     you{% if org.contact_phone %} on WhatsApp ({{ org.contact_phone }}) or{% endif %} at {{ org.contact_email }}.</p>
   <p class="muted small" style="margin-top:16px">Your {{ judges_count }} judge{{ 's' if judges_count != 1 }} {{ 'are' if judges_count != 1 else 'is' }} saved.
-    Once approved, you set up your hackathon here and get the join code for your students.</p>
+    Once approved, you set up your hackathon here and get the join code for your participants.</p>
 </div>
 {% else %}
 {% set cur = events[0] if events else none %}
@@ -37,7 +37,7 @@
     <li class="{{ 'done' if s4 else ('next' if nxt == 3) }}"><span><b>Get the price and accept it</b><p>{% if cur and cur.status == 'quote_requested' %}We are pricing it now; you'll get an email.
       {% elif cur and cur.status == 'quoted' %}Your price is ready. Accept it to open the hackathon to teams.{% else %}Ask for a price at the end of the setup; we reply within hours.{% endif %}</p></span>
       {% if cur and cur.status in ['draft','quoted'] %}<a class="act btn {{ '' if nxt == 3 else 'quiet' }}" href="{{ base }}/setup/review">{{ 'Accept the price' if cur.status == 'quoted' else 'Ask for a price' }}</a>{% endif %}</li>
-    <li class="{{ 'done' if s5 else ('next' if nxt == 4) }}"><span><b>Students get the join code</b><p>{% if cur %}Code <b style="font-family:var(--mono); color:var(--wine); letter-spacing:.12em">{{ cur.join_code }}</b> · {{ cur.teams }} team{{ 's' if cur.teams != 1 }} so far.{% endif %} Arbiter emails it to every student who signs in; you can also share it yourself.</p></span>
+    <li class="{{ 'done' if s5 else ('next' if nxt == 4) }}"><span><b>Participants get the join code</b><p>{% if cur %}Code <b style="font-family:var(--mono); color:var(--wine); letter-spacing:.12em">{{ cur.join_code }}</b> · {{ cur.teams }} team{{ 's' if cur.teams != 1 }} so far.{% endif %} Arbiter emails it to every student who signs in; you can also share it yourself.</p></span>
       {% if cur %}<a class="act btn {{ '' if nxt == 4 else 'quiet' }}" href="{{ base }}/setup#share">Share</a>{% endif %}</li>
     <li class="{{ 'done' if s6 else ('next' if nxt == 5) }}"><span><b>The hackathon runs</b><p>Teams build and submit each round. Arbiter watches their commits; you can post announcements.</p></span>
       {% if cur and s4 %}<a class="act btn quiet" href="{{ base }}/teams">Teams</a>{% endif %}</li>

@@ -41,7 +41,8 @@ def my_team(db: DB, event_id: str, user_id: str) -> dict | None:
 
 
 def members(db: DB, team_id: str) -> list[dict]:
-    return db.all("SELECT u.id, u.name, u.email, m.github_username, m.role FROM team_members m JOIN users u ON u.id = m.user_id "
+    return db.all("SELECT u.id, u.name, u.email, m.github_username, m.role, m.joined_via, m.joined_at FROM team_members m "
+                  "JOIN users u ON u.id = m.user_id "
                   "WHERE m.team_id = ? ORDER BY CASE m.role WHEN 'lead' THEN 0 ELSE 1 END, m.joined_at", (team_id,))
 
 
@@ -65,7 +66,7 @@ def create_team(db: DB, event: dict, user: dict, *, name: str, github_username: 
     team = db.insert("teams", {"id": new_id(), "event_id": event["id"], "name": name, "slug": slug, "invite_code": code,
                                "paid_status": "unpaid" if event["payer"] == "teams" else "organizer", "created_by": user["id"],
                                "gallery_visible": 0, "created_at": now()})                  # public only if the team says so
-    _add_member(db, team, user, github_username, "lead")
+    _add_member(db, team, user, github_username, "lead", "created")
     db.audit("team_created", user["email"], org_id=event["org_id"], event_id=event["id"], team=name)
     return team
 
@@ -122,15 +123,17 @@ def join_team(db: DB, event: dict, user: dict, code: str, github_username: str =
         raise ValueError("No team with that code in this hackathon. Ask your team lead for it.")
     if len(members(db, team["id"])) >= int(event["team_max"]):
         raise ValueError(f"That team is full ({event['team_max']} people).")
-    _add_member(db, team, user, github_username, "member")
+    _add_member(db, team, user, github_username, "member", "team_code")
+    db.audit("team_joined", user["email"], org_id=event["org_id"], event_id=event["id"], team=team["name"], via="team_code")
     return team
 
 
-def _add_member(db: DB, team: dict, user: dict, github_username: str, role: str) -> None:
+def _add_member(db: DB, team: dict, user: dict, github_username: str, role: str, via: str = "") -> None:
     gh = (github_username or "").strip().lstrip("@")
     if gh and not GH_USER_RE.fullmatch(gh):
         raise ValueError("That GitHub username doesn't look right.")
-    db.insert("team_members", {"team_id": team["id"], "user_id": user["id"], "github_username": gh, "role": role, "joined_at": now()})
+    db.insert("team_members", {"team_id": team["id"], "user_id": user["id"], "github_username": gh, "role": role, "joined_at": now(),
+                               "joined_via": via})
 
 
 def with_https(value: str) -> str:

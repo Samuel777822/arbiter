@@ -175,7 +175,11 @@ def new_code() -> str:
 
 
 def certificate(*, name: str, team: str, project: str, event_name: str, org_name: str, date_text: str, award: str,
-                code: str, verify_url: str, template: bytes | None = None, layout: dict | None = None) -> Image.Image:
+                code: str, verify_url: str, template: bytes | None = None, layout: dict | None = None,
+                complimentary: bool = False) -> Image.Image:
+    if complimentary:
+        return _default_certificate(name=name, team=team, project=project, event_name=event_name, org_name=org_name,
+                                    date_text=date_text, award=award, code=code, verify_url=verify_url, complimentary=True)
     if template:
         return _on_template(name=name, team=team, project=project, award=award, code=code, verify_url=verify_url,
                             template=template, layout=layout or {})
@@ -218,7 +222,7 @@ def _on_template(*, name, team, project, award, code, verify_url, template: byte
     return im
 
 
-def _default_certificate(*, name, team, project, event_name, org_name, date_text, award, code, verify_url) -> Image.Image:
+def _default_certificate(*, name, team, project, event_name, org_name, date_text, award, code, verify_url, complimentary=False) -> Image.Image:
     W, H = 2000, 1414
     im = waves_background(W, H)
     d = ImageDraw.Draw(im)
@@ -226,7 +230,8 @@ def _default_certificate(*, name, team, project, event_name, org_name, date_text
     d.rectangle((64, 64, W - 64, H - 64), outline="#D9C7AE", width=2)
     em = mark("emblem.webp", 170)
     im.paste(em, ((W - em.width) // 2, 110), em)
-    _centered(d, W / 2, 310, "CERTIFICATE OF " + ("ACHIEVEMENT" if award else "PARTICIPATION"), font("TechGatesDisplay", 44), WINE)
+    title = "CERTIFICATE OF APPRECIATION" if complimentary else "CERTIFICATE OF " + ("ACHIEVEMENT" if award else "PARTICIPATION")
+    _centered(d, W / 2, 310, title, font("TechGatesDisplay", 44), WINE)
     d.line((W / 2 - 90, 378, W / 2 + 90, 378), fill=BRASS, width=3)
     _centered(d, W / 2, 430, "This certifies that", font("TextMedium", 40), INK2)
     nf, lines = fit(d, name, "ArbiterDisplay", 120, 64, W - 400, 1)
@@ -239,12 +244,15 @@ def _default_certificate(*, name, team, project, event_name, org_name, date_text
         y += 58
     if award:
         _centered(d, W / 2, y + 20, f"and was awarded {award}.", font("TextBold", 44), WINE)
+    if complimentary:
+        _centered(d, W / 2, y + (90 if award else 24), f"A complimentary certificate from Arbiter by TechGates. The official certificate of {event_name} comes from its organizers.",
+                  font("TextMedium", 24), MUTED)
     # the signature row
     sy = H - 330
     sf, lf = font("TextBold", 34), font("TechGatesDisplay", 22)
-    _centered(d, 520, sy, org_name, sf, INK)
+    _centered(d, 520, sy, "Arbiter by TechGates" if complimentary else org_name, sf, INK)
     d.line((340, sy + 52, 700, sy + 52), fill=BRASS, width=2)
-    _centered(d, 520, sy + 66, "ORGANIZED BY", lf, MUTED)
+    _centered(d, 520, sy + 66, "WITH CONGRATULATIONS" if complimentary else "ORGANIZED BY", lf, MUTED)
     _centered(d, W - 520, sy, date_text, sf, INK)
     d.line((W - 700, sy + 52, W - 340, sy + 52), fill=BRASS, width=2)
     _centered(d, W - 520, sy + 66, "DATE", lf, MUTED)

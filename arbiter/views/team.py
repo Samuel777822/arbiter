@@ -41,9 +41,9 @@ def register(app):
     def team_join(slug):
         event = event_or_404(slug)
         try:
+            if not has_code(event):                         # 28 Nov: both creating and joining need the hackathon's code
+                raise ValueError("Enter your hackathon's code first. Your organizers give it to you.")
             if request.form.get("do") == "create":
-                if not has_code(event):
-                    raise ValueError("Enter your hackathon's code first. Your organizers give it to you.")
                 tm.create_team(g.db, event, g.user, name=request.form.get("name", ""), github_username=request.form.get("github", ""))
             else:
                 tm.join_team(g.db, event, g.user, request.form.get("code", ""), request.form.get("github", ""))
@@ -154,9 +154,18 @@ def register(app):
             abort(404)
         return certificate_file(event, team, g.user, kind)
 
-    def certificate_file(event, team, user, kind):
+    @app.get("/e/<slug>/team/complimentary.<kind>")
+    @login_required
+    def team_complimentary(slug, kind):
+        """Arbiter's own congratulations, for every participant after the results. Never the official certificate."""
+        event, team = team_or_join(slug)
+        if kind not in ("png", "pdf") or event["status"] not in student.AFTER:
+            abort(404)
+        return certificate_file(event, team, g.user, kind, complimentary=True)
+
+    def certificate_file(event, team, user, kind, complimentary=False):
         conf = student.settings(event).get("cert") or {}
-        row = student.certificate_for(g.db, event, team, user)
+        row = student.certificate_for(g.db, event, team, user, "complimentary" if complimentary else "official")
         org = g.db.one("SELECT name FROM organizations WHERE id = ?", (event["org_id"],))
         template = files.get(g.db, conf.get("template_key")) if conf.get("template_key") else None
         from datetime import datetime
@@ -167,10 +176,11 @@ def register(app):
             date_text = (event.get("ends_at") or "")[:10]
         im = cards.certificate(name=row["name"], team=team["name"], project=team.get("project_name") or "", event_name=event["name"],
                                org_name=(org or {}).get("name", ""), date_text=date_text, award=row["award"], code=row["code"],
-                               verify_url=f"{mail.base_url()}/c/{row['code']}", template=template, layout=conf)
+                               verify_url=f"{mail.base_url()}/c/{row['code']}", template=None if complimentary else template, layout=conf,
+                               complimentary=complimentary)
         data = cards.pdf(im) if kind == "pdf" else cards.png(im)
         return send_file(io.BytesIO(data), mimetype="application/pdf" if kind == "pdf" else "image/png", as_attachment=True,
-                         download_name=f"certificate-{row['code']}.{kind}", max_age=0)
+                         download_name=f"{'complimentary-' if complimentary else ''}certificate-{row['code']}.{kind}", max_age=0)
 
     @app.get("/c/<code>")
     def certificate_check(code):

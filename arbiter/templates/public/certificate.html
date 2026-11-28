@@ -6,6 +6,8 @@
   <div class="over">Certificate check</div>
   {% if c %}
   <h1>This certificate is genuine.</h1>
+  {% if c.kind == 'complimentary' %}<p class="lede">A <b>complimentary</b> certificate from Arbiter by TechGates, given to every participant. It is not the official certificate of {{ c.event_name }}; that one is issued by {{ c.org_name }}.</p>
+  {% else %}<p class="lede">The official certificate of {{ c.event_name }}, issued by {{ c.org_name }} through Arbiter.</p>{% endif %}
   <div class="panel cert-check">
     <div class="cc-row"><span>Given to</span><b>{{ c.name }}</b></div>
     <div class="cc-row"><span>For</span><b>{{ c.award or 'Taking part' }}</b></div>

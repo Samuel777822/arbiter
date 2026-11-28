@@ -118,3 +118,30 @@ def test_after_results_teams_get_feedback_and_certificates_on_the_organizers_des
     other = app.test_client()
     sign_in(other, "nobody@x.org")
     assert other.get(base).status_code == 404
+
+
+def test_organizers_create_every_certificate_and_email_results_and_everyone_gets_a_complimentary_one(app):
+    c, token, org, slug, lead, ltoken = joined(app)
+    base = f"/org/{org['slug']}/e/{slug}/certificates"
+    c.post(base, data={"csrf": token, "do": "turn", "enabled": "1"})
+    team = one("SELECT * FROM teams WHERE name = 'Team Lumen'")
+    assert lead.get(f"/e/{slug}/team/complimentary.pdf").status_code == 404           # only after the results
+    d = DB()
+    d.run("UPDATE events SET status = 'results' WHERE id = ?", (team["event_id"],))
+    d.commit()
+    d.close()
+    page = c.get(base).get_data(as_text=True)
+    assert "Create certificates for all 1 participants" in page and "Email every participant their results" in page
+    c.post(base, data={"csrf": token, "do": "create_all"})
+    assert one("SELECT COUNT(*) AS n FROM certificates WHERE kind = 'official'")["n"] == 1
+    c.post(base, data={"csrf": token, "do": "email_results"})
+    c.post(base, data={"csrf": token, "do": "email_results"})                                  # never twice
+    mails = DB().all("SELECT * FROM outbox WHERE kind = 'results'")
+    assert len(mails) == 1 and mails[0]["to_email"] == "ananya@college.edu" and f"/e/{slug}/team/results" in mails[0]["body"]
+    results = lead.get(f"/e/{slug}/team/results").get_data(as_text=True)
+    assert "Official · from your organizers" in results and "not your official certificate" in results
+    r = lead.get(f"/e/{slug}/team/complimentary.pdf")
+    assert r.data[:4] == b"%PDF"
+    comp = one("SELECT * FROM certificates WHERE kind = 'complimentary'")
+    check = app.test_client().get(f"/c/{comp['code']}").get_data(as_text=True)
+    assert "complimentary" in check and "not the official certificate" in check

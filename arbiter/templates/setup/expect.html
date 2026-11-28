@@ -5,7 +5,7 @@
 <form method="post" class="panel">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="field"><label for="winning">What does a winning project look like to you?</label>
-    <textarea id="winning" name="winning" maxlength="4000" placeholder="e.g. Something deployed that real students could use tomorrow, built during the event, with a clear story.">{{ event.winning_looks_like }}</textarea></div>
+    <textarea id="winning" name="winning" maxlength="4000" placeholder="e.g. Something deployed that real people could use tomorrow, built during the event, with a clear story.">{{ event.winning_looks_like }}</textarea></div>
   <div class="field"><label>What do you want most from Arbiter?</label>
     {% for k, v in ev.WANTS.items() %}<label style="font-weight:400; display:flex; gap:8px; padding:3px 0"><input type="checkbox" name="wants" value="{{ k }}" {{ 'checked' if k in s.wants }}> {{ v }}</label>{% endfor %}</div>
   <div class="field"><label>Who pays for Arbiter?</label>

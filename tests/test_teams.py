@@ -48,17 +48,17 @@ def test_students_find_the_event_create_a_team_and_teammates_join(app):
     assert invite in home
 
     mate, mtoken = student(app, "vikram@college.edu")
-    page = mate.post(f"/e/{slug}/join", data={"csrf": mtoken, "do": "join", "code": "WRONG1"}, follow_redirects=True).get_data(as_text=True)
+    page = mate.post(f"/e/{slug}/join", data={"csrf": mtoken, "do": "join", "event_code": code, "code": "WRONG1"}, follow_redirects=True).get_data(as_text=True)
     assert "No team with that code" in page
-    mate.post(f"/e/{slug}/join", data={"csrf": mtoken, "do": "join", "code": invite.lower(), "github": "vikram-s"})
+    mate.post(f"/e/{slug}/join", data={"csrf": mtoken, "do": "join", "event_code": code, "code": invite.lower(), "github": "vikram-s"})
     assert "vikram@college.edu" in lead.get(f"/e/{slug}/team/members").get_data(as_text=True)
     page = mate.post(f"/e/{slug}/join", data={"csrf": mtoken, "do": "create", "event_code": code, "name": "Second"}, follow_redirects=True)
     assert "already in a team" in page.get_data(as_text=True)
 
     third, ttoken = student(app, "divya@college.edu")
-    third.post(f"/e/{slug}/join", data={"csrf": ttoken, "do": "join", "code": invite})
+    third.post(f"/e/{slug}/join", data={"csrf": ttoken, "do": "join", "event_code": code, "code": invite})
     fourth, ftoken = student(app, "late@college.edu")
-    page = fourth.post(f"/e/{slug}/join", data={"csrf": ftoken, "do": "join", "code": invite}, follow_redirects=True)
+    page = fourth.post(f"/e/{slug}/join", data={"csrf": ftoken, "do": "join", "event_code": code, "code": invite}, follow_redirects=True)
     assert "That team is full (3 people)" in page.get_data(as_text=True)
 
 
@@ -180,7 +180,7 @@ def test_only_the_hackathons_code_lets_a_student_create_a_team(app):
     c, token, org, slug, code = ready_event(app)
     s, stoken = student(app, "guesser@college.edu")
     page = s.get(f"/e/{slug}/join").get_data(as_text=True)
-    assert "Enter your hackathon's code" in page and 'value="create"' not in page
+    assert "Enter the hackathon code" in page and 'value="create"' not in page
     page = s.post(f"/e/{slug}/join", data={"csrf": stoken, "do": "create", "name": "Sneaky"}, follow_redirects=True).get_data(as_text=True)
     assert "code first. Your organizers give it to you." in page
     s.post(f"/e/{slug}/join", data={"csrf": stoken, "do": "create", "event_code": "WRONG123", "name": "Sneaky"})
@@ -238,3 +238,26 @@ def test_the_hackathon_page_tells_students_how_they_are_judged(app):
     page = app.test_client().get(f"/e/{slug}").get_data(as_text=True)
     for text in ("Rounds and deadlines", "How you'll be judged", "Prizes", "Rules", "I have the code: join"):
         assert text in page, text
+
+
+def test_teammates_need_the_hackathon_code_then_the_team_code(app):
+    """28 Nov: everyone enters the hackathon code first; teammates then the team code. How each joined is recorded."""
+    c, token, org, slug, code = ready_event(app)
+    lead, ltoken = student(app, "lead@college.edu", "Lead One")
+    lead.post(f"/e/{slug}/join", data={"csrf": ltoken, "do": "create", "event_code": code, "name": "Team Nova"})
+    invite = DB().one("SELECT invite_code FROM teams WHERE name = 'Team Nova'")["invite_code"]
+    mate, mtoken = student(app, "mate@college.edu", "Mate Two")
+    page = mate.get(f"/e/{slug}/join?team={invite}").get_data(as_text=True)
+    assert "Step 1 of 2" in page and "Enter the hackathon code" in page and invite in page and 'value="join"' not in page
+    page = mate.post(f"/e/{slug}/join", data={"csrf": mtoken, "do": "join", "code": invite}, follow_redirects=True).get_data(as_text=True)
+    assert "Enter your hackathon&#39;s code first" in page
+    r = mate.post("/join", data={"csrf": mtoken, "code": code.lower(), "team": invite})
+    assert r.headers["Location"].endswith(f"/e/{slug}/join?team={invite}")
+    page = mate.get(r.headers["Location"]).get_data(as_text=True)
+    assert "Hackathon code accepted" in page and f'value="{invite}"' in page
+    mate.post(f"/e/{slug}/join", data={"csrf": mtoken, "do": "join", "code": invite})
+    rows = {r["role"]: r["joined_via"] for r in DB().all("SELECT m.* FROM team_members m JOIN teams t ON t.id = m.team_id WHERE t.name = 'Team Nova'")}
+    assert rows == {"lead": "created", "member": "team_code"}
+    assert DB().one("SELECT * FROM audit_log WHERE action = 'team_joined'")
+    members = lead.get(f"/e/{slug}/team/members").get_data(as_text=True)
+    assert "created the team" in members and "joined with the team code" in members

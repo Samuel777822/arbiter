@@ -62,6 +62,26 @@
       <button class="btn {{ 'quiet' if feedback.enabled }}" type="submit">{{ 'On · turn off' if feedback.enabled else 'Turn on' }}</button></form>
   </div>
 </section>
+<section class="panel">
+  <div class="step-n">4</div>
+  <h2>After the results</h2>
+  {% if not after %}<p class="hint">Once you publish the results, you can create every participant's certificate and email everyone their results here.</p>
+  {% else %}
+  <div class="toggle-row">
+    <div><b>Create certificates for all {{ people }} participants</b><p class="hint">{{ made }} created so far. Each participant downloads theirs from their Results page; anyone can check them by code.</p></div>
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="create_all">
+      <button class="btn {{ 'quiet' if made >= people }}" type="submit" {{ 'disabled' if not cert.enabled }}>{{ 'Create again' if made else 'Create certificates' }}</button></form>
+  </div>
+  <div class="toggle-row">
+    <div><b>Email every participant their results</b><p class="hint">One email each: the results are out, their award if any, and a link to their feedback and certificate.
+      {% if people > 250 %} You have {{ people }} participants: Arbiter's email plan sends about 300 a day, so some may arrive tomorrow.{% endif %}</p></div>
+    {% if emailed %}<span class="pill ok">Sent {{ emailed[:16].replace('T', ' ') }} UTC</span>
+    {% else %}<form method="post" onsubmit="return confirm('Email all {{ people }} participants their results now?')"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="email_results">
+      <button class="btn" type="submit">Email everyone</button></form>{% endif %}
+  </div>
+  {% endif %}
+  <p class="small muted" style="margin:12px 0 0">Every participant can also download a complimentary certificate from Arbiter by TechGates, clearly marked as not the official one.</p>
+</section>
 {% endblock %}
 {% block scripts %}
 <script>

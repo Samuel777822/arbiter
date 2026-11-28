@@ -43,7 +43,7 @@
 {% endif %}
 {% if certificates %}
 <section class="panel cert-panel">
-  <div><h2>Your certificate</h2>
+  <div><div class="ns-label">Official · from your organizers</div><h2>Your certificate</h2>
     <p class="hint">In your name, from {{ event.org_name or 'the organizers' }}. Anyone can check it is genuine with the code printed on it.</p></div>
   <div class="share-actions">
     <a class="btn" href="/e/{{ event.slug }}/team/certificate.pdf">Download PDF</a>
@@ -51,6 +51,14 @@
   </div>
 </section>
 {% endif %}
+<section class="panel cert-panel comp">
+  <div><div class="ns-label">Complimentary · not your official certificate</div><h2>A certificate from Arbiter by TechGates</h2>
+    <p class="hint">Our congratulations for taking part. It is not the official certificate of {{ event.name }}: that one comes from your organizers{{ ' (above)' if certificates else ', if they give one' }}. Download it if you like.</p></div>
+  <div class="share-actions">
+    <a class="btn quiet" href="/e/{{ event.slug }}/team/complimentary.pdf">Download PDF</a>
+    <a class="btn link" href="/e/{{ event.slug }}/team/complimentary.png">Image</a>
+  </div>
+</section>
 <section class="panel">
   <h3>Keep sharing</h3>
   <p class="hint">Your project page and card stay online.</p>

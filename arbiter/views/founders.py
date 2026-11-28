@@ -40,7 +40,7 @@ def register(app):
         out = []
         if not (_os.getenv("BREVO_API_KEY", "").strip() and _os.getenv("EMAIL_FROM", "").strip()):
             out.append({"tone": "urgent", "kind": "Email is not set up", "title": "No emails are being sent",
-                        "text": "Organizers, judges and students get no emails (prices, judging rooms, join codes). Add BREVO_API_KEY "
+                        "text": "Organizers, judges and participants get no emails (prices, judging rooms, join codes). Add BREVO_API_KEY "
                                 "and EMAIL_FROM in Render's Environment settings.", "href": "/founders/outbox", "button": "See the emails waiting"})
         for o in orgs:
             if o["status"] == "pending":

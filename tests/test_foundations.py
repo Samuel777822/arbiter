@@ -148,7 +148,7 @@ def test_join_codes_are_easy_to_type_and_unknown_codes_are_explained(app):
     student = app.test_client()
     stoken = sign_in(student, "kid@college.edu")
     page = student.post("/join", data={"csrf": stoken, "code": code.lower()}, follow_redirects=True).get_data(as_text=True)
-    assert "Hack One" in page and "Your team" in page
+    assert "Join Hack One" in page
     resp = student.post("/join", data={"csrf": stoken, "code": "NOPE1234"}, follow_redirects=True)
     assert "was not found" in resp.get_data(as_text=True)
 
