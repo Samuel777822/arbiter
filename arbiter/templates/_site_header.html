@@ -1,6 +1,6 @@
 {# The public top bar, like Agent Daemon's: logo, Product and Company menus, then sign in / your account. #}
 <header class="site-head">
-  <a class="site-brand" href="/"><img src="{{ url_for('static', filename='art/emblem.webp') }}?v=5" alt=""><span><b>ARBITER</b><i>by TechGates</i></span></a>
+  <a class="site-brand" href="/"><img src="{{ url_for('static', filename='art/emblem.webp') }}?v=5" alt=""><span><b><img class="arb-word" src="{{ url_for('static', filename='art/arbiter-word-gold.svg') }}?v=1" alt="Arbiter"></b><i>by <img class="tg-word" src="{{ url_for('static', filename='art/techgates-word.svg') }}" alt="TechGates"></i></span></a>
   <div class="site-wide">{% include "_site_nav.html" %}</div>
   <details class="site-menu">
     <summary aria-label="Menu"><span class="burger" aria-hidden="true"></span><span class="menu-word">Menu</span></summary>

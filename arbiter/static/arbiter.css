@@ -6,7 +6,7 @@
 :root{
   --paper:#06122B; --paper-deep:#183463; --card:rgba(9,24,54,.80);
   --ink:#EAF2FC; --ink-2:#D6E1F2; --muted:#A9BBD6; --faint:#62799F;
-  --line:rgba(234,242,252,.16); --hair:rgba(234,242,252,.09);
+  --line:rgba(227,196,142,.22); --hair:rgba(227,196,142,.11);          /* gold hairlines frame everything */
   --wine:#E3C48E; --wine-2:#F1DDB4; --wine-soft:rgba(227,196,142,.12);     /* the accent: TechGates gold on navy */
   --gold:#E3C48E; --gold-2:#C7A267; --gold-deep:#B47A3C; --ivory:#F4EBD8;
   --pass:#7FD6B0; --partial:#E9C46A; --fail:#F2918A;
@@ -1036,3 +1036,38 @@ table th,.over,.viewer,.back,.small,.field label,.field small,.hint,.foot-grid,.
 a:hover{color:var(--ivory)}
 .tg-hero{height:78px}
 .made-by img{height:34px}
+
+/* ---- 28 Nov: the two wordmarks, and gold used more as the accent */
+.arb-word{display:block; height:22px; width:auto}
+.brand b .arb-word{height:26px; margin:0 auto}
+.site-brand b{line-height:0}
+.tg-word{display:inline-block; height:.78em; width:auto; vertical-align:-.04em; margin:0 .08em}
+.site-brand i .tg-word,.brand span .tg-word{height:9px; vertical-align:-1px; margin-left:3px}
+.made-by .tg-word{height:11px}
+.foot-note .tg-word{height:9px}
+/* gold accents: numbers, steps, links, table heads, rules, panel titles, focus */
+.figures b,.job-count b,.jr-rank,.ring-num b,.cmp .big,.mail-counts b{color:var(--gold)}
+.steps li::before,.job-steps li::before,.how-steps li::before{background:transparent; border:1.5px solid var(--gold); color:var(--gold)}
+.steps li.next::before{background:var(--gold); color:#0A1A3A}
+.steps li.done::before{border-color:#7FD6B0}
+main a:not(.btn):not(.tab):not(.row):not(.jr-main):not(.link-btn):not(.back){text-decoration-color:rgba(227,196,142,.6)}
+main a:not(.btn):not(.tab):not(.row):not(.jr-main):not(.link-btn):not(.back):hover{color:var(--gold)}
+table th,.my-table th,table.plain th{color:var(--gold)}
+.panel h3,.story h2,.panel h2{color:var(--ivory)}
+.tier-head h2{color:var(--ivory)} .tier-head h2::after{content:""; display:block; width:56px; height:2px; margin-top:8px; background:linear-gradient(90deg, var(--gold), transparent)}
+.hero h1::after{content:""; display:block; width:84px; height:2px; margin-top:16px; background:linear-gradient(90deg, var(--gold), transparent)}
+.jrow.pick{border-left-color:var(--gold)} .jrow.pick .jr-rank{background:var(--gold); color:#0A1A3A}
+.link-btn span,.q-ask::first-letter{color:var(--gold)}
+.chip.on,.q-filters .chip.on{background:var(--gold); color:#0A1A3A; border-color:var(--gold)}
+.chip-pick input:checked + span{background:var(--gold); border-color:var(--gold); color:#0A1A3A}
+:focus-visible{outline-color:var(--gold)}
+input:focus,select:focus,textarea:focus{border-color:var(--gold); box-shadow:0 0 0 3px rgba(227,196,142,.18)}
+.sb-bar i,.job-bar i{background:linear-gradient(90deg, #C7A267, #F1DDB4)}
+.site-foot{border-top:1px solid var(--line)}
+.site-foot h4{color:var(--gold)}
+.site-brand .arb-word,.brand .arb-word{width:auto; height:22px; margin:0}
+.brand .arb-word{height:27px; margin:0 auto 2px}
+.site-brand i,.brand span{letter-spacing:.18em}
+.site-brand .tg-word,.brand .tg-word{width:auto; height:10px; vertical-align:-1px; margin-left:4px}
+.site-brand span{gap:5px}
+@media (max-width:600px){ .brand .arb-word{height:20px} }

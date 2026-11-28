@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600;7..72,700&family=Shippori+Antique&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
 <link rel="preload" href="{{ url_for('static', filename='fonts/TechGatesDisplay.woff2') }}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{{ url_for('static', filename='fonts/ArbiterDisplay.woff2') }}?v=2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=47">
+<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=49">
 </head>
 <body class="{{ 'bg-arbiter' if here.art == 'arbiter' }}">
 {% if here.art == 'arbiter' %}<div class="rain" aria-hidden="true"></div>{% endif %}
@@ -43,7 +43,7 @@
   {% if not site %}
   {% block side %}
   <aside class="side">
-    <a class="brand" href="/home"><img src="{{ url_for('static', filename='art/emblem.webp') }}?v=8" alt=""><b>ARBITER</b><span>{% block subtitle %}by TechGates{% endblock %}</span></a>
+    <a class="brand" href="/home"><img src="{{ url_for('static', filename='art/emblem.webp') }}?v=8" alt=""><b><img class="arb-word" src="{{ url_for('static', filename='art/arbiter-word-gold.svg') }}?v=1" alt="Arbiter"></b><span>{% block subtitle %}by <img class="tg-word" src="{{ url_for('static', filename='art/techgates-word.svg') }}" alt="TechGates">{% endblock %}</span></a>
     <nav class="nav" aria-label="Main">{% block nav %}{% endblock %}</nav>
     {% if me %}
     <div class="who"><b>{{ me.name or me.email }}</b>{% if me.name %}{{ me.email }}{% endif %}

@@ -105,11 +105,11 @@ def test_the_demo_page_plays_the_video_and_it_is_small(client):
 def test_arbiter_is_by_techgates_with_its_founders_and_readable_fonts(client):
     """28 Nov: Arbiter by TechGates (part of Agent Daemon); founders as on GateHub's About page; the book serif for reading."""
     page = client.get("/about").get_data(as_text=True)
-    assert "techgates-lockup.svg" in page and "made by TechGates" in page
+    assert "techgates-lockup.svg" in page and 'made by <img class="tg-word"' in page              # TechGates in its own lettering
     for text in ("Co-founder &amp; CEO", "Co-founder &amp; CTO", "Cyclist", "mixed martial arts", "people/pranav.webp"):
         assert text in page, text
     home = client.get("/").get_data(as_text=True)
-    assert "by TechGates" in home and "A TechGates project" in home and "Literata" in home
+    assert 'by <img class="tg-word"' in home and "arbiter-word-gold.svg" in home and "Literata" in home
     css = (ART.parent / "arbiter.css").read_text(encoding="utf-8")
     assert '--serif:"Literata"' in css and "h1{font-family:var(--display)" in css and "h3{font-family:var(--serif)" in css
     assert "TechGatesDisplay.woff2" in home and "--wine:#E3C48E" in css                 # TechGates' own capitals; gold accent
