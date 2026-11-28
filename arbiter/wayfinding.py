@@ -70,11 +70,13 @@ def place(endpoint: str | None, args: dict | None) -> dict:
     args = dict(args or {})
     art, role, label, pattern = PLACES.get(endpoint or "", ("emblem", None, "Home", "/home"))
     art = art if art in ARTS else "emblem"
+    big = art == "arbiter"                       # 29 Nov: no angel; first-look pages show the Arbiter emblem, large
+    art = {"arbiter": "emblem", "wing": "seal"}.get(art, art)
     if endpoint == "setup_page" and args.get("section"):
         from . import events as ev
         keys = list(ev.SECTION_KEYS)
         index = keys.index(args["section"]) + 1 if args["section"] in keys else 0
-        art = SETUP_ART[index % len(SETUP_ART)]
+        art = {"wing": "seal"}.get(SETUP_ART[index % len(SETUP_ART)], SETUP_ART[index % len(SETUP_ART)])
         label, pattern = "Setup overview", "/org/{slug}/e/{event_slug}/setup"
     back = None
     if label and pattern:
@@ -83,4 +85,4 @@ def place(endpoint: str | None, args: dict | None) -> dict:
         except KeyError:
             back = {"label": "Home", "url": "/home"}
     return {"art": art, "role": role, "role_label": ROLE_LABEL.get(role or "", ""), "back": back,
-            "quiet": (endpoint or "") in QUIET}
+            "quiet": (endpoint or "") in QUIET, "big": big}

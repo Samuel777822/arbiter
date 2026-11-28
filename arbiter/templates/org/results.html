@@ -12,6 +12,27 @@
 {% if event.status not in ('judging', 'results', 'closed') %}
 <div class="panel empty"><h3>Not yet</h3><p>Results open once judging has started.</p></div>
 {% else %}
+{% set shown = rows[:12] %}
+{% if shown and (shown|selectattr('score')|list or shown|selectattr('judges')|list) %}
+<section class="panel chart-card">
+  <div class="chart-head"><div><h2>Scores by team</h2><p class="small muted" style="margin:2px 0 0">Out of 100, in the current order{{ ' (first 12)' if rows|length > 12 }}.</p></div>
+    <div class="legend"><span class="lg-ai">Arbiter's score</span><span class="lg-jd">Judges' average</span></div></div>
+  <div class="hchart" role="img" aria-label="Arbiter's score and the judges' average for each team">
+    <div class="hc-axis" aria-hidden="true"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div>
+    <div class="hc-cols">
+    {% for t in shown %}
+      <div class="hc-col">
+        <div class="hc-bars">
+          <i class="hb ai" style="height:{{ t.score or 0 }}%" title="Arbiter: {{ t.score if t.score is not none else '—' }}"></i>
+          <i class="hb jd" style="height:{{ t.judges.average if t.judges else 0 }}%" title="Judges: {{ t.judges.average if t.judges else '—' }}"></i>
+        </div>
+        <span class="hc-label" title="{{ t.project_name or t.name }}">#{{ loop.index }} {{ t.project_name or t.name }}</span>
+      </div>
+    {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
 {% for t in rows %}<form id="mv-{{ t.id }}" method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/move"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="team_id" value="{{ t.id }}"></form>{% endfor %}
 <form method="post" class="panel table-wrap" style="padding:8px 10px" id="ranking">
   <input type="hidden" name="csrf" value="{{ csrf }}">

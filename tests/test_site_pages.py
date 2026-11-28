@@ -18,7 +18,7 @@ def test_every_public_page_has_the_top_bar_the_footer_and_a_drawing(client):
         assert 'class="site-head"' in page and 'class="site-foot"' in page, url
         for link in ("/how-it-works", "/pricing", "/about", "/contact", "/faq", "/privacy", "/terms", "/demo"):
             assert f'href="{link}"' in page, (url, link)
-        assert 'class="bg-arbiter"' in page, url                               # 28 Nov: the carved Arbiter in the waves
+        assert "page-art art-emblem big" in page and "arbiter-relief" not in page, url   # 29 Nov: the emblem, large; no angel
         assert 'class="side"' not in page, url                                   # no app sidebar on public pages
     assert "Sign in" in client.get("/").get_data(as_text=True)
 
@@ -105,8 +105,8 @@ def test_arbiter_is_by_techgates_with_its_founders_and_readable_fonts(client):
     for text in ("Co-founder &amp; CEO", "Co-founder &amp; CTO", "Cyclist", "mixed martial arts", "people/pranav.webp"):
         assert text in page, text
     home = client.get("/").get_data(as_text=True)
-    assert 'by <img class="tg-word"' in home and "arbiter-word-wine.svg" in home and "Literata" in home
+    assert 'by <img class="tg-word"' in home and "arbiter-word-ink.svg" in home and "Plus+Jakarta+Sans" in home
     css = (ART.parent / "arbiter.css").read_text(encoding="utf-8")
-    assert '--serif:"Literata"' in css and "h1{font-family:var(--display)" in css and "h3{font-family:var(--serif)" in css
-    assert "TechGatesDisplay.woff2" in home and "--wine:#6E2B2E" in css and "arbiter-word-wine.svg" in page
+    assert '--serif:"Plus Jakarta Sans"' in css and "h1{font-family:var(--display)" in css and "h3{font-family:var(--serif)" in css
+    assert "TechGatesDisplay.woff2" in home and "--accent:#4F52E3" in css and "arbiter-word-ink.svg" in page
     assert "#7a2414" in (ART / "techgates-lockup.svg").read_text(encoding="utf-8")       # the logo in its ink colour, on cream

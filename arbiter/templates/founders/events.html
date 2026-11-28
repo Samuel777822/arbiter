@@ -20,7 +20,7 @@
     <p class="stage-caption">Stage {{ idx + 1 }} of {{ stages|length }}: <b>{{ stages[idx][1] }}</b>{% if idx + 1 < stages|length %} · next: {{ stages[idx + 1][1]|lower }}{% endif %}</p>
     <div class="ev-facts">
       <div><span class="todo-kind">AI spent</span><b>{{ (e.ai_spent_paise / 100)|rupees }}</b>{% if e.ai_budget_paise %}<small>of a {{ (e.ai_budget_paise / 100)|rupees }} budget</small>
-        <div class="mini-bar"><i style="width:{{ [pct, 100]|min }}%; background:{{ 'var(--fail)' if pct >= 100 else 'var(--wine)' }}"></i></div>{% endif %}</div>
+        <div class="mini-bar"><i style="width:{{ [pct, 100]|min }}%; background:{{ 'var(--fail)' if pct >= 100 else 'var(--accent)' }}"></i></div>{% endif %}</div>
       <div><span class="todo-kind">Engine</span>{% if e.waiting %}<b>{{ e.waiting }} working</b>{% elif e.failed %}<b style="color:var(--fail)">{{ e.failed }} could not be done</b><small><a href="/founders/health">See why</a></small>{% else %}<b>All fine</b>{% endif %}</div>
     </div>
     <footer>
