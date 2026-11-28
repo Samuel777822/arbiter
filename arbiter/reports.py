@@ -161,8 +161,8 @@ def arch_svg(arch: dict) -> str:
         items = by_layer.get(key) or []
         if not items:
             continue
-        parts.append(f'<rect x="0" y="{y}" width="{len(label) * 7.4 + 6:.0f}" height="15" rx="3" fill="#FCFAF6"/>'
-                     f'<text x="3" y="{y + 11}" font-family="Inter" font-size="9.5" fill="#8E7F72" '
+        parts.append(f'<rect x="0" y="{y}" width="{len(label) * 7.4 + 6:.0f}" height="15" rx="3" fill="#0E2550"/>'
+                     f'<text x="3" y="{y + 11}" font-family="Inter" font-size="9.5" fill="#93A8C8" '
                      f'letter-spacing="1.4">{escape(label.upper())}</text>')
         y += head
         for start in range(0, len(items), per_row):
@@ -175,14 +175,14 @@ def arch_svg(arch: dict) -> str:
                 layer_index[str(c.get("id"))] = li
                 name = _wrap(c.get("name", ""), 14)
                 tech = _wrap(c.get("tech", "") or KIND_WORD.get(c.get("kind"), ""), 17, 1)
-                fill = "#F3E6E1" if key == "user" else "#FFFDF9"
-                parts.append(f'<rect x="{x}" y="{y}" width="{bw}" height="{bh}" rx="10" fill="{fill}" stroke="#D6CABA"/>')
+                fill = "#1A3A70" if key == "user" else "#102A57"
+                parts.append(f'<rect x="{x}" y="{y}" width="{bw}" height="{bh}" rx="10" fill="{fill}" stroke="#3A5C94"/>')
                 ty = y + (19 if len(name) == 2 else 25)
                 for line in name:
-                    parts.append(f'<text x="{x + bw / 2}" y="{ty}" text-anchor="middle" font-family="Inter" font-size="12.5" font-weight="600" fill="#2E2520">{escape(line)}</text>')
+                    parts.append(f'<text x="{x + bw / 2}" y="{ty}" text-anchor="middle" font-family="Inter" font-size="12.5" font-weight="600" fill="#EAF2FC">{escape(line)}</text>')
                     ty += 15
                 for line in tech:
-                    parts.append(f'<text x="{x + bw / 2}" y="{y + bh - 8}" text-anchor="middle" font-family="Inter" font-size="10.5" fill="#8E7F72">{escape(line)}</text>')
+                    parts.append(f'<text x="{x + bw / 2}" y="{y + bh - 8}" text-anchor="middle" font-family="Inter" font-size="10.5" fill="#93A8C8">{escape(line)}</text>')
             y += bh + 14
         y += row_gap - 14
     height = y - row_gap + 22
@@ -213,12 +213,12 @@ def arch_svg(arch: dict) -> str:
             my = (sy + ey) / 2
             d = f"M{sx} {sy} C{sx} {my}, {ex} {my}, {ex} {ey - 3}"
         marker = ' marker-start="url(#ahs)"' if back else ' marker-end="url(#ah)"'
-        arrows.append(f'<path d="{d}" fill="none" stroke="#A8998A" stroke-width="1.3"{marker}/>')
+        arrows.append(f'<path d="{d}" fill="none" stroke="#6F87AD" stroke-width="1.3"{marker}/>')
 
     return (f'<svg viewBox="0 0 {W} {height:.0f}" role="img" aria-label="How it is built, from the people using it down to its data" '
             f'style="max-width:500px; margin:0 auto">'
-            '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#A8998A"/></marker>'
-            '<marker id="ahs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0L0 5L10 10z" fill="#A8998A"/></marker></defs>'
+            '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6F87AD"/></marker>'
+            '<marker id="ahs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0L0 5L10 10z" fill="#6F87AD"/></marker></defs>'
             + "".join(arrows) + "".join(parts) + "</svg>")
 
 

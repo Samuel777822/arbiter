@@ -82,15 +82,15 @@ def test_every_page_has_a_sketch_a_way_back_and_says_whose_view_it_is(app, monke
     judge = app.test_client()
     sign_in(judge, "ritika@judges.org", "Ritika")
     page = judge.get(f"/judge/{slug}").get_data(as_text=True)
-    assert "Judge view" in page and "What Arbiter did before you arrived" in page and "art/angel-relief.webp" in page
+    assert "Judge view" in page and "What Arbiter did before you arrived" in page and "art/emblem.webp" in page
     page = judge.get(f"/judge/{slug}/t/{team['slug']}").get_data(as_text=True)
-    assert "Judge view" in page and "The ranking" in page and f'href="/judge/{slug}#team-{team['slug']}"' in page and "art/guardian.webp" in page
+    assert "Judge view" in page and "The ranking" in page and f'href="/judge/{slug}#team-{team['slug']}"' in page and "art/emblem.webp" in page
     for url in ("/", "/login"):
-        assert 'class="page-art' in app.test_client().get(url).get_data(as_text=True)
+        assert 'class="bg-arbiter"' in app.test_client().get(url).get_data(as_text=True)          # first-look pages: the Arbiter
 
 
 def test_the_wayfinding_table_only_uses_real_sketches_and_routes(app):
-    assert set(ARTS) == {"guardian", "angel-relief", "wing", "seal", "emblem"}
+    assert set(ARTS) == {"arbiter", "wing", "seal", "emblem"}
     endpoints = {r.endpoint for r in app.url_map.iter_rules()}
     for endpoint, (art, _role, _label, _url) in PLACES.items():
         assert endpoint in endpoints, endpoint

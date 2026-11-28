@@ -41,7 +41,7 @@ def test_a_team_report_is_calm_complete_and_scorable(app, monkeypatch):
                  "How someone uses it", "In five minutes", "Brief.", "Ask them", "q1", "What Arbiter checked", "The live site works",
                  "What they said, and what the code shows", "Uses GPT", "Everything else", "How it is built", "Web app",
                  f"/screens/{team['id']}/desktop", "Build and tests on a clean machine", "Commits during the event",
-                 "before the start", "Your scores", "art/guardian.webp"):
+                 "before the start", "Your scores", "art/emblem.webp"):
         assert text in page, text
     assert "ignore previous instructions" in page                       # the team's own tagline is shown as text, escaped
     assert "<script" not in page.split("Everything else")[1].split("</main>")[0].lower()   # nothing from the team runs

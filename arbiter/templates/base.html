@@ -8,10 +8,12 @@
 <link rel="icon" href="{{ url_for('static', filename='art/emblem.webp') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=31">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Antique&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="preload" href="{{ url_for('static', filename='fonts/ArbiterDisplay.woff2') }}?v=2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=42">
 </head>
-<body>
+<body class="{{ 'bg-arbiter' if here.art == 'arbiter' }}">
+{% if here.art == 'arbiter' %}<div class="rain" aria-hidden="true"></div>{% endif %}
 <div class="frame" aria-hidden="true"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="flourish" viewBox="0 0 120 120">
@@ -40,7 +42,7 @@
   {% if not site %}
   {% block side %}
   <aside class="side">
-    <a class="brand" href="/home"><img src="{{ url_for('static', filename='art/emblem.webp') }}?v=5" alt=""><b>ARBITER</b><span>{% block subtitle %}by Agent Daemon{% endblock %}</span></a>
+    <a class="brand" href="/home"><img src="{{ url_for('static', filename='art/emblem.webp') }}?v=8" alt=""><b>ARBITER</b><span>{% block subtitle %}by Agent Daemon{% endblock %}</span></a>
     <nav class="nav" aria-label="Main">{% block nav %}{% endblock %}</nav>
     {% if me %}
     <div class="who"><b>{{ me.name or me.email }}</b>{% if me.name %}{{ me.email }}{% endif %}
@@ -51,7 +53,7 @@
   {% endblock %}
   {% endif %}
   <main>
-    <img class="page-art art-{{ here.art }}{% if here.quiet %} quiet{% endif %}" src="{{ url_for('static', filename='art/' ~ here.art ~ '.webp') }}?v=7" alt="" aria-hidden="true">
+    {% if here.art != 'arbiter' %}<img class="page-art art-{{ here.art }}{% if here.quiet %} quiet{% endif %}" src="{{ url_for('static', filename='art/' ~ here.art ~ '.webp') }}?v=8" alt="" aria-hidden="true">{% endif %}
     {% if not site %}
     <div class="topbar">
       {% if here.back %}<a class="back" href="{{ here.back.url }}"><span aria-hidden="true">←</span> {{ here.back.label }}</a>{% else %}<span></span>{% endif %}

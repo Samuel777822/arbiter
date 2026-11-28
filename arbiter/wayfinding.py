@@ -8,59 +8,60 @@ from __future__ import annotations
 QUIET = {"judge_home", "judge_team", "judge_teams", "judge_flags", "setup_page", "org_teams", "org_team", "org_results",
          "progress_page", "founders", "founders_events", "founders_quote", "founders_health", "founders_outbox", "team_round"}
 
-ARTS = ("angel-relief", "guardian", "wing", "seal", "emblem")      # the woman angel is the main one, on most pages
+ARTS = ("arbiter", "emblem", "seal", "wing")    # 28 Nov: the Arbiter in the waves on first-look pages; elsewhere one white drawing
 
 ROLE_LABEL = {"organizer": "Organizer view", "judge": "Judge view", "team": "Team view", "founder": "Founder console",
               "public": "Public page"}
 
 # endpoint -> (sketch, role, back label, back url pattern). The url pattern is filled from the page's own URL parts.
 PLACES = {
-    "landing": ("angel-relief", None, None, None),
-    "how_it_works": ("angel-relief", None, None, None),
-    "pricing": ("guardian", None, None, None),
-    "about": ("guardian", None, None, None),
-    "contact": ("angel-relief", None, None, None),
-    "contact_send": ("angel-relief", None, None, None),
-    "faq": ("guardian", None, None, None),
-    "privacy": ("seal", None, None, None),
-    "terms": ("seal", None, None, None),
-    "demo": ("angel-relief", None, None, None),
-    "login": ("angel-relief", None, "Home", "/"),
-    "welcome": ("angel-relief", None, "Home", "/"),
-    "organize": ("angel-relief", None, "Back", "/welcome"),
-    "choose": ("angel-relief", None, "Home", "/"),
+    "landing": ("arbiter", None, None, None),
+    "how_it_works": ("arbiter", None, None, None),
+    "pricing": ("arbiter", None, None, None),
+    "about": ("arbiter", None, None, None),
+    "contact": ("arbiter", None, None, None),
+    "contact_send": ("arbiter", None, None, None),
+    "faq": ("arbiter", None, None, None),
+    "privacy": ("arbiter", None, None, None),
+    "terms": ("arbiter", None, None, None),
+    "demo": ("arbiter", None, None, None),
+    "login": ("arbiter", None, "Home", "/"),
+    "welcome": ("arbiter", None, "Home", "/"),
+    "organize": ("arbiter", None, "Back", "/welcome"),
+    "choose": ("arbiter", None, "Home", "/"),
     "founders": ("seal", "founder", "Your roles", "/choose"),
     "founders_events": ("seal", "founder", "Founders' console", "/founders"),
     "founders_outbox": ("wing", "founder", "Founders' console", "/founders"),
-    "founders_health": ("guardian", "founder", "Founders' console", "/founders"),
-    "founders_story": ("angel-relief", "founder", "Hackathons", "/founders/events"),
+    "founders_health": ("seal", "founder", "Founders' console", "/founders"),
+    "founders_story": ("emblem", "founder", "Hackathons", "/founders/events"),
     "founders_run_report": ("seal", "founder", "Hackathons", "/founders/events"),
     "founders_quote": ("seal", "founder", "Founders' console", "/founders"),
-    "org_home": ("angel-relief", "organizer", "Your roles", "/choose"),
-    "org_judges": ("guardian", "organizer", "Your hackathons", "/org/{slug}"),
+    "org_home": ("emblem", "organizer", "Your roles", "/choose"),
+    "org_judges": ("seal", "organizer", "Your hackathons", "/org/{slug}"),
     "org_people": ("wing", "organizer", "Your hackathons", "/org/{slug}"),
     "setup_page": ("wing", "organizer", "Your hackathons", "/org/{slug}"),
     "org_teams": ("seal", "organizer", "Your hackathons", "/org/{slug}"),
-    "org_team": ("guardian", "organizer", "All teams", "/org/{slug}/e/{event_slug}/teams"),
-    "org_results": ("angel-relief", "organizer", "All teams", "/org/{slug}/e/{event_slug}/teams"),
-    "judge_home": ("angel-relief", "judge", "Your roles", "/choose"),
+    "org_team": ("seal", "organizer", "All teams", "/org/{slug}/e/{event_slug}/teams"),
+    "org_results": ("emblem", "organizer", "All teams", "/org/{slug}/e/{event_slug}/teams"),
+    "judge_home": ("emblem", "judge", "Your roles", "/choose"),
     "judge_teams": ("wing", "judge", "The ranking", "/judge/{slug}"),
     "judge_flags": ("seal", "judge", "The ranking", "/judge/{slug}"),
-    "judge_team": ("guardian", "judge", "The ranking", "/judge/{slug}#team-{team_slug}"),
-    "event_public": ("angel-relief", None, None, None),
+    "judge_team": ("seal", "judge", "The ranking", "/judge/{slug}#team-{team_slug}"),
+    "event_public": ("arbiter", None, None, None),
     "team_join_page": ("wing", "team", "The hackathon", "/e/{slug}"),
-    "team_home": ("angel-relief", "team", "The hackathon", "/e/{slug}"),
+    "team_home": ("emblem", "team", "The hackathon", "/e/{slug}"),
     "team_round": ("wing", "team", "Your team", "/e/{slug}/team"),
-    "gallery": ("angel-relief", "public", None, None),
-    "project_page": ("guardian", "public", "All projects", "/g/{slug}"),
+    "gallery": ("arbiter", "public", None, None),
+    "project_page": ("seal", "public", "All projects", "/g/{slug}"),
     "progress_page": ("seal", None, "Home", "/home"),          # the page passes its own back link and label (it serves three roles)
 }
-SETUP_ART = ("angel-relief", "wing", "seal", "guardian", "angel-relief", "wing", "seal", "guardian", "guardian", "angel-relief", "seal")
+SETUP_ART = ("emblem", "wing", "seal", "emblem", "wing", "seal", "emblem", "wing", "seal", "emblem", "wing")
 
 
 def place(endpoint: str | None, args: dict | None) -> dict:
     args = dict(args or {})
     art, role, label, pattern = PLACES.get(endpoint or "", ("emblem", None, "Home", "/home"))
+    art = art if art in ARTS else "emblem"
     if endpoint == "setup_page" and args.get("section"):
         from . import events as ev
         keys = list(ev.SECTION_KEYS)
