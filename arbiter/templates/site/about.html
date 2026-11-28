@@ -2,9 +2,11 @@
 {% block layout %}site{% endblock %}
 {% block title %}About us · Arbiter{% endblock %}
 {% block content %}
-<div class="hero"><div class="over">About us</div><h1>Built by students<br>who sat on both sides</h1>
+<div class="hero"><div class="over">About us</div>
+  <img class="tg-hero" src="{{ url_for('static', filename='art/techgates-lockup.svg') }}" alt="TechGates">
+  <h1>Built by students<br>who sat on both sides</h1>
   <p class="lede">We've built projects at hackathons and watched judges try to read a hundred of them in an afternoon. Arbiter is
-    made by the team behind <a href="https://agentdaemon.xyz">Agent Daemon</a>, so that every team is read properly and every
+    made by TechGates, part of <a href="https://agentdaemon.xyz">Agent Daemon</a>, so that every team is read properly and every
     result can be explained.</p></div>
 
 <section class="sec founders">
@@ -12,6 +14,7 @@
   <article class="panel founder">
     <div class="founder-top"><img src="{{ url_for('static', filename=f.photo) }}" alt="{{ f.name }}" width="96" height="96">
       <div><h2>{{ f.name }}</h2><span class="founder-role">{{ f.role }}</span></div></div>
+    <ul class="founder-lines">{% for l in f.lines %}<li>{{ l }}</li>{% endfor %}</ul>
     {% for p in f.bio %}<p>{{ p }}</p>{% endfor %}
     <div class="founder-links">{% for label, url in f.links %}<a class="btn quiet" href="{{ url }}" rel="noopener" target="_blank">{{ label }}</a>{% endfor %}
       <a class="btn quiet" href="/contact">Contact</a></div>

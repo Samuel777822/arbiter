@@ -100,3 +100,15 @@ def test_the_demo_page_plays_the_video_and_it_is_small(client):
     video = Path(__file__).resolve().parent.parent / "arbiter" / "static" / "demo" / "arbiter-demo.webm"
     assert video.stat().st_size < 5_000_000                                     # loads quickly on a phone
     assert client.get("/static/demo/arbiter-demo.webm").status_code == 200
+
+
+def test_arbiter_is_by_techgates_with_its_founders_and_readable_fonts(client):
+    """28 Nov: Arbiter by TechGates (part of Agent Daemon); founders as on GateHub's About page; the book serif for reading."""
+    page = client.get("/about").get_data(as_text=True)
+    assert "techgates-lockup.svg" in page and "made by TechGates" in page
+    for text in ("Co-founder &amp; CEO", "Co-founder &amp; CTO", "Cyclist", "mixed martial arts", "people/pranav.webp"):
+        assert text in page, text
+    home = client.get("/").get_data(as_text=True)
+    assert "by TechGates" in home and "A TechGates project" in home and "Literata" in home
+    css = (ART.parent / "arbiter.css").read_text(encoding="utf-8")
+    assert '--serif:"Literata"' in css and "h1{font-family:var(--display)" in css and "h3{font-family:var(--serif)" in css

@@ -4,12 +4,13 @@
 @font-face{font-family:"Arbiter Display"; src:url("fonts/ArbiterDisplay.woff2?v=2") format("woff2"); font-weight:100 900; font-display:swap}
 :root{
   --paper:#06122B; --paper-deep:#183463; --card:rgba(9,24,54,.80);
-  --ink:#EAF2FC; --ink-2:#C6D5EC; --muted:#93A8C8; --faint:#62799F;
+  --ink:#EAF2FC; --ink-2:#D6E1F2; --muted:#A9BBD6; --faint:#62799F;
   --line:rgba(234,242,252,.16); --hair:rgba(234,242,252,.09);
   --wine:#EAF2FC; --wine-2:#FFFFFF; --wine-soft:rgba(120,166,228,.13);
   --pass:#7FD6B0; --partial:#E9C46A; --fail:#F2918A;
   --wave:#2A5596; --tide:#123064; --mist:#A9BEDB;
-  --serif:"Arbiter Display", "Zen Kaku Gothic New", Georgia, serif;
+  --display:"Arbiter Display", "Literata", Georgia, serif;           /* big headings only */
+  --serif:"Literata", Georgia, "Times New Roman", serif;            /* everything people read: like the ESV's Lexicon */
   --label:"Shippori Antique", "Zen Kaku Gothic New", system-ui, sans-serif;
   --sans:"Zen Kaku Gothic New", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, monospace;
@@ -20,7 +21,7 @@
 *{box-sizing:border-box}
 html,body{margin:0}
 html{background:#06122B}
-body{font-family:var(--sans); color:var(--ink); font-size:15.5px; line-height:1.7; min-height:100vh; font-variant-numeric:lining-nums;
+body{font-family:var(--serif); color:var(--ink); font-size:16.5px; line-height:1.72; min-height:100vh; font-variant-numeric:lining-nums;
   background:transparent}
 /* the water behind every page: the plain waves; first-look pages show the Arbiter in the waves, with a light rain */
 body::before{content:""; position:fixed; inset:0; z-index:-2; background:#06122B url("art/ocean.webp") center top / cover no-repeat}
@@ -54,7 +55,7 @@ a{color:inherit}
 .side{padding:26px 18px; display:flex; flex-direction:column; gap:30px}
 .brand{display:flex; flex-direction:column; align-items:center; text-align:center; text-decoration:none}
 .brand img{width:112px; margin-bottom:8px}
-.brand b{font-family:var(--serif); font-weight:400; font-size:24px; letter-spacing:.24em}
+.brand b{font-family:var(--display); font-weight:400; font-size:24px; letter-spacing:.24em}
 .brand span{font-family:var(--label); font-style:normal; font-weight:400; font-size:11.5px; letter-spacing:.22em; text-transform:uppercase; color:var(--mist); line-height:1.4; margin-top:4px}
 .nav{display:flex; flex-direction:column; gap:2px}
 .nav a{padding:9px 14px; border-radius:8px; color:var(--ink-2); text-decoration:none; font-weight:500; font-size:14px; display:flex; justify-content:space-between}
@@ -72,9 +73,9 @@ main{position:relative; padding:22px 40px 60px; max-width:1060px; width:100%}
 
 /* type */
 .over{font-family:var(--label); font-size:11.5px; letter-spacing:.28em; text-transform:uppercase; color:var(--mist); font-weight:400}
-h1{font-family:var(--serif); font-weight:400; font-size:52px; line-height:1.08; margin:14px 0 14px; letter-spacing:.01em}
-h2{font-family:var(--serif); font-weight:400; font-size:28px; line-height:1.2; margin:0 0 6px}
-h3{font-family:var(--serif); font-weight:400; font-size:21px; margin:0 0 4px}
+h1{font-family:var(--display); font-weight:400; font-size:52px; line-height:1.08; margin:14px 0 14px; letter-spacing:.01em}
+h2{font-family:var(--display); font-weight:400; font-size:28px; line-height:1.2; margin:0 0 6px}
+h3{font-family:var(--serif); font-weight:650; font-size:20px; margin:0 0 4px}
 .lede{font-size:16px; color:var(--ink-2); margin:0}
 .accent{font-family:var(--sans); font-style:normal; font-weight:700; color:var(--ink); font-size:1em;
   text-decoration:underline; text-decoration-color:rgba(120,166,228,.55); text-decoration-thickness:1px; text-underline-offset:4px}
@@ -405,8 +406,8 @@ details.trow[open] .why{-webkit-line-clamp:unset; display:block}
 .site-brand{display:inline-flex; align-items:center; gap:10px; text-decoration:none; color:var(--ink)}
 .site-brand img{width:38px; height:auto}
 .site-brand span{display:flex; flex-direction:column; line-height:1.05}
-.site-brand b{font-family:var(--serif); font-weight:700; font-size:20px; letter-spacing:.12em}
-.site-brand i{font-family:var(--serif); font-size:14px; color:var(--wine)}
+.site-brand b{font-family:var(--display); font-weight:400; font-size:20px; letter-spacing:.12em}
+.site-brand i{font-family:var(--label); font-style:normal; font-size:10.5px; letter-spacing:.2em; text-transform:uppercase; color:var(--mist); margin-top:4px}
 .site-menu{display:none}
 .site-menu > summary::-webkit-details-marker,.drop > summary::-webkit-details-marker,.acct > summary::-webkit-details-marker{display:none}
 .site-nav{display:flex; align-items:center; gap:6px}
@@ -999,3 +1000,18 @@ input:disabled{opacity:.7}
 .pay-wait{text-align:center; padding:40px 20px}
 
 .mail-write > summary{cursor:pointer} .mail-write form{margin-top:14px}
+
+/* ---- 28 Nov: readable first. UI parts stay in the clean sans; what people read is the book serif. */
+button,input,select,textarea,.btn,.nav a,.pill,.tag-pick,.tag-deep,.tag-soft,.jr-flag,.jr-state,.chip,.chip-pick span,.tab,
+table th,.over,.viewer,.back,.small,.field label,.field small,.hint,.foot-grid,.site-nav,.site-head{font-family:var(--sans)}
+.over,.viewer,.tile span,.gl-label{font-family:var(--label)}
+.lede{font-size:17px; color:var(--ink-2)}
+.panel p,.story p,.story li{line-height:1.78}
+.q-card .q-ask,.q-ask{font-family:var(--serif); font-weight:600; font-size:18px; line-height:1.5}
+.tc-line{font-family:var(--serif)}
+/* the maker */
+.made-by{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-top:14px; color:var(--muted); font-size:13.5px; font-family:var(--sans)}
+.made-by img{height:28px; width:auto}
+.tg-hero{height:54px; width:auto; margin:6px 0 16px}
+.founder-top img{width:120px; height:120px; border-radius:18px; object-position:center 22%}
+.founder-lines{margin:4px 0 12px; padding-left:18px; color:var(--ink-2)} .founder-lines li{margin:3px 0}

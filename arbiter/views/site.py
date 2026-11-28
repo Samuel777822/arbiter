@@ -17,20 +17,21 @@ TOPICS = {"host": "Host a hackathon with Arbiter", "judge": "I'm a judge", "stud
 CONTACT_LIMIT, CONTACT_WINDOW = 5, 3600          # at most 5 messages an hour from one browser
 DEMO_VIDEO = Path(__file__).resolve().parent.parent / "static" / "demo" / "arbiter-demo.webm"
 
-FOUNDERS = [
-    {"name": "Abhay Samuel H", "role": "Co-founder & CTO", "photo": "people/abhay.webp",
-     "bio": ["Abhay is a Computer Science Engineering student at BMSCE, Bangalore, and the technical co-founder of Agent Daemon, "
-             "the team behind Arbiter.",
-             "He builds the core of the product and owns its testing and quality: every flow in Arbiter is covered by automated "
-             "tests that run end to end before anything reaches you."],
-     "links": [("GitHub", "https://github.com/Samuel777822")]},
-    {"name": "Pranav V Rao", "role": "Co-founder & Systems Architect", "photo": "people/pranav.webp",
-     "bio": ["Pranav is an AI & ML Engineering student and the co-founder of Agent Daemon. He designs the system architecture and "
-             "the backend that powers the platform.",
-             "His work covers the AI workers, the infrastructure and deployment, and connecting every part so it runs as one "
-             "reliable system, from the first commit a team pushes to the judges' final decision."],
+FOUNDERS = [       # 28 Nov: as on TechGates' GateHub About page, with what each does on Arbiter
+    {"name": "Pranav V Rao", "role": "Co-founder & CEO", "photo": "people/pranav.webp",
+     "lines": ["AI & ML engineering student", "Cyclist", "Interested in military and defence technology"],
+     "bio": ["Pranav designs Arbiter's system architecture and the backend that powers it: the AI workers, the infrastructure "
+             "and deployment, and connecting every part so it runs as one reliable system, from the first commit a team pushes "
+             "to the judges' final decision."],
      "links": [("GitHub", "https://github.com/pranavvrao1-ai"), ("LinkedIn", "https://www.linkedin.com/in/pranav-v-rao-061040393/")]},
+    {"name": "Abhay Samuel H", "role": "Co-founder & CTO", "photo": "people/abhay.webp",
+     "lines": ["Computer Science engineering student at BMS College of Engineering, Bengaluru", "Trains in mixed martial arts (MMA)",
+               "Complementarian Christian and a keen student of theology alongside engineering"],
+     "bio": ["Abhay builds the core of Arbiter and owns its testing and quality: every flow is covered by automated tests that "
+             "run end to end before anything reaches you."],
+     "links": [("GitHub", "https://github.com/Samuel777822")]},
 ]
+
 
 
 def founder_emails() -> list[str]:

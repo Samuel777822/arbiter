@@ -211,6 +211,6 @@ def organizer_message(event: dict, org: dict, plan: dict, setup_url: str, signer
         "",
         f"To accept and open the hackathon to teams: {setup_url}",
         "",
-        f"— {signer or 'The Arbiter team'}, Arbiter by Agent Daemon",
+        f"— {signer or 'The Arbiter team'}, Arbiter by TechGates",
     ]
     return "\n".join(lines)
