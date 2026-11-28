@@ -33,8 +33,10 @@ body.bg-arbiter::after{content:""; position:fixed; inset:0; z-index:-1; pointer-
   background-size:220px 140px, 300px 190px; animation:arbiter-rain 1.4s linear infinite}
 @keyframes arbiter-rain{to{transform:translate3d(-24px, 140px, 0)}}
 @media (prefers-reduced-motion:reduce){.rain{display:none}}
-@media (max-width:700px){.rain{display:none} body.bg-arbiter::before{background-position:80% center}
-  body.bg-arbiter::after{background:linear-gradient(180deg, rgba(6,18,43,.86), rgba(6,18,43,.92))}}
+@media (max-width:700px){.rain{display:none}
+  body.bg-arbiter::before{background-size:auto 100vh; background-position:72% top}            /* the Arbiter stands behind the page */
+  body.bg-arbiter::after{background:linear-gradient(180deg, rgba(6,18,43,.55) 0%, rgba(6,18,43,.72) 45%, rgba(6,18,43,.86) 100%)}
+  body.bg-arbiter h1, body.bg-arbiter .lede{text-shadow:0 2px 14px rgba(6,18,43,.9)}}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--wine); outline-offset:2px; border-radius:4px}
 
