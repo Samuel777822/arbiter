@@ -1,13 +1,18 @@
-{% macro podium(f) %}
-<div class="podium">
-  {% for place, r in [(2, f.podium[1] if f.podium|length > 1 else none), (1, f.podium[0] if f.podium else none), (3, f.podium[2] if f.podium|length > 2 else none)] %}
-  {% if r %}<div class="pd pd-{{ place }}">
-    <div class="pd-medal">{{ place }}</div>
-    <div class="pd-name">{{ r.project }}</div>
-    <div class="pd-team">{{ r.team }}</div>
-    {% for a in r.awards %}<span class="pd-award">{{ a }}</span>{% endfor %}
-    <div class="pd-step"><span>{{ ['', 'First', 'Second', 'Third'][place] }}</span></div>
-  </div>{% else %}<div class="pd pd-empty" aria-hidden="true"></div>{% endif %}
+{% macro ordinal(n) %}{{ n }}<sup>{{ 'st' if n % 10 == 1 and n % 100 != 11 else ('nd' if n % 10 == 2 and n % 100 != 12 else ('rd' if n % 10 == 3 and n % 100 != 13 else 'th')) }}</sup>{% endmacro %}
+{% macro awards(list) %}{% for a in list %}<span class="award"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .8l1.5 3.2 3.5.4-2.6 2.4.7 3.5L6 8.6 2.9 10.3l.7-3.5L1 4.4l3.5-.4z"/></svg>{{ a }}</span>{% endfor %}{% endmacro %}
+{% macro podium(f, mine=none) %}
+{% set n = f.podium|length %}
+{% set order = [2, 1, 3] if n >= 3 else ([2, 1] if n == 2 else [1]) %}
+<div class="podium" data-n="{{ n }}">
+  {% for place in order %}{% set r = f.podium[place - 1] %}
+  <div class="pd pd-{{ place }}{{ ' mine' if mine and mine.id == r.team_id }}">
+    <div class="pd-medal" aria-hidden="true">{{ place }}</div>
+    <div class="pd-place">{{ ['', 'First place', 'Second place', 'Third place'][place] }}</div>
+    <div class="pd-name">{% if r.public %}<a href="/p/{{ r.event_slug }}/{{ r.slug }}">{{ r.project }}</a>{% else %}{{ r.project }}{% endif %}</div>
+    <div class="pd-team">{{ r.team }}{% if mine and mine.id == r.team_id %} · <b>your team</b>{% endif %}</div>
+    {% if r.awards %}<div class="pd-awards">{{ awards(r.awards) }}</div>{% endif %}
+    <div class="pd-step"><b>{{ ordinal(place) }}</b></div>
+  </div>
   {% endfor %}
 </div>
 {% endmacro %}

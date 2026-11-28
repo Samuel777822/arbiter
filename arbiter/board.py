@@ -18,14 +18,15 @@ def settings(event: dict) -> dict:
 
 def awards_by_team(db: DB, event: dict) -> dict:
     out: dict = {}
-    for a in db.all("SELECT team_id, label FROM awards WHERE event_id = ? ORDER BY created_at", (event["id"],)):
+    for a in db.all("SELECT a.team_id, a.label FROM awards a LEFT JOIN prizes p ON p.id = a.prize_id WHERE a.event_id = ? "
+                    "ORDER BY COALESCE(p.position, 9999), a.created_at", (event["id"],)):           # in the organizer's prize order
         out.setdefault(a["team_id"], []).append(a["label"])
     return out
 
 
 def _rows(db: DB, event: dict) -> list[dict]:
     got = awards_by_team(db, event)
-    return [{"rank": r["rank"], "team_id": r["team"]["id"], "slug": r["team"]["slug"], "team": r["team"]["name"],
+    return [{"rank": r["rank"], "team_id": r["team"]["id"], "slug": r["team"]["slug"], "event_slug": event["slug"], "team": r["team"]["name"],
              "project": r["team"]["project_name"] or r["team"]["name"], "tagline": r["team"]["tagline"] or "",
              "public": bool(r["team"]["gallery_visible"]), "awards": got.get(r["team"]["id"], [])}
             for r in ranking.order(db, event)]

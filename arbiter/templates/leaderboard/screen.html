@@ -2,18 +2,18 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ event.name }} · Leaderboard</title>
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,700&family=Inter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=70">
+<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=71">
 </head>
 <body class="bg-arbiter screen">
-{% from "leaderboard/_parts.html" import podium, countdown, figures %}
+{% from "leaderboard/_parts.html" import podium, countdown, figures, ordinal, awards %}
 <main class="scr">
   <header class="scr-head"><img src="{{ url_for('static', filename='art/arbiter-word-wine.svg') }}?v=1" alt="Arbiter" class="scr-word">
     <div><div class="ns-label">{{ event.org_name }}</div><h1>{{ event.name }}</h1></div></header>
   {% if after %}
     {{ podium(final) }}
     {% if conf.after == 'full' %}
-    <ol class="lb-list scr-list">{% for r in final.rows[3:15] %}<li><span class="lb-rank">{{ r.rank }}</span><div class="lb-who"><b>{{ r.project }}</b><span>{{ r.team }}</span></div>
-      <div class="lb-awards">{% for a in r.awards %}<span class="pd-award">{{ a }}</span>{% endfor %}</div></li>{% endfor %}</ol>{% endif %}
+    <ol class="lb-list scr-list">{% for r in final.rows[3:15] %}<li><span class="lb-rank">{{ ordinal(r.rank) }}</span><div class="lb-who"><b>{{ r.project }}</b><span>{{ r.team }}</span></div>
+      <div class="lb-awards">{{ awards(r.awards) }}</div></li>{% endfor %}</ol>{% endif %}
   {% else %}
     {% if event.status in ('ready', 'live') and stats.deadline %}{{ countdown(stats) }}{% endif %}
     {{ figures(stats) }}

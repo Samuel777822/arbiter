@@ -62,10 +62,10 @@
 {% if rows %}{% include "org/_share_code.html" %}{% endif %}
 <form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/announce" class="panel" style="max-width:640px">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <h2>Tell every team</h2>
+  <h2>Tell every participant</h2>
   <div class="field"><label for="atitle">Title</label><input id="atitle" name="title" type="text" maxlength="160" required></div>
   <div class="field"><label for="abody">Message</label><textarea id="abody" name="body" maxlength="4000"></textarea></div>
-  <label style="font-weight:400; display:flex; gap:8px; margin-bottom:14px"><input type="checkbox" name="email" value="1"> Also email every team member</label>
+  <label style="font-weight:400; display:flex; gap:8px; margin-bottom:14px"><input type="checkbox" name="email" value="1" checked> Also email every participant</label>
   <button class="btn quiet" type="submit">Post</button>
 </form>
 {% endblock %}

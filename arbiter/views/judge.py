@@ -148,14 +148,16 @@ def move_team(db, event, form, email, role, back):
         ranking.reset(db, event, email, role)
         flash("Back to Arbiter's order. Earlier moves stay in the history.")
         return redirect(back + "#ranking")
-    if form.get("do") == "by_judges":
+    if form.get("do") in ("by_judges", "by_balanced"):
         from .org_event import judges_view
-        averages = {tid: v["average"] for tid, v in judges_view(db, event).items()}
+        key = "balanced" if form.get("do") == "by_balanced" else "average"
+        averages = {tid: v[key] for tid, v in judges_view(db, event).items()}
         if not averages:
             flash("No judge has scored a team yet.")
             return redirect(back + "#ranking")
         ranking.order_by_judges(db, event, averages, email, role)
-        flash(f"The order now follows the judges' scores ({len(averages)} teams scored). You can still move any team.")
+        flash(f"The order now follows the judges' {'balanced ' if key == 'balanced' else ''}scores ({len(averages)} teams scored). "
+              "You can still move any team.")
         return redirect(back + "#ranking")
     team = db.one("SELECT * FROM teams WHERE id = ? AND event_id = ?", (form.get("team_id", ""), event["id"]))
     try:

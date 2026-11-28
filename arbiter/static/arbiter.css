@@ -1128,25 +1128,6 @@ main a:not(.btn):not(.tab):not(.row):not(.jr-main):not(.link-btn):not(.back):hov
 .btn[disabled]{opacity:.45; cursor:not-allowed}
 
 /* ==== 28 Nov: the leaderboard and podium ==== */
-.lb-head{display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px} .lb-head h2{margin:0}
-.lb-list{list-style:none; margin:0; padding:0}
-.lb-list li{display:grid; grid-template-columns:48px 1fr auto; gap:16px; align-items:center; padding:14px 6px; border-top:1px solid var(--hair)}
-.lb-list li:first-child{border-top:0}
-.lb-list li.mine{background:var(--wine-soft); border-radius:12px}
-.lb-rank{width:38px; height:38px; border-radius:50%; display:grid; place-items:center; font:600 15px var(--sans); background:var(--paper-deep); color:var(--ink)}
-.lb-who b{display:block; font-family:var(--serif); font-size:18px} .lb-who b a{text-decoration:none} .lb-who span{font-size:14px; color:var(--muted)}
-.lb-awards{display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end}
-.pd-award{font:600 12px var(--sans); background:var(--wine); color:#FBF3EF; padding:4px 11px; border-radius:20px}
-.podium{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; align-items:end; margin:6px 0 22px}
-.pd{text-align:center; display:flex; flex-direction:column; align-items:center; gap:6px}
-.pd-medal{width:58px; height:58px; border-radius:50%; display:grid; place-items:center; font:700 22px var(--sans); color:#FBF3EF; background:var(--ink); box-shadow:var(--shadow)}
-.pd-1 .pd-medal{width:72px; height:72px; font-size:28px; background:var(--wine)}
-.pd-3 .pd-medal{background:var(--brass)}
-.pd-name{font-family:var(--display); font-size:26px; line-height:1.15; color:var(--ink)} .pd-1 .pd-name{font-size:32px}
-.pd-team{font-size:14px; color:var(--muted)}
-.pd-step{width:100%; margin-top:10px; border-radius:14px 14px 0 0; background:rgba(253,250,246,.92); border:1px solid var(--line); border-bottom:0;
-  display:grid; place-items:center; font:600 12px var(--label); letter-spacing:.2em; text-transform:uppercase; color:var(--muted)}
-.pd-1 .pd-step{height:150px; border-top:4px solid var(--wine)} .pd-2 .pd-step{height:110px; border-top:4px solid var(--ink)} .pd-3 .pd-step{height:80px; border-top:4px solid var(--brass)}
 .lb-pre{text-align:center}
 .lb-count .ns-label{margin-bottom:10px}
 .lb-clock{display:flex; justify-content:center; align-items:baseline; gap:6px 10px; flex-wrap:wrap}
@@ -1159,8 +1140,63 @@ main a:not(.btn):not(.tab):not(.row):not(.jr-main):not(.link-btn):not(.back):hov
 body.screen{min-height:100vh}
 .scr{max-width:1400px; margin:0 auto; padding:40px 56px}
 .scr-head{display:flex; align-items:center; gap:28px; margin-bottom:30px} .scr-word{height:44px} .scr-head h1{font-size:54px; margin:0}
-.screen .pd-name{font-size:38px} .screen .pd-1 .pd-name{font-size:48px} .screen .pd-1 .pd-step{height:220px} .screen .pd-2 .pd-step{height:160px} .screen .pd-3 .pd-step{height:110px}
 .scr-list li{background:rgba(253,250,246,.85); border-radius:12px; margin-bottom:8px; border:0}
 .screen .lb-clock b{font-size:120px}
-@media (max-width:700px){ .podium{gap:8px} .pd-name{font-size:18px} .pd-1 .pd-name{font-size:22px} .pd-1 .pd-step{height:100px} .pd-2 .pd-step{height:74px} .pd-3 .pd-step{height:54px}
-  
+
+/* the leaderboard (28 Nov, second pass): gold, silver and bronze; the place first, then the prizes */
+:root{--gold:#C9A043; --gold-deep:#8C6A1E; --silver:#A3A8B0; --silver-deep:#5F646C; --bronze:#B87336; --bronze-deep:#7E4A1F}
+.podium{display:flex; justify-content:center; align-items:flex-end; gap:18px; max-width:880px; margin:18px auto 34px; padding:0 4px;
+  border-bottom:4px solid var(--ink)}
+.pd{flex:1 1 0; min-width:0; max-width:290px; display:flex; flex-direction:column; align-items:center; text-align:center; gap:6px}
+.pd-medal{width:62px; height:62px; border-radius:50%; display:grid; place-items:center; font:700 26px/1 var(--display); margin-bottom:6px;
+  color:#3B2A0C; background:radial-gradient(circle at 34% 28%, #FFF5D6 0, #E8C66A 34%, var(--gold) 62%, var(--gold-deep) 100%);
+  box-shadow:0 6px 16px rgba(60,40,10,.22), inset 0 0 0 3px rgba(255,255,255,.4)}
+.pd-1 .pd-medal{width:84px; height:84px; font-size:36px}
+.pd-2 .pd-medal{color:#262A30; background:radial-gradient(circle at 34% 28%, #FFFFFF 0, #DADDE2 38%, var(--silver) 70%, var(--silver-deep) 100%)}
+.pd-3 .pd-medal{color:#33190A; background:radial-gradient(circle at 34% 28%, #FFE8D2 0, #E2A46C 36%, var(--bronze) 68%, var(--bronze-deep) 100%)}
+.pd-place{font:600 12px var(--label); letter-spacing:.2em; text-transform:uppercase; color:var(--gold-deep)}
+.pd-2 .pd-place{color:var(--silver-deep)} .pd-3 .pd-place{color:var(--bronze-deep)}
+.pd-name{font-family:var(--display); font-size:26px; line-height:1.15; color:var(--ink); overflow-wrap:break-word; hyphens:manual} .pd-1 .pd-name{font-size:34px}
+.pd-name a{color:inherit; text-decoration:none} .pd-name a:hover{text-decoration:underline}
+.pd-team{font-size:14px; color:var(--muted)} .pd-team b{color:var(--wine)}
+.pd-awards{display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-top:4px}
+.pd-step{width:100%; margin-top:14px; border-radius:16px 16px 0 0; display:grid; place-items:center; position:relative; overflow:hidden}
+.pd-step b{font-family:var(--display); font-size:56px; line-height:1; font-weight:400} .pd-step sup{font-size:.42em; margin-left:2px}
+.pd-1 .pd-step{height:178px; background:linear-gradient(180deg, #84353A 0, #5A2125 100%); box-shadow:inset 0 5px 0 var(--gold)} .pd-1 .pd-step b{color:#F0D383}
+.pd-2 .pd-step{height:132px; background:linear-gradient(180deg, #3A322E 0, #1E1917 100%); box-shadow:inset 0 5px 0 var(--silver)} .pd-2 .pd-step b{color:#E6E8EC}
+.pd-3 .pd-step{height:100px; background:linear-gradient(180deg, #B98A4E 0, #8A6330 100%); box-shadow:inset 0 5px 0 var(--bronze)} .pd-3 .pd-step b{color:#FFF4E4}
+.pd.mine .pd-step::after{content:"Your team"; position:absolute; bottom:12px; font:600 11px var(--label); letter-spacing:.16em; text-transform:uppercase; color:rgba(255,255,255,.85)}
+.award{display:inline-flex; align-items:center; gap:6px; font:600 12.5px var(--sans); background:var(--wine); color:#FBF3EF; padding:5px 12px 5px 9px;
+  border-radius:20px; white-space:nowrap}
+.award svg{width:12px; height:12px; fill:#E8C66A; flex:none}
+.lb-panel{padding:22px 24px}
+.lb-head{display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:16px} .lb-head h2{margin:0}
+.lb-cols{display:grid; grid-template-columns:72px 1fr auto; gap:18px; padding:0 14px 8px; font:600 11px var(--label); letter-spacing:.16em;
+  text-transform:uppercase; color:var(--muted); border-bottom:1px solid var(--line)}
+.lb-list{list-style:none; margin:0; padding:0}
+.lb-list li{display:grid; grid-template-columns:72px 1fr auto; gap:18px; align-items:center; padding:16px 14px; border-bottom:1px solid var(--hair)}
+.lb-list li:last-child{border-bottom:0}
+.lb-rank{width:52px; height:52px; border-radius:50%; display:flex; align-items:center; justify-content:center; font:700 18px/1 var(--sans); background:var(--paper-deep); color:var(--ink)}
+.lb-rank sup{font-size:.55em; margin-left:1px}
+.lb-list li.top1 .lb-rank{background:radial-gradient(circle at 34% 28%, #FFF5D6 0, #E8C66A 34%, var(--gold) 62%, var(--gold-deep) 100%); color:#3B2A0C}
+.lb-list li.top2 .lb-rank{background:radial-gradient(circle at 34% 28%, #FFFFFF 0, #DADDE2 38%, var(--silver) 70%, var(--silver-deep) 100%); color:#262A30}
+.lb-list li.top3 .lb-rank{background:radial-gradient(circle at 34% 28%, #FFE8D2 0, #E2A46C 36%, var(--bronze) 68%, var(--bronze-deep) 100%); color:#33190A}
+.lb-list li.top1{box-shadow:inset 4px 0 0 var(--gold)} .lb-list li.top2{box-shadow:inset 4px 0 0 var(--silver)} .lb-list li.top3{box-shadow:inset 4px 0 0 var(--bronze)}
+.lb-list li.mine{background:var(--wine-soft); border-radius:12px}
+.lb-who b{display:block; font-family:var(--serif); font-size:19px; line-height:1.3} .lb-who b a{text-decoration:none} .lb-who span{font-size:14px; color:var(--muted)}
+.you{font-style:normal; font:600 11px var(--sans); background:var(--wine); color:#FBF3EF; padding:2px 8px; border-radius:10px; margin-left:6px}
+.lb-awards{display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end}
+.screen .pd-name{font-size:40px} .screen .pd-1 .pd-name{font-size:52px} .screen .pd-medal{width:80px; height:80px; font-size:34px}
+.screen .pd-1 .pd-medal{width:110px; height:110px; font-size:48px} .screen .pd-step b{font-size:84px} .screen .podium{max-width:1200px}
+.screen .pd{max-width:400px; background:rgba(252,248,243,.9); border-radius:24px 24px 0 0; padding:22px 16px 0; box-shadow:0 10px 30px rgba(60,40,20,.08)}
+.screen .pd .pd-step{width:calc(100% + 32px)} .screen .pd-place{font-size:16px} .screen .pd-team{font-size:20px}
+.screen .pd-1 .pd-step{height:240px} .screen .pd-2 .pd-step{height:176px} .screen .pd-3 .pd-step{height:128px} .screen .award{font-size:16px; padding:7px 16px 7px 12px}
+@media (max-width:700px){
+  .podium{gap:8px} .pd-medal{width:44px; height:44px; font-size:19px} .pd-1 .pd-medal{width:56px; height:56px; font-size:24px}
+  .pd-place{font-size:9.5px; letter-spacing:.12em} .pd-name{font-size:15px} .pd-1 .pd-name{font-size:17px} .pd-team{font-size:12px} .pd-awards{display:none}
+  .pd-step b{font-size:34px} .pd-1 .pd-step{height:108px} .pd-2 .pd-step{height:80px} .pd-3 .pd-step{height:60px}
+  .award{font-size:11px; padding:4px 9px 4px 7px; white-space:normal}
+  .lb-panel{padding:16px 12px} .lb-cols{display:none}
+  .lb-list li{grid-template-columns:48px 1fr; gap:12px; padding:14px 6px} .lb-rank{width:42px; height:42px; font-size:15px}
+  .lb-awards{grid-column:2; justify-content:flex-start}
+}

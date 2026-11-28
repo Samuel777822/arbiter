@@ -126,13 +126,21 @@ def email_results(db: DB, event: dict, org: dict) -> int:
         team = db.one("SELECT * FROM teams WHERE id = ?", (p["team_id"],))
         got = awards(db, event, team)
         first = (p["name"] or "").split(" ")[0]
+        official = (conf.get("cert") or {}).get("enabled")
+        link = f"{base}/e/{event['slug']}/team/results"
         lines = [f"Hello {first}," if first else "Hello,", "",
-                 f"The results of {event['name']} are out." + (f" Congratulations: {team['name']} won {', '.join(got)}." if got else ""), "",
-                 f"See your results{', feedback' if (conf.get('feedback') or {}).get('enabled') else ''}"
-                 f"{' and your certificate' if (conf.get('cert') or {}).get('enabled') else ''}: {base}/e/{event['slug']}/team/results",
-                 f"Your project card and page: {base}/e/{event['slug']}/team/share", "",
-                 f"Thank you for taking part.", f"{org['name']}, with Arbiter"]
-        mail.send(db, p["email"], f"Results of {event['name']}", "\n".join(lines), kind="results", org_id=event["org_id"], event_id=event["id"])
+                 f"The results of {event['name']} have been announced.", ""]
+        if got:
+            lines += [f"Congratulations! {team['name']} won: {', '.join(got)}.", ""]
+        lines += ["Please check them out here:", link, "",
+                  "On that page you can:",
+                  "  - see the final leaderboard and where your team placed",
+                  *(["  - read the judges' feedback on your project"] if (conf.get("feedback") or {}).get("enabled") else []),
+                  *([f"  - download your certificate from {org['name']} (PDF or image)"] if official else []),
+                  "  - download your certificate of participation from Arbiter by TechGates", "",
+                  f"Share your project: {base}/e/{event['slug']}/team/share", "",
+                  "Thank you for taking part.", f"{org['name']}, with Arbiter"]
+        mail.send(db, p["email"], f"The results of {event['name']} are out", "\n".join(lines), kind="results", org_id=event["org_id"], event_id=event["id"])
         sent += 1
     return sent
 

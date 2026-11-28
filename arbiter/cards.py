@@ -222,46 +222,196 @@ def _on_template(*, name, team, project, award, code, verify_url, template: byte
     return im
 
 
+def _tracked(d, x, y, text, f, fill, spacing, anchor="c"):
+    """Letter-spaced capitals, as engraved certificates use. anchor c centres on x, l starts at x."""
+    widths = [d.textlength(ch, font=f) for ch in text]
+    total = sum(widths) + spacing * (len(text) - 1)
+    cx = x - total / 2 if anchor == "c" else x
+    for ch, w in zip(text, widths):
+        d.text((cx, y), ch, font=f, fill=fill)
+        cx += w + spacing
+    return total
+
+
+def _divider(d, cx, y, half, colour):
+    """A rule with a small diamond in the middle."""
+    d.line((cx - half, y, cx - 16, y), fill=colour, width=2)
+    d.line((cx + 16, y, cx + half, y), fill=colour, width=2)
+    d.polygon([(cx, y - 9), (cx + 9, y), (cx, y + 9), (cx - 9, y)], fill=colour)
+
+
+def _corner(d, x, y, sx, sy, colour):
+    """An L-shaped bracket with a diamond, at one corner of the inner frame."""
+    L = 70
+    d.line((x, y, x + sx * L, y), fill=colour, width=5)
+    d.line((x, y, x, y + sy * L), fill=colour, width=5)
+    c = (x + sx * 22, y + sy * 22)
+    d.polygon([(c[0], c[1] - 9), (c[0] + 9, c[1]), (c[0], c[1] + 9), (c[0] - 9, c[1])], fill=colour)
+
+
+def _angel_background(W: int, H: int) -> Image.Image:
+    """The carved angel and the sea, faded into the paper, on the right; the left stays calm for the words."""
+    relief = _image(str(ART / "arbiter-relief.webp")).convert("RGB")
+    scale = H / relief.height
+    rw = round(relief.width * scale)
+    big = relief.resize((rw, H), Image.LANCZOS)
+    big = big.crop((rw - W, 0, rw, H))                                    # keep the angel's side
+    paper = Image.new("RGB", (W, H), CREAM)
+    faded = Image.blend(paper, big, 0.72)
+    # a soft wash over the text column so every word reads cleanly
+    mask = Image.new("L", (W, H), 0)
+    md = ImageDraw.Draw(mask)
+    for x in range(W):
+        t = 1.0 if x < 980 else max(0.0, 1 - (x - 980) / 260)
+        md.line((x, 0, x, H), fill=round(170 * t))
+    return Image.composite(paper, faded, mask)
+
+
 def _default_certificate(*, name, team, project, event_name, org_name, date_text, award, code, verify_url, complimentary=False) -> Image.Image:
+    """Arbiter's certificate, laid out the way formal certificates are: issuer, title, "this is to certify that", the name
+    (the largest thing on the page), what they did, the award, then signatures, date and a verifiable ID with a QR code.
+    The words sit in a left column with generous margins; the carved angel stands on the right."""
     W, H = 2000, 1414
-    im = waves_background(W, H)
+    im = _angel_background(W, H)
     d = ImageDraw.Draw(im)
-    d.rectangle((48, 48, W - 48, H - 48), outline=BRASS, width=4)
-    d.rectangle((64, 64, W - 64, H - 64), outline="#D9C7AE", width=2)
-    em = mark("emblem.webp", 170)
-    im.paste(em, ((W - em.width) // 2, 110), em)
-    title = "CERTIFICATE OF APPRECIATION" if complimentary else "CERTIFICATE OF " + ("ACHIEVEMENT" if award else "PARTICIPATION")
-    _centered(d, W / 2, 310, title, font("TechGatesDisplay", 44), WINE)
-    d.line((W / 2 - 90, 378, W / 2 + 90, 378), fill=BRASS, width=3)
-    _centered(d, W / 2, 430, "This certifies that", font("TextMedium", 40), INK2)
-    nf, lines = fit(d, name, "ArbiterDisplay", 120, 64, W - 400, 1)
-    _centered(d, W / 2, 500, lines[0] if lines else name, nf, INK)
-    body = f"took part in {event_name}, organized by {org_name}, with team {team}" + (f", building {project}" if project and project != team else "") + "."
-    bf = font("TextMedium", 40)
-    y = 680
-    for line in wrap(d, body, bf, W - 520, 3):
-        _centered(d, W / 2, y, line, bf, INK2)
-        y += 58
-    if award:
-        _centered(d, W / 2, y + 20, f"and was awarded {award}.", font("TextBold", 44), WINE)
+    # frame: a wine outer rule, a brass inner rule, brackets in the corners
+    d.rectangle((40, 40, W - 40, H - 40), outline=WINE, width=6)
+    d.rectangle((62, 62, W - 62, H - 62), outline=BRASS, width=2)
+    for x, y, sx, sy in ((84, 84, 1, 1), (W - 84, 84, -1, 1), (84, H - 84, 1, -1), (W - 84, H - 84, -1, -1)):
+        _corner(d, x, y, sx, sy, BRASS)
+    page = im
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))   # the words go on their own layer, so a long block can be fitted
+    d = ImageDraw.Draw(im)
+
+    L, R = 190, 1070                         # the text column
+    cx = (L + R) / 2
+    width = R - L
+    y = 136
+    # the issuer
+    issuer = "ARBITER BY TECHGATES" if complimentary else (org_name or "").upper()
+    lf = font("TechGatesDisplay", 30)
+    while _tracked(ImageDraw.Draw(Image.new("RGB", (1, 1))), 0, 0, issuer, lf, INK, 6) > width and lf.size > 18:
+        lf = font("TechGatesDisplay", lf.size - 2)
+    _tracked(d, cx, y, issuer, lf, MUTED, 6)
+    y += lf.size + 34
+    # the title
     if complimentary:
-        _centered(d, W / 2, y + (90 if award else 24), f"A complimentary certificate from Arbiter by TechGates. The official certificate of {event_name} comes from its organizers.",
-                  font("TextMedium", 24), MUTED)
-    # the signature row
-    sy = H - 330
-    sf, lf = font("TextBold", 34), font("TechGatesDisplay", 22)
-    _centered(d, 520, sy, "Arbiter by TechGates" if complimentary else org_name, sf, INK)
-    d.line((340, sy + 52, 700, sy + 52), fill=BRASS, width=2)
-    _centered(d, 520, sy + 66, "WITH CONGRATULATIONS" if complimentary else "ORGANIZED BY", lf, MUTED)
-    _centered(d, W - 520, sy, date_text, sf, INK)
-    d.line((W - 700, sy + 52, W - 340, sy + 52), fill=BRASS, width=2)
-    _centered(d, W - 520, sy + 66, "DATE", lf, MUTED)
-    q = qr_image(verify_url, 150)
-    im.paste(q, ((W - 150) // 2, H - 360))
-    _centered(d, W / 2, H - 196, f"Verify {code}", font("TextMedium", 24), MUTED)
+        _centered(d, cx, y, "Congratulations", font("ArbiterDisplay", 104), WINE)
+        y += 138
+        _tracked(d, cx, y, "CERTIFICATE OF PARTICIPATION", font("TechGatesDisplay", 34), INK, 8)
+    else:
+        _centered(d, cx, y, "Certificate", font("ArbiterDisplay", 112), WINE)
+        y += 146
+        _tracked(d, cx, y, "OF ACHIEVEMENT" if award else "OF PARTICIPATION", font("TechGatesDisplay", 38), INK, 10)
+    y += 62
+    _divider(d, cx, y, 220, BRASS)
+    y += 42
+    _centered(d, cx, y, "This is to certify that", font("TextMedium", 36), INK2)
+    y += 70
+    # the name, the largest thing on the page, on a rule
+    nf, lines = fit(d, name, "ArbiterDisplay", 118, 66, width, 1)
+    if " ".join(lines).endswith("…"):                       # a long name: two lines, never cut
+        nf, lines = fit(d, name, "ArbiterDisplay", 84, 56, width, 2)
+    for line in lines:
+        _centered(d, cx, y, line, nf, INK)
+        y += round(nf.size * 1.18)
+    y += round(nf.size * 0.22)
+    d.line((cx - 380, y, cx + 380, y), fill=BRASS, width=3)
+    y += 38
+    # what they did: one fact per line, then team and project as two labelled fields, never one long sentence
+    _centered(d, cx, y, "has successfully participated in", font("TextMedium", 32), INK2)
+    y += 52
+    ef, elines = fit(d, event_name, "TextBold", 52, 34, width, 1)
+    _centered(d, cx, y, elines[0] if elines else event_name, ef, INK)
+    y += round(ef.size * 1.32)
+    if complimentary and org_name:                          # the organizer is named at the top and signs the official one
+        of, ol = fit(d, f"organized by {org_name}", "TextMedium", 28, 22, width, 1)
+        _centered(d, cx, y, ol[0] if ol else org_name, of, MUTED)
+        y += round(of.size * 1.3)
+    y += 40
+    fields = [("TEAM", team)] + ([("PROJECT", project)] if project and project != team else [])
+    lab = font("TechGatesDisplay", 20)
+    col = width / len(fields)
+    tallest = 0
+    for i, (label, value) in enumerate(fields):
+        fx = L + col * i + col / 2
+        _tracked(d, fx, y, label, lab, MUTED, 5)
+        vf, vl = fit(d, value, "TextBold", 34, 24, round(col) - 50, 1)
+        if " ".join(vl).endswith("…"):
+            vf, vl = fit(d, value, "TextBold", 28, 22, round(col) - 50, 2)
+        vy = y + 36
+        for line in vl:
+            _centered(d, fx, vy, line, vf, INK)
+            vy += round(vf.size * 1.25)
+        tallest = max(tallest, vy - y)
+    if len(fields) == 2:
+        d.line((cx, y + 4, cx, y + tallest - 6), fill=BRASS, width=2)
+    y += tallest + 8
+    if complimentary:
+        y += 34
+        note = f"A complimentary certificate from Arbiter by TechGates, not the official certificate of {event_name}."
+        nf2 = font("TextMedium", 25)
+        for line in wrap(d, note, nf2, width - 120, 2):
+            _centered(d, cx, y, line, nf2, MUTED)
+            y += 36
+    # the award, on a wine ribbon
+    if award:
+        y += 40
+        af = font("TechGatesDisplay", 38)
+        text = award.upper()
+        while d.textlength(text, font=af) + 10 * len(text) > width - 120 and af.size > 22:
+            af = font("TechGatesDisplay", af.size - 2)
+        tw = sum(d.textlength(ch, font=af) for ch in text) + 6 * (len(text) - 1)
+        bw, bh = tw + 110, af.size + 40
+        box = (cx - bw / 2, y, cx + bw / 2, y + bh)
+        d.polygon([(box[0] - 26, y), (box[0], y + bh / 2), (box[0] - 26, y + bh)], fill="#4F1D20")   # ribbon tails
+        d.polygon([(box[2] + 26, y), (box[2], y + bh / 2), (box[2] + 26, y + bh)], fill="#4F1D20")
+        d.rectangle(box, fill=WINE)
+        d.line((box[0] + 10, y + 8, box[2] - 10, y + 8), fill=BRASS, width=1)
+        d.line((box[0] + 10, y + bh - 8, box[2] - 10, y + bh - 8), fill=BRASS, width=1)
+        _tracked(d, cx, y + (bh - af.size) / 2 - 4, text, af, PAPER, 6)
+        y += bh
+
+    # fit the block above the signatures: very long names, events and awards shrink it evenly, never overlap
+    sy = H - 284
+    top, limit = 120, sy - 76
+    block = im.crop((L - 90, top, R + 90, max(round(y) + 24, top + 1)))
+    if top + block.height > limit:
+        k = (limit - top) / block.height
+        block = block.resize((round(block.width * k), round(block.height * k)), Image.LANCZOS)
+    im = page
+    im.paste(block, (round(cx - block.width / 2), top), block)
+    d = ImageDraw.Draw(im)
+    # signatures and the seal
+    sf, cap = font("TextBold", 32), font("TechGatesDisplay", 22)
+    left_x, right_x = L + 170, R - 170
+    who = "Arbiter by TechGates" if complimentary else org_name
+    wf, wl = fit(d, who, "TextBold", 32, 24, 380, 1)
+    if " ".join(wl).endswith("…"):
+        wf, wl = fit(d, who, "TextBold", 26, 20, 380, 2)
+    for i, line in enumerate(wl):
+        _centered(d, left_x, sy + (i - len(wl) + 1) * round(wf.size * 1.2), line, wf, INK)
+    d.line((left_x - 170, sy + 50, left_x + 170, sy + 50), fill=INK2, width=2)
+    _tracked(d, left_x, sy + 64, "ISSUED BY" if complimentary else "ORGANIZER", cap, MUTED, 4)
+    _centered(d, right_x, sy, date_text, sf, INK)
+    d.line((right_x - 170, sy + 50, right_x + 170, sy + 50), fill=INK2, width=2)
+    _tracked(d, right_x, sy + 64, "DATE OF ISSUE", cap, MUTED, 4)
+    seal = mark("../static/art/seal.webp", 176)
+    im.paste(seal, (round(cx - seal.width / 2), sy - 66), seal)
+
+    # the footer: verification on the left, the makers on the right
+    q = qr_image(verify_url, 96, light=CREAM)
+    fy = H - 172
+    im.paste(q, (L - 20, fy))
+    small, smallb = font("TextMedium", 22), font("TextBold", 24)
+    d.text((L + 104, fy + 14), "Certificate ID", font=small, fill=MUTED)
+    d.text((L + 104, fy + 42), code, font=smallb, fill=INK)
+    d.text((L + 104, fy + 74), "Scan or visit " + verify_url.split("://")[-1], font=small, fill=MUTED)
     aw = mark("arbiter-word.png", 30)
-    im.paste(aw, ((W - aw.width) // 2 - 70, H - 150), aw)
     tg = mark("techgates-word.png", 22)
-    d.text(((W - aw.width) // 2 - 70 + aw.width + 18, H - 146), "BY", font=font("TechGatesDisplay", 20), fill=MUTED)
-    im.paste(tg, ((W - aw.width) // 2 - 70 + aw.width + 56, H - 146), tg)
+    bx = W - 150 - (aw.width + 56 + tg.width)
+    by = H - 150
+    im.paste(aw, (bx, by), aw)
+    d.text((bx + aw.width + 18, by + 4), "BY", font=font("TechGatesDisplay", 20), fill=MUTED)
+    im.paste(tg, (bx + aw.width + 56, by + 4), tg)
     return im

@@ -16,13 +16,14 @@
 <form method="post" class="panel table-wrap" style="padding:8px 10px" id="ranking">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <table class="plain">
-    <thead><tr><th>#</th><th>Team</th><th>Judges</th><th>Arbiter</th><th>Prizes</th></tr></thead>
+    <thead><tr><th>#</th><th>Team</th><th>Judges</th><th title="Strict and generous judges evened out">Balanced</th><th>Arbiter</th><th>Prizes</th></tr></thead>
     <tbody>{% for t in rows %}{% set given = (awards.get(t.id) or [])|map(attribute='prize_id')|list %}
     <tr>
       <td id="team-{{ t.slug }}"><b>#{{ loop.index }}</b>{% if event.status == 'judging' %}<br><span class="move"><input form="mv-{{ t.id }}" name="to" type="number" min="1" max="{{ rows|length }}" aria-label="New place for {{ t.project_name or t.name }}" placeholder="#"><button form="mv-{{ t.id }}" class="btn link" type="submit">Move</button></span>{% endif %}</td>
       <td><b>{{ t.project_name or t.name }}</b>{% if t.g and t.g.pick %} <span class="pill ok">Arbiter's pick</span>{% elif t.deep %} <span class="pill">Deep-reviewed</span>{% endif %}<br>
         <span class="small muted">{% if t.name != t.project_name %}{{ t.name }} · {% endif %}{% if t.g and t.g.ai_rank %}Arbiter placed it #{{ t.g.ai_rank }}{% endif %}{% if t.g and t.g.moved_by %} · moved by {{ t.g.moved_by }} {{ t.g.moved_at[5:16].replace('T', ' ') }} UTC{% endif %}</span></td>
       <td>{% if t.judges %}<b>{{ t.judges.average }}</b> <span class="small muted">({{ t.judges.count }} judge{{ 's' if t.judges.count > 1 }})</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td>{% if t.judges %}<b>{{ t.judges.balanced }}</b>{% else %}<span class="muted">—</span>{% endif %}</td>
       <td>{{ t.score if t.score is not none else '—' }}</td>
       <td>{% for p in prizes %}<label style="font-weight:400; display:inline-flex; gap:5px; margin-right:12px; white-space:nowrap">
         <input type="checkbox" name="award_{{ t.id }}" value="{{ p.id }}" {{ 'checked' if p.id in given }}> {{ p.name }}</label>{% endfor %}</td>
@@ -30,12 +31,17 @@
   </table>
   <div style="padding:16px 14px; display:flex; gap:10px">
     <button class="btn quiet" name="do" value="save" type="submit">Save</button>
-    {% if event.status == 'judging' %}<button class="btn" name="do" value="publish" type="submit" onclick="return confirm('Publish the results? Every project page goes public with its awards.')">Publish results</button>
+    {% if event.status == 'judging' %}<button class="btn" name="do" value="publish" type="submit" onclick="return confirm('Publish the results? Every project page goes public with its awards, and every participant is emailed at once.')">Publish results</button>
     {% else %}<span class="pill ok" style="align-self:center">Published</span>{% endif %}
   </div>
 </form>
 {% if event.status == 'judging' %}<form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/move" class="inline">
-  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="by_judges"><button class="btn quiet" type="submit">Order by the judges' scores</button></form>{% endif %}
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="by_judges"><button class="btn quiet" type="submit">Order by the judges' scores</button></form>
+<form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/move" class="inline">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="by_balanced"><button class="btn quiet" type="submit">Order by the balanced scores</button></form>
+<p class="hint" style="max-width:760px">Balanced: some judges score strictly, some generously. For every judge who scored at least three teams,
+  Arbiter puts their scores on one common scale (how far each team sits above or below that judge's own average), so a strict judge's
+  favourite counts as much as a generous judge's. The judges' own average stays beside it; you choose which one orders the teams.</p>{% endif %}
 {% if moved and event.status == 'judging' %}<form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/move" class="inline" onsubmit="return confirm('Go back to Arbiter's order? The history of moves stays.')">
   <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="reset"><button class="btn link" type="submit">Go back to Arbiter's order</button></form>{% endif %}
 {% if moves %}<div class="panel"><h3>Changes to the order</h3>

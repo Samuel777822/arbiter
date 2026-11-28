@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "leaderboard/_parts.html" import podium, countdown, figures %}
+{% from "leaderboard/_parts.html" import podium, countdown, figures, ordinal, awards %}
 {% block title %}Leaderboard · {{ event.name }}{% endblock %}
 {% block subtitle %}{{ event.name }}{% endblock %}
 {% block nav %}{% if mine %}{% set team = mine %}{% include "team/_nav.html" %}{% else %}<a href="/e/{{ event.slug }}">{{ event.name }}</a><a class="on" href="/e/{{ event.slug }}/leaderboard">Leaderboard</a>{% endif %}{% endblock %}
@@ -13,17 +13,19 @@
 </div>
 
 {% if after %}
-  {{ podium(final) }}
-  <section class="panel">
-    <div class="lb-head"><h2>{{ 'Every team' if conf.after == 'full' else 'Award winners' }}</h2>
+  {{ podium(final, mine) }}
+  <section class="panel lb-panel">
+    <div class="lb-head"><div><h2>{{ 'Final standings' if conf.after == 'full' else 'Prize winners' }}</h2>
+      <p class="small muted" style="margin:4px 0 0">{{ 'Every team, in the order the judges decided.' if conf.after == 'full' else 'The teams that won a prize, in the order the judges decided.' }}</p></div>
       <a class="btn quiet" href="/e/{{ event.slug }}/leaderboard?screen=1" target="_blank" rel="noopener">Big screen ↗</a></div>
+    <div class="lb-cols" aria-hidden="true"><span>Place</span><span>Project and team</span><span>Prizes</span></div>
     <ol class="lb-list">
       {% for r in final.rows if conf.after == 'full' or r.awards %}
-      <li class="{{ 'mine' if mine and mine.id == r.team_id }}">
-        <span class="lb-rank">{{ r.rank }}</span>
+      <li class="{{ 'top top' ~ r.rank if r.rank <= 3 }}{{ ' mine' if mine and mine.id == r.team_id }}">
+        <span class="lb-rank">{{ ordinal(r.rank) }}</span>
         <div class="lb-who"><b>{% if r.public %}<a href="/p/{{ event.slug }}/{{ r.slug }}">{{ r.project }}</a>{% else %}{{ r.project }}{% endif %}</b>
-          <span>{{ r.team }}{% if mine and mine.id == r.team_id %} · your team{% endif %}</span></div>
-        <div class="lb-awards">{% for a in r.awards %}<span class="pd-award">{{ a }}</span>{% endfor %}</div>
+          <span>{{ r.team }}{% if mine and mine.id == r.team_id %} <em class="you">your team</em>{% endif %}</span></div>
+        <div class="lb-awards">{% if r.awards %}{{ awards(r.awards) }}{% else %}<span class="muted small">—</span>{% endif %}</div>
       </li>
       {% endfor %}
     </ol>

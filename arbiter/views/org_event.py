@@ -29,7 +29,46 @@ def judges_view(db, event: dict) -> dict:
                 per_judge[email] = round(100 * sum(crit[s["criterion_id"]]["weight"] * s["score"] / 10 for s in scores) / w)
         if per_judge:
             out[team_id] = {"judges": per_judge, "average": round(sum(per_judge.values()) / len(per_judge)), "count": len(per_judge)}
+    _balance(out)
     return out
+
+
+MIN_TEAMS_TO_BALANCE = 3
+
+
+def _balance(view: dict) -> None:
+    """Score normalisation: evening out strict and generous judges.
+
+    A strict judge may give everyone 40-60 and a generous one 70-95 for the same work. Each judge who scored at least
+    three teams has their scores put on one common scale: how far a team sits above or below that judge's own average,
+    measured in that judge's own spread, then mapped onto the average and spread of all the judges' scores together.
+    A judge with fewer teams is kept as they scored. Each team then gets "balanced": the average of its balanced scores.
+    The raw average stays beside it; the organizer chooses which one orders the teams."""
+    by_judge: dict = {}
+    for team_id, v in view.items():
+        for email, score in v["judges"].items():
+            by_judge.setdefault(email, {})[team_id] = score
+    every = [s for scores in by_judge.values() for s in scores.values()]
+    if not every:
+        return
+    mean_all = sum(every) / len(every)
+    sd_all = (sum((s - mean_all) ** 2 for s in every) / len(every)) ** 0.5 or 1.0
+    fair: dict = {}
+    for email, scores in by_judge.items():
+        vals = list(scores.values())
+        m = sum(vals) / len(vals)
+        sd = (sum((s - m) ** 2 for s in vals) / len(vals)) ** 0.5
+        for team_id, s in scores.items():
+            if len(vals) >= MIN_TEAMS_TO_BALANCE and sd > 0:
+                b = mean_all + (s - m) / sd * sd_all
+            elif len(vals) >= MIN_TEAMS_TO_BALANCE:
+                b = mean_all                       # gave every team the same score: no preference to keep
+            else:
+                b = s
+            fair.setdefault(team_id, []).append(max(0.0, min(100.0, b)))
+    for team_id, v in view.items():
+        got = fair.get(team_id) or []
+        v["balanced"] = round(sum(got) / len(got)) if got else v["average"]
 
 
 def register(app):
@@ -111,9 +150,10 @@ def register(app):
             emails = {r["email"] for r in g.db.all("SELECT u.email FROM team_members m JOIN users u ON u.id = m.user_id "
                                                    "JOIN teams t ON t.id = m.team_id WHERE t.event_id = ?", (event["id"],))}
             for e in sorted(emails):
-                mail.send(g.db, e, f"{event['name']}: {title}", f"{body}\n\n{mail.base_url()}/e/{event['slug']}/team",
+                mail.send(g.db, e, f"{event['name']}: {title}",
+                          f"{body}\n\nOpen your hackathon page: {mail.base_url()}/e/{event['slug']}/team\n\n{org['name']}, with Arbiter",
                           kind="announcement", org_id=org["id"], event_id=event["id"])
-        flash("Announcement posted." + (" Emailed to every team member." if request.form.get("email") == "1" else ""))
+        flash("Announcement posted." + (f" Emailed to every participant ({len(emails)})." if request.form.get("email") == "1" else ""))
         return redirect(f"/org/{slug}/e/{event_slug}/teams")
 
     @app.post("/org/<slug>/e/<event_slug>/t/<team_slug>/paid")
@@ -183,7 +223,15 @@ def register(app):
         if request.form.get("do") == "publish":
             g.db.update("events", {"id": event["id"]}, {"status": "results", "updated_at": now()})
             g.db.audit("results_published", g.user["email"], org_id=org["id"], event_id=event["id"])
-            flash("Results are published. Every project now has its permanent page, with its awards.")
+            event = g.db.one("SELECT * FROM events WHERE id = ?", (event["id"],))
+            made = student.create_all_certificates(g.db, event) if (student.settings(event).get("cert") or {}).get("enabled") else 0
+            sent = 0
+            if not student.settings(event).get("results_emailed_at"):
+                sent = student.email_results(g.db, event, org)
+                save_settings(event, "results_emailed_at", now())
+            flash("Results are published. Every project now has its permanent page, with its awards."
+                  + (f" {made} certificates are ready." if made else "")
+                  + (f" Every participant ({sent}) has been emailed the results." if sent else ""))
         else:
             flash("Saved.")
         return redirect(f"/org/{slug}/e/{event_slug}/results")
