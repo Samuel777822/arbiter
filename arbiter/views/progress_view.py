@@ -81,7 +81,7 @@ def register(app):
         event, role, org = load(slug)
         if role == "student":
             return render_template("progress/student.html", event=event,
-                                   here={"art": "angel-relief", "role": "team", "role_label": "Team view",
+                                   here={"art": "emblem", "role": "team", "role_label": "Team view",
                                          "back": {"label": "Your team", "url": f"/e/{slug}/team"}})
         label, url = BACK[role]
         here = {"art": "seal", "role": role, "role_label": LABEL[role],
