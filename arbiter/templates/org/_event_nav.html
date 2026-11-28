@@ -3,6 +3,7 @@
 <a href="/org/{{ org.slug }}/e/{{ event.slug }}/teams" class="{{ 'on' if tab == 'teams' }}">Teams</a>
 {% if event.status in ('judging', 'results', 'closed') %}<a href="/progress/{{ event.slug }}" class="{{ 'on' if tab == 'progress' }}">Progress</a>{% endif %}
 <a href="/org/{{ org.slug }}/e/{{ event.slug }}/results" class="{{ 'on' if tab == 'results' }}">Results</a>
+<a href="/org/{{ org.slug }}/e/{{ event.slug }}/leaderboard" class="{{ 'on' if tab == 'leaderboard' }}">Leaderboard</a>
 <a href="/org/{{ org.slug }}/e/{{ event.slug }}/certificates" class="{{ 'on' if tab == 'certificates' }}">Certificates</a>
 {% if event.status in ('results', 'closed') %}<a href="/g/{{ event.slug }}">Public gallery ↗</a>{% endif %}
 {% if event.status in ('judging', 'results', 'closed') %}<a href="/judge/{{ event.slug }}">Judging room</a>{% endif %}

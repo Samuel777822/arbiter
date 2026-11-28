@@ -1126,3 +1126,41 @@ main a:not(.btn):not(.tab):not(.row):not(.jr-main):not(.link-btn):not(.back):hov
 .join-steps li.done{color:var(--pass)} .join-steps li.done span{background:#E8EEE3; border-color:#CBD8C4; color:var(--pass)}
 .cert-panel.comp{border-left:4px solid var(--brass)}
 .btn[disabled]{opacity:.45; cursor:not-allowed}
+
+/* ==== 28 Nov: the leaderboard and podium ==== */
+.lb-head{display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px} .lb-head h2{margin:0}
+.lb-list{list-style:none; margin:0; padding:0}
+.lb-list li{display:grid; grid-template-columns:48px 1fr auto; gap:16px; align-items:center; padding:14px 6px; border-top:1px solid var(--hair)}
+.lb-list li:first-child{border-top:0}
+.lb-list li.mine{background:var(--wine-soft); border-radius:12px}
+.lb-rank{width:38px; height:38px; border-radius:50%; display:grid; place-items:center; font:600 15px var(--sans); background:var(--paper-deep); color:var(--ink)}
+.lb-who b{display:block; font-family:var(--serif); font-size:18px} .lb-who b a{text-decoration:none} .lb-who span{font-size:14px; color:var(--muted)}
+.lb-awards{display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end}
+.pd-award{font:600 12px var(--sans); background:var(--wine); color:#FBF3EF; padding:4px 11px; border-radius:20px}
+.podium{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; align-items:end; margin:6px 0 22px}
+.pd{text-align:center; display:flex; flex-direction:column; align-items:center; gap:6px}
+.pd-medal{width:58px; height:58px; border-radius:50%; display:grid; place-items:center; font:700 22px var(--sans); color:#FBF3EF; background:var(--ink); box-shadow:var(--shadow)}
+.pd-1 .pd-medal{width:72px; height:72px; font-size:28px; background:var(--wine)}
+.pd-3 .pd-medal{background:var(--brass)}
+.pd-name{font-family:var(--display); font-size:26px; line-height:1.15; color:var(--ink)} .pd-1 .pd-name{font-size:32px}
+.pd-team{font-size:14px; color:var(--muted)}
+.pd-step{width:100%; margin-top:10px; border-radius:14px 14px 0 0; background:rgba(253,250,246,.92); border:1px solid var(--line); border-bottom:0;
+  display:grid; place-items:center; font:600 12px var(--label); letter-spacing:.2em; text-transform:uppercase; color:var(--muted)}
+.pd-1 .pd-step{height:150px; border-top:4px solid var(--wine)} .pd-2 .pd-step{height:110px; border-top:4px solid var(--ink)} .pd-3 .pd-step{height:80px; border-top:4px solid var(--brass)}
+.lb-pre{text-align:center}
+.lb-count .ns-label{margin-bottom:10px}
+.lb-clock{display:flex; justify-content:center; align-items:baseline; gap:6px 10px; flex-wrap:wrap}
+.lb-clock b{font-family:var(--display); font-size:58px; line-height:1; color:var(--ink); min-width:1.6ch} .lb-clock span{font-size:13px; color:var(--muted); margin-right:14px}
+.lb-figures{display:flex; justify-content:center; gap:44px; margin-top:22px; flex-wrap:wrap}
+.lb-figures b{display:block; font-family:var(--display); font-size:40px; color:var(--wine); line-height:1.1} .lb-figures span{font-size:13px; color:var(--muted)}
+.choice{display:grid; grid-template-columns:22px 1fr; gap:10px; align-items:start; font-weight:400; padding:10px 0; border-top:1px solid var(--hair)}
+.choice input{margin-top:4px}
+/* the big screen */
+body.screen{min-height:100vh}
+.scr{max-width:1400px; margin:0 auto; padding:40px 56px}
+.scr-head{display:flex; align-items:center; gap:28px; margin-bottom:30px} .scr-word{height:44px} .scr-head h1{font-size:54px; margin:0}
+.screen .pd-name{font-size:38px} .screen .pd-1 .pd-name{font-size:48px} .screen .pd-1 .pd-step{height:220px} .screen .pd-2 .pd-step{height:160px} .screen .pd-3 .pd-step{height:110px}
+.scr-list li{background:rgba(253,250,246,.85); border-radius:12px; margin-bottom:8px; border:0}
+.screen .lb-clock b{font-size:120px}
+@media (max-width:700px){ .podium{gap:8px} .pd-name{font-size:18px} .pd-1 .pd-name{font-size:22px} .pd-1 .pd-step{height:100px} .pd-2 .pd-step{height:74px} .pd-3 .pd-step{height:54px}
+  

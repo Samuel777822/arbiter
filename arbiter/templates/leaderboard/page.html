@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "leaderboard/_parts.html" import podium, countdown, figures %}
+{% block title %}Leaderboard · {{ event.name }}{% endblock %}
+{% block subtitle %}{{ event.name }}{% endblock %}
+{% block nav %}{% if mine %}{% set team = mine %}{% include "team/_nav.html" %}{% else %}<a href="/e/{{ event.slug }}">{{ event.name }}</a><a class="on" href="/e/{{ event.slug }}/leaderboard">Leaderboard</a>{% endif %}{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">{{ event.org_name }} · {{ event.name }}</div>
+  <h1>Leaderboard</h1>
+  {% if after %}<p class="lede">The final results, decided by the judges.</p>
+  {% elif event.status == 'judging' %}<p class="lede">The hackathon has ended and the judges are deciding. The leaderboard appears here only once the organizers publish their final decision.</p>
+  {% else %}<p class="lede">The hackathon is on. The leaderboard appears only once the judges' final decision is published.</p>{% endif %}
+</div>
+
+{% if after %}
+  {{ podium(final) }}
+  <section class="panel">
+    <div class="lb-head"><h2>{{ 'Every team' if conf.after == 'full' else 'Award winners' }}</h2>
+      <a class="btn quiet" href="/e/{{ event.slug }}/leaderboard?screen=1" target="_blank" rel="noopener">Big screen ↗</a></div>
+    <ol class="lb-list">
+      {% for r in final.rows if conf.after == 'full' or r.awards %}
+      <li class="{{ 'mine' if mine and mine.id == r.team_id }}">
+        <span class="lb-rank">{{ r.rank }}</span>
+        <div class="lb-who"><b>{% if r.public %}<a href="/p/{{ event.slug }}/{{ r.slug }}">{{ r.project }}</a>{% else %}{{ r.project }}{% endif %}</b>
+          <span>{{ r.team }}{% if mine and mine.id == r.team_id %} · your team{% endif %}</span></div>
+        <div class="lb-awards">{% for a in r.awards %}<span class="pd-award">{{ a }}</span>{% endfor %}</div>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+{% else %}
+  <section class="panel lb-pre">
+    {% if event.status in ('ready', 'live') and stats.deadline %}{{ countdown(stats) }}{% endif %}
+    {{ figures(stats) }}
+  </section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var box = document.querySelector("[data-deadline]");
+  if (box && box.dataset.deadline) {
+    var end = new Date(box.dataset.deadline).getTime();
+    var tick = function () {
+      var s = Math.max(0, Math.floor((end - Date.now()) / 1000));
+      var put = function (u, v) { var el = box.querySelector('[data-u="' + u + '"]'); if (el) el.textContent = String(v).padStart(2, "0"); };
+      put("d", Math.floor(s / 86400)); put("h", Math.floor(s % 86400 / 3600)); put("m", Math.floor(s % 3600 / 60)); put("s", s % 60);
+    };
+    tick(); setInterval(tick, 1000);
+  }
+})();
+</script>
+{% endblock %}

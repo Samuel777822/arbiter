@@ -56,6 +56,8 @@ PLACES = {
     "team_share": ("emblem", "team", "Overview", "/e/{slug}/team"),
     "team_results": ("emblem", "team", "Overview", "/e/{slug}/team"),
     "certificate_check": ("arbiter", "public", None, None),
+    "event_leaderboard": ("emblem", None, "The hackathon", "/e/{slug}"),
+    "org_leaderboard": ("emblem", "organizer", "Results", "/org/{slug}/e/{event_slug}/results"),
     "org_certificates": ("seal", "organizer", "Results", "/org/{slug}/e/{event_slug}/results"),
     "gallery": ("arbiter", "public", None, None),
     "project_page": ("seal", "public", "All projects", "/g/{slug}"),

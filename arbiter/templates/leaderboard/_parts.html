@@ -1,0 +1,23 @@
+{% macro podium(f) %}
+<div class="podium">
+  {% for place, r in [(2, f.podium[1] if f.podium|length > 1 else none), (1, f.podium[0] if f.podium else none), (3, f.podium[2] if f.podium|length > 2 else none)] %}
+  {% if r %}<div class="pd pd-{{ place }}">
+    <div class="pd-medal">{{ place }}</div>
+    <div class="pd-name">{{ r.project }}</div>
+    <div class="pd-team">{{ r.team }}</div>
+    {% for a in r.awards %}<span class="pd-award">{{ a }}</span>{% endfor %}
+    <div class="pd-step"><span>{{ ['', 'First', 'Second', 'Third'][place] }}</span></div>
+  </div>{% else %}<div class="pd pd-empty" aria-hidden="true"></div>{% endif %}
+  {% endfor %}
+</div>
+{% endmacro %}
+{% macro countdown(stats) %}
+<div class="lb-count" data-deadline="{{ stats.deadline }}">
+  <div class="ns-label">Submissions close in</div>
+  <div class="lb-clock"><b data-u="d">–</b><span>days</span><b data-u="h">–</b><span>hours</span><b data-u="m">–</b><span>minutes</span><b data-u="s">–</b><span>seconds</span></div>
+</div>
+{% endmacro %}
+{% macro figures(stats) %}
+<div class="lb-figures"><div><b>{{ stats.teams }}</b><span>teams</span></div><div><b>{{ stats.people }}</b><span>participants</span></div>
+  <div><b>{{ stats.submitted }}</b><span>submitted</span></div></div>
+{% endmacro %}

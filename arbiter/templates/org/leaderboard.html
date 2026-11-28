@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Leaderboard · {{ event.name }}{% endblock %}
+{% block subtitle %}{{ org.name }}{% endblock %}
+{% block nav %}{% include "org/_event_nav.html" %}{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">{{ event.name }}</div>
+  <h1>Leaderboard</h1>
+  <p class="lede">The final results, shown once you publish them: a podium and the order you and your judges decided. Open the big screen at your prize ceremony.</p>
+</div>
+<form method="post" class="panel lb-settings">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h3>Before the results</h3>
+  <p class="hint">No ranking is shown until you publish the results: participants see a countdown to the deadline, then "the judges are deciding". Arbiter's order is only a recommendation, so showing it early would mislead.</p>
+  <h3 style="margin-top:22px">After the results</h3>
+  <label class="choice"><input type="radio" name="after" value="full" {{ 'checked' if conf.after != 'winners' }}>
+    <span><b>Podium and every team's place</b></span></label>
+  <label class="choice"><input type="radio" name="after" value="winners" {{ 'checked' if conf.after == 'winners' }}>
+    <span><b>Podium and award winners only</b> · other teams' places stay private.</span></label>
+  <label class="check" style="margin-top:14px"><input type="checkbox" name="public" value="1" {{ 'checked' if conf.public }}> Anyone with the link can see the results (not only participants)</label>
+  <button class="btn" type="submit" style="margin-top:16px">Save</button>
+</form>
+<section class="panel">
+  <h3>Open it</h3>
+  <div class="share-actions">
+    <a class="btn quiet" href="/e/{{ event.slug }}/leaderboard">See it as participants do</a>
+    <a class="btn quiet" href="/e/{{ event.slug }}/leaderboard?screen=1" target="_blank" rel="noopener">Big screen for the ceremony ↗</a>
+  </div>
+  <p class="small muted" style="margin:10px 0 0">The big screen refreshes itself every minute. Before the deadline it shows a countdown and how many teams have submitted.</p>
+</section>
+{% endblock %}

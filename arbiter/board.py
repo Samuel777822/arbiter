@@ -1,0 +1,48 @@
+"""The leaderboard (28 Nov): a countdown while the hackathon runs, then the final order with a podium, only once the
+organizer has published the judges' final decision. No ranking is ever shown before that: Arbiter's order is a recommendation
+the judges may change, so showing it early would mislead. The final order is the people's order, the same one the results use."""
+from __future__ import annotations
+
+import json
+from . import clock, ranking
+from .db import DB
+
+def settings(event: dict) -> dict:
+    try:
+        conf = json.loads(event.get("settings") or "{}").get("board") or {}
+    except ValueError:
+        conf = {}
+    return {"after": conf.get("after", "full"),               # full | winners
+            "public": conf.get("public", True)}               # after the results, anyone can open it
+
+
+def awards_by_team(db: DB, event: dict) -> dict:
+    out: dict = {}
+    for a in db.all("SELECT team_id, label FROM awards WHERE event_id = ? ORDER BY created_at", (event["id"],)):
+        out.setdefault(a["team_id"], []).append(a["label"])
+    return out
+
+
+def _rows(db: DB, event: dict) -> list[dict]:
+    got = awards_by_team(db, event)
+    return [{"rank": r["rank"], "team_id": r["team"]["id"], "slug": r["team"]["slug"], "team": r["team"]["name"],
+             "project": r["team"]["project_name"] or r["team"]["name"], "tagline": r["team"]["tagline"] or "",
+             "public": bool(r["team"]["gallery_visible"]), "awards": got.get(r["team"]["id"], [])}
+            for r in ranking.order(db, event)]
+
+
+def final(db: DB, event: dict) -> dict:
+    rows = _rows(db, event)
+    podium = rows[:3]
+    return {"rows": rows, "podium": podium, "total": len(rows)}
+
+
+def stats(db: DB, event: dict) -> dict:
+    teams = db.value("SELECT COUNT(*) AS n FROM teams WHERE event_id = ? AND status = 'active'", (event["id"],), 0)
+    people = db.value("SELECT COUNT(*) AS n FROM team_members m JOIN teams t ON t.id = m.team_id WHERE t.event_id = ? AND t.status = 'active'",
+                      (event["id"],), 0)
+    submitted = db.value("SELECT COUNT(DISTINCT s.team_id) AS n FROM submissions s JOIN teams t ON t.id = s.team_id "
+                         "WHERE t.event_id = ? AND s.status = 'submitted'", (event["id"],), 0)
+    deadline = clock.to_utc(event.get("ends_at") or "", event.get("timezone") or "Asia/Kolkata")
+    return {"teams": teams, "people": people, "submitted": submitted,
+            "deadline": deadline.isoformat(timespec="seconds") if deadline else ""}
