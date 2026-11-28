@@ -1,6 +1,6 @@
 """The leaderboard (28 Nov): a countdown while the hackathon runs, then the final order with a podium, only once the
 organizer has published the judges' final decision. No ranking is ever shown before that: Arbiter's order is a recommendation
-the judges may change, so showing it early would mislead. The final order is the people's order, the same one the results use."""
+the judges may change, so showing it early would mislead. The final order is the judges' order, the same one the results use."""
 from __future__ import annotations
 
 import json

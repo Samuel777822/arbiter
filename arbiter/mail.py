@@ -11,8 +11,12 @@ from .db import DB, new_id, now
 BASE_URL_DEFAULT = "http://localhost:8800"
 
 
+PRODUCTION_URL = "https://arbiter.agentdaemon.xyz"     # 29 Nov: Arbiter's own address; every link in emails, QR codes and cards
+
+
 def base_url() -> str:
-    return os.getenv("ARBITER_BASE_URL", BASE_URL_DEFAULT).rstrip("/")
+    default = PRODUCTION_URL if os.getenv("APP_ENV") == "production" else BASE_URL_DEFAULT
+    return os.getenv("ARBITER_BASE_URL", default).rstrip("/")
 
 
 EVENT_WORDS = {"requests": "Brevo accepted it", "delivered": "Delivered to the inbox server", "opened": "Opened",

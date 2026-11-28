@@ -1,7 +1,7 @@
 """Walk every public page of a running Arbiter at a phone width and a desktop width, and report problems: pages that
 fail, links that go nowhere, anything wider than the screen, images that don't load, and errors in the browser console.
 
-    python tools/check_site.py https://arbiter-3jz4.onrender.com        (uses Microsoft Edge through Playwright)"""
+    python tools/check_site.py https://arbiter.agentdaemon.xyz        (uses Microsoft Edge through Playwright)"""
 from __future__ import annotations
 
 import sys

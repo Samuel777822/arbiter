@@ -249,6 +249,35 @@ def _corner(d, x, y, sx, sy, colour):
     d.polygon([(c[0], c[1] - 9), (c[0] + 9, c[1]), (c[0], c[1] + 9), (c[0] - 9, c[1])], fill=colour)
 
 
+def _tint(im: Image.Image, colour: str, strength: float = 1.0) -> Image.Image:
+    """A drawing or wordmark in one colour, keeping its shape (its alpha) and its line weight (its darkness)."""
+    im = im.convert("RGBA")
+    grey = im.convert("L")
+    alpha = Image.eval(im.getchannel("A"), lambda v: v)
+    ink = Image.eval(grey, lambda v: 255 - v)                       # dark lines count most
+    a = Image.composite(ink, Image.new("L", im.size, 0), alpha)
+    a = Image.eval(a, lambda v: min(255, round(v * 1.6 * strength)))
+    out = Image.new("RGBA", im.size, colour); out.putalpha(a)
+    return out
+
+
+def _wine_background(W: int, H: int) -> Image.Image:
+    """Wine red with a soft light from the top right, and the Arbiter emblem in gold on the right."""
+    base = Image.new("RGB", (W, H), "#4A111A")
+    glow = Image.radial_gradient("L").resize((round(W * 1.5), round(H * 1.7)))
+    glow = Image.eval(glow, lambda v: 255 - v)
+    light = Image.new("RGB", glow.size, "#93303F")
+    canvas = Image.new("RGB", glow.size, "#4A111A")
+    canvas = Image.composite(light, canvas, glow)
+    base.paste(canvas.crop((round(W * 0.15), round(H * 0.45), round(W * 0.15) + W, round(H * 0.45) + H)))
+    em = _image(str(ART / "emblem.webp"))
+    h = round(H * 0.66)
+    em = em.resize((round(em.width * h / em.height), h), Image.LANCZOS)
+    em = _tint(em, "#D9B56A", 0.62)
+    base.paste(em, (round(W * 0.75 - em.width / 2), round((H - h) / 2) - 20), em)
+    return base
+
+
 def _emblem_background(W: int, H: int) -> Image.Image:
     """Ivory paper with the Arbiter emblem standing on the right; the left stays calm for the words."""
     paper = Image.new("RGB", (W, H), CREAM)
@@ -266,9 +295,11 @@ def _default_certificate(*, name, team, project, event_name, org_name, date_text
     (the largest thing on the page), what they did, the award, then signatures, date and a verifiable ID with a QR code.
     The words sit in a left column with generous margins; the Arbiter emblem stands on the right."""
     W, H = 2000, 1414
-    im = _emblem_background(W, H)
+    # on wine: cream words, gold for the title, the frame and the ribbon
+    INK, INK2, MUTED, WINE, BRASS, PAPER, TAILS = "#FBF3EA", "#EADBCB", "#CDB7A4", "#C9A043", "#C9A043", "#3A0E15", "#8C6A1E"
+    im = _wine_background(W, H)
     d = ImageDraw.Draw(im)
-    # frame: a wine outer rule, a brass inner rule, brackets in the corners
+    # frame: a gold outer rule, a fine gold inner rule, brackets in the corners
     d.rectangle((40, 40, W - 40, H - 40), outline=WINE, width=6)
     d.rectangle((62, 62, W - 62, H - 62), outline=BRASS, width=2)
     for x, y, sx, sy in ((84, 84, 1, 1), (W - 84, 84, -1, 1), (84, H - 84, 1, -1), (W - 84, H - 84, -1, -1)):
@@ -358,11 +389,11 @@ def _default_certificate(*, name, team, project, event_name, org_name, date_text
         tw = sum(d.textlength(ch, font=af) for ch in text) + 6 * (len(text) - 1)
         bw, bh = tw + 110, af.size + 40
         box = (cx - bw / 2, y, cx + bw / 2, y + bh)
-        d.polygon([(box[0] - 26, y), (box[0], y + bh / 2), (box[0] - 26, y + bh)], fill="#4F1D20")   # ribbon tails
-        d.polygon([(box[2] + 26, y), (box[2], y + bh / 2), (box[2] + 26, y + bh)], fill="#4F1D20")
+        d.polygon([(box[0] - 26, y), (box[0], y + bh / 2), (box[0] - 26, y + bh)], fill=TAILS)   # ribbon tails
+        d.polygon([(box[2] + 26, y), (box[2], y + bh / 2), (box[2] + 26, y + bh)], fill=TAILS)
         d.rectangle(box, fill=WINE)
-        d.line((box[0] + 10, y + 8, box[2] - 10, y + 8), fill=BRASS, width=1)
-        d.line((box[0] + 10, y + bh - 8, box[2] - 10, y + bh - 8), fill=BRASS, width=1)
+        d.line((box[0] + 10, y + 8, box[2] - 10, y + 8), fill=PAPER, width=1)
+        d.line((box[0] + 10, y + bh - 8, box[2] - 10, y + bh - 8), fill=PAPER, width=1)
         _tracked(d, cx, y + (bh - af.size) / 2 - 4, text, af, PAPER, 6)
         y += bh
 
@@ -390,7 +421,7 @@ def _default_certificate(*, name, team, project, event_name, org_name, date_text
     _centered(d, right_x, sy, date_text, sf, INK)
     d.line((right_x - 170, sy + 50, right_x + 170, sy + 50), fill=INK2, width=2)
     _tracked(d, right_x, sy + 64, "DATE OF ISSUE", cap, MUTED, 4)
-    seal = mark("../static/art/seal.webp", 176)
+    seal = _tint(mark("../static/art/seal.webp", 176), "#D9B56A", 1.5)
     im.paste(seal, (round(cx - seal.width / 2), sy - 66), seal)
 
     # the footer: verification on the left, the makers on the right
@@ -401,8 +432,8 @@ def _default_certificate(*, name, team, project, event_name, org_name, date_text
     d.text((L + 104, fy + 14), "Certificate ID", font=small, fill=MUTED)
     d.text((L + 104, fy + 42), code, font=smallb, fill=INK)
     d.text((L + 104, fy + 74), "Scan or visit " + verify_url.split("://")[-1], font=small, fill=MUTED)
-    aw = mark("arbiter-word.png", 30)
-    tg = mark("techgates-word.png", 22)
+    aw = _tint(mark("arbiter-word.png", 30), INK, 1.6)
+    tg = _tint(mark("techgates-word.png", 22), INK, 1.6)
     bx = W - 150 - (aw.width + 56 + tg.width)
     by = H - 150
     im.paste(aw, (bx, by), aw)
