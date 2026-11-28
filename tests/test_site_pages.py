@@ -108,5 +108,5 @@ def test_arbiter_is_by_techgates_with_its_founders_and_readable_fonts(client):
     assert 'by <img class="tg-word"' in home and "arbiter-word-ink.svg" in home and "Plus+Jakarta+Sans" in home
     css = (ART.parent / "arbiter.css").read_text(encoding="utf-8")
     assert '--serif:"Plus Jakarta Sans"' in css and "h1{font-family:var(--display)" in css and "h3{font-family:var(--serif)" in css
-    assert "TechGatesDisplay.woff2" in home and "--accent:#4F52E3" in css and "arbiter-word-ink.svg" in page
+    assert "TechGatesDisplay.woff2" in home and "--accent:#7A1E2C" in css and "arbiter-word-ink.svg" in page
     assert "#7a2414" in (ART / "techgates-lockup.svg").read_text(encoding="utf-8")       # the logo in its ink colour, on cream

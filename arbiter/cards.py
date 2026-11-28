@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 KIT = Path(__file__).resolve().parent / "cardkit"
 ART = Path(__file__).resolve().parent / "static" / "art"
-CREAM, PAPER, INK, INK2, MUTED, WINE, BRASS = "#F4EAE2", "#FCF8F3", "#1E1917", "#4A3F3A", "#7D6E66", "#6E2B2E", "#A8823F"
+CREAM, PAPER, INK, INK2, MUTED, WINE, BRASS = "#F6F0E6", "#FCF9F4", "#16181D", "#3B3F47", "#767B85", "#7A1E2C", "#B8913A"
 
 
 @lru_cache(maxsize=64)
@@ -249,30 +249,24 @@ def _corner(d, x, y, sx, sy, colour):
     d.polygon([(c[0], c[1] - 9), (c[0] + 9, c[1]), (c[0], c[1] + 9), (c[0] - 9, c[1])], fill=colour)
 
 
-def _angel_background(W: int, H: int) -> Image.Image:
-    """The carved angel and the sea, faded into the paper, on the right; the left stays calm for the words."""
-    relief = _image(str(ART / "arbiter-relief.webp")).convert("RGB")
-    scale = H / relief.height
-    rw = round(relief.width * scale)
-    big = relief.resize((rw, H), Image.LANCZOS)
-    big = big.crop((rw - W, 0, rw, H))                                    # keep the angel's side
+def _emblem_background(W: int, H: int) -> Image.Image:
+    """Ivory paper with the Arbiter emblem standing on the right; the left stays calm for the words."""
     paper = Image.new("RGB", (W, H), CREAM)
-    faded = Image.blend(paper, big, 0.72)
-    # a soft wash over the text column so every word reads cleanly
-    mask = Image.new("L", (W, H), 0)
-    md = ImageDraw.Draw(mask)
-    for x in range(W):
-        t = 1.0 if x < 980 else max(0.0, 1 - (x - 980) / 260)
-        md.line((x, 0, x, H), fill=round(170 * t))
-    return Image.composite(paper, faded, mask)
+    em = _image(str(ART / "emblem.webp"))
+    h = round(H * 0.66)
+    em = em.resize((round(em.width * h / em.height), h), Image.LANCZOS)
+    alpha = em.getchannel("A").point(lambda v: round(v * 0.82))
+    em.putalpha(alpha)
+    paper.paste(em, (round(W * 0.75 - em.width / 2), round((H - h) / 2) - 20), em)
+    return paper
 
 
 def _default_certificate(*, name, team, project, event_name, org_name, date_text, award, code, verify_url, complimentary=False) -> Image.Image:
     """Arbiter's certificate, laid out the way formal certificates are: issuer, title, "this is to certify that", the name
     (the largest thing on the page), what they did, the award, then signatures, date and a verifiable ID with a QR code.
-    The words sit in a left column with generous margins; the carved angel stands on the right."""
+    The words sit in a left column with generous margins; the Arbiter emblem stands on the right."""
     W, H = 2000, 1414
-    im = _angel_background(W, H)
+    im = _emblem_background(W, H)
     d = ImageDraw.Draw(im)
     # frame: a wine outer rule, a brass inner rule, brackets in the corners
     d.rectangle((40, 40, W - 40, H - 40), outline=WINE, width=6)
