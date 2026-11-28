@@ -39,13 +39,23 @@ def register(app):
         cards = sorted((card(g.db, event, t) for t in teams), key=lambda c: (not c["awards"], c["name"].lower()))
         return render_template("public/gallery.html", event=event, cards=cards)
 
+    def visible_project(slug, team_slug):
+        """A team's page is public once the team turns it on (28 Nov: from the moment it is set up, not only after the results);
+        its own members can always see it."""
+        user = auth.load_user()
+        event = g.db.one("SELECT e.*, o.name AS org_name, o.slug AS org_slug FROM events e JOIN organizations o ON o.id = e.org_id "
+                         "WHERE e.slug = ? AND o.status != 'suspended'", (slug,))
+        if not event or event["status"] not in ("ready", "live", "judging", "results", "closed"):
+            abort(404)
+        t = g.db.one("SELECT * FROM teams WHERE event_id = ? AND slug = ? AND status = 'active'", (event["id"], team_slug))
+        member = bool(t and user and g.db.one("SELECT 1 AS x FROM team_members WHERE team_id = ? AND user_id = ?", (t["id"], user["id"])))
+        if not t or not (t["gallery_visible"] or member):
+            abort(404)
+        return event, t, member
+
     @app.get("/p/<slug>/<team_slug>")
     def project_page(slug, team_slug):
-        auth.load_user()
-        event = public_event(g.db, slug)
-        t = g.db.one("SELECT * FROM teams WHERE event_id = ? AND slug = ? AND gallery_visible = 1", (event["id"], team_slug))
-        if not t:
-            abort(404)
+        event, t, member = visible_project(slug, team_slug)
         public_answers = []
         for f in g.db.all("SELECT f.*, p.position AS ppos FROM form_fields f JOIN phases p ON p.id = f.phase_id WHERE f.event_id = ? "
                           "AND f.public = 1 AND f.type IN ('long_text', 'short_text', 'chips', 'video_url', 'url') ORDER BY p.position, f.position",
@@ -57,14 +67,15 @@ def register(app):
                     value = ", ".join(json.loads(value))
                 public_answers.append({"label": f["label"], "value": value, "type": f["type"]})
         members = [{"name": m["name"] or m["email"].split("@")[0], "github": m["github_username"]} for m in tm.members(g.db, t["id"])]
-        return render_template("public/project.html", event=event, c=card(g.db, event, t), members=members, answers=public_answers)
+        return render_template("public/project.html", event=event, c=card(g.db, event, t), members=members, answers=public_answers,
+                               member=member, final=event["status"] in PUBLIC_STATUSES)
 
     @app.get("/g/<slug>/shot/<team_id>.png")
     def gallery_shot(slug, team_id):
-        event = public_event(g.db, slug)
-        t = g.db.one("SELECT * FROM teams WHERE id = ? AND event_id = ? AND gallery_visible = 1", (team_id, event["id"]))
-        if not t:
+        t0 = g.db.one("SELECT slug FROM teams WHERE id = ?", (team_id,))
+        if not t0:
             abort(404)
+        event, t, _member = visible_project(slug, t0["slug"])
         key = (engine.get_facts(g.db, t["id"], "browser").get("screens") or {}).get("desktop")
         data = files.get(g.db, key)
         if data is None:

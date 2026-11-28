@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Certificates · {{ event.name }}{% endblock %}
+{% block subtitle %}{{ org.name }}{% endblock %}
+{% block nav %}{% include "org/_event_nav.html" %}{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">{{ event.name }}</div>
+  <h1>Certificates and feedback</h1>
+  <p class="lede">What every team gets after you publish the results. Use your own certificate design, or Arbiter's.</p>
+</div>
+
+<section class="panel">
+  <div class="step-n">1</div>
+  <h2>Your certificate design</h2>
+  <p class="hint">Upload your certificate as an image (PNG or JPG, A4 landscape works best), with the space for the name left empty.
+    Arbiter writes each person's name, their team and any award on it, plus a small code and QR so anyone can check it is genuine.</p>
+  <form method="post" enctype="multipart/form-data" class="upload-row">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="upload">
+    <input type="file" name="template" accept=".png,.jpg,.jpeg,.webp" required>
+    <button class="btn" type="submit">{{ 'Replace the design' if cert.template_key else 'Upload the design' }}</button>
+    {% if cert.template_key %}<button class="btn link" name="do" value="remove" type="submit" formnovalidate>Use Arbiter's design instead</button>{% endif %}
+  </form>
+  {% if not cert.template_key %}<p class="small muted" style="margin:10px 0 0">No design uploaded: certificates use Arbiter's design, shown below.</p>{% endif %}
+</section>
+
+<section class="panel">
+  <div class="step-n">2</div>
+  <h2>{{ 'Place the name' if cert.template_key else 'The certificate' }}</h2>
+  {% if cert.template_key %}<p class="hint">Click on the design where each person's name should be centred. Then adjust the size and colour and save.</p>{% endif %}
+  <div class="cert-preview{{ ' placeable' if cert.template_key }}" id="cert-preview">
+    <img src="/org/{{ org.slug }}/e/{{ event.slug }}/certificates/preview.png?t={{ (cert.name_x or 0) ~ (cert.name_y or 0) ~ (cert.name_size or 0) ~ (cert.colour or '') ~ (cert.font or '') ~ (cert.show_team ~ cert.show_award) ~ (cert.template_key or '') }}" alt="A sample certificate">
+    {% if cert.template_key %}<span class="cert-pin" id="cert-pin" style="left:{{ cert.name_x or 50 }}%; top:{{ cert.name_y or 50 }}%"></span>{% endif %}
+  </div>
+  {% if cert.template_key %}
+  <form method="post" class="cert-layout">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="layout">
+    <input type="hidden" name="name_x" id="name_x" value="{{ cert.name_x or 50 }}"><input type="hidden" name="name_y" id="name_y" value="{{ cert.name_y or 50 }}">
+    <div class="field"><label for="name_size">Name size</label><input type="range" id="name_size" name="name_size" min="1.5" max="12" step="0.5" value="{{ cert.name_size or 5 }}"></div>
+    <div class="field"><label for="colour">Colour</label><input type="color" id="colour" name="colour" value="{{ cert.colour or '#1E1917' }}"></div>
+    <div class="field"><label for="font">Lettering</label><select id="font" name="font"><option value="book" {{ 'selected' if cert.font != 'display' }}>Classic serif</option>
+      <option value="display" {{ 'selected' if cert.font == 'display' }}>Brush (Arbiter's titles)</option></select></div>
+    <label class="check"><input type="checkbox" name="show_team" value="1" {{ 'checked' if cert.show_team is not defined or cert.show_team }}> Add the team and project under the name</label>
+    <label class="check"><input type="checkbox" name="show_award" value="1" {{ 'checked' if cert.show_award is not defined or cert.show_award }}> Add the award for winners</label>
+    <button class="btn" type="submit">Save and preview</button>
+  </form>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <div class="step-n">3</div>
+  <h2>Turn them on</h2>
+  <div class="toggle-row">
+    <div><b>Certificates</b><p class="hint">Every team member downloads their own, in their name, once the results are published.</p></div>
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="turn">
+      <input type="hidden" name="enabled" value="{{ '0' if cert.enabled else '1' }}">
+      <button class="btn {{ 'quiet' if cert.enabled }}" type="submit">{{ 'On · turn off' if cert.enabled else 'Turn on' }}</button></form>
+  </div>
+  <div class="toggle-row">
+    <div><b>Feedback for every team</b><p class="hint">What worked and what to improve, written by Arbiter from each team's code and app. Each team sees only its own. Never scores or judges' notes.</p></div>
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="feedback">
+      <input type="hidden" name="enabled" value="{{ '0' if feedback.enabled else '1' }}">
+      <button class="btn {{ 'quiet' if feedback.enabled }}" type="submit">{{ 'On · turn off' if feedback.enabled else 'Turn on' }}</button></form>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var box = document.getElementById("cert-preview"), pin = document.getElementById("cert-pin");
+  if (!box || !pin) return;
+  box.addEventListener("click", function (e) {
+    var r = box.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width * 100), y = ((e.clientY - r.top) / r.height * 100);
+    pin.style.left = x + "%"; pin.style.top = y + "%";
+    document.getElementById("name_x").value = x.toFixed(1); document.getElementById("name_y").value = y.toFixed(1);
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Team · {{ team.name }}{% endblock %}
+{% block subtitle %}{{ event.name }}{% endblock %}
+{% block nav %}{% include "team/_nav.html" %}{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">{{ team.name }} · {{ event.name }}</div>
+  <h1>Your team</h1>
+  <p class="lede">Teams of {{ event.team_min }} to {{ event.team_max }}. Send your teammates the link below; they sign in and join.</p>
+</div>
+<div class="panel">
+  <h2>Your team</h2>
+  {% for m in members %}<div style="padding:8px 0; border-top:1px solid var(--hair)"><b>{{ m.name or m.email }}</b>{% if m.role == 'lead' %} <span class="pill ok">Lead</span>{% endif %}
+    <br><span class="small muted">{{ m.email }}{% if m.github_username %} · @{{ m.github_username }}{% endif %}</span></div>{% endfor %}
+  {% if members|length < event.team_max %}
+  <p class="hint" style="margin-top:16px">Send your teammates this link. They sign in and join your team:</p>
+  <p style="font-family:var(--mono); font-size:26px; letter-spacing:.2em; margin:0">{{ team.invite_code }}</p>
+  <p class="small muted" style="word-break:break-all">{{ join_link }}</p>
+  <button class="btn quiet" type="button" data-t="Join our team {{ team.name }} for {{ event.name }} on Arbiter: {{ join_link }} (team code {{ team.invite_code }})"
+    onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>{this.textContent='Copied ✓'})">Copy the invitation</button>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Project · {{ team.name }}{% endblock %}
+{% block subtitle %}{{ event.name }}{% endblock %}
+{% block nav %}{% include "team/_nav.html" %}{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">{{ team.name }} · {{ event.name }}</div>
+  <h1>Your project</h1>
+  <p class="lede">Name it, say what it does, and add its GitHub repository and live link. We check the links as soon as you save.</p>
+</div>
+<div class="grid2 project-grid">
+<form method="post" action="/e/{{ event.slug }}/team" class="panel" id="project">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>Your project</h2>
+  <p class="hint">The judges and Arbiter read this. You can change it until the deadline.</p>
+  <div class="field"><label for="pn">Project name</label><input id="pn" name="project_name" type="text" maxlength="80" value="{{ team.project_name }}"></div>
+  <div class="field"><label for="tl">One line about it</label><input id="tl" name="tagline" type="text" maxlength="80" value="{{ team.tagline }}"><small>Max 80 characters.</small></div>
+  {% if problems %}<div class="field"><label for="ps">Problem statement</label><select id="ps" name="problem_statement_id"><option value="">Choose one</option>
+    {% for p in problems %}<option value="{{ p.id }}" {{ 'selected' if team.problem_statement_id == p.id }}>{{ p.code }} · {{ p.title }}</option>{% endfor %}</select></div>{% endif %}
+  {% if tracks %}<div class="field"><label for="tr">Track</label><select id="tr" name="track_id"><option value="">Choose one</option>
+    {% for t in tracks %}<option value="{{ t.id }}" {{ 'selected' if team.track_id == t.id }}>{{ t.name }}</option>{% endfor %}</select></div>{% endif %}
+  {% if event.hackathon_type in ('open', 'sponsor_challenges') or not problems %}
+  <div class="field"><label for="idea">What are you building? (your own words)</label><textarea id="idea" name="own_idea" maxlength="2000">{{ team.own_idea }}</textarea></div>{% endif %}
+  <div class="field{{ ' has-error' if errors.repo_url }}"><label for="repo">GitHub repository</label><input id="repo" name="repo_url" type="text" inputmode="url" autocapitalize="off" value="{{ draft.repo_url if 'repo_url' in draft else team.repo_url }}" placeholder="https://github.com/your-team/project">
+    {% if errors.repo_url %}<small class="err">{{ errors.repo_url }}</small>{% endif %}
+    <small>{% if event.repo_visibility == 'public' %}Must be public. {% endif %}Arbiter reads it to judge your work; it never changes it.</small></div>
+  <div class="field{{ ' has-error' if errors.live_url }}"><label for="live">Live link (if deployed)</label><input id="live" name="live_url" type="text" inputmode="url" autocapitalize="off" value="{{ draft.live_url if 'live_url' in draft else team.live_url }}" placeholder="https://">
+    {% if errors.live_url %}<small class="err">{{ errors.live_url }}</small>{% endif %}</div>
+  <div class="field{{ ' has-error' if errors.github_username }}"><label for="gh">Your GitHub username</label><input id="gh" name="github_username" type="text" maxlength="39" value="{{ draft.github_username if 'github_username' in draft else (me_member.github_username if me_member else '') }}">
+    {% if errors.github_username %}<small class="err">{{ errors.github_username }}</small>{% endif %}</div>
+  {% if event.status in ('ready', 'live') %}<button class="btn" type="submit">Save</button>{% endif %}
+</form>
+<aside class="panel link-check" id="links">
+  <h3>Link check</h3>
+  <p class="hint">What Arbiter and the judges will be able to open.</p>
+  {% set rc, lc = check.repo or {}, check.live or {} %}
+  <div class="lc-row {{ 'ok' if rc.ok else ('bad' if rc.ok == false else 'wait') }}"><span class="lc-ic">{{ '✓' if rc.ok else ('!' if rc.ok == false else '·') }}</span>
+    <div><b>GitHub repository</b><p>{{ rc.text or ('Add it on the left, then save.' if not team.repo_url else 'Not checked yet.') }}</p></div></div>
+  <div class="lc-row {{ 'ok' if lc.ok else ('bad' if lc.ok == false else 'wait') }}"><span class="lc-ic">{{ '✓' if lc.ok else ('!' if lc.ok == false else '·') }}</span>
+    <div><b>Live site</b><p>{{ lc.text or ('Optional. Add it if your project is deployed.' if not team.live_url else 'Not checked yet.') }}</p></div></div>
+  {% if team.repo_url or team.live_url %}
+  <form method="post" action="/e/{{ event.slug }}/team/check"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn quiet" type="submit">Check again</button></form>{% endif %}
+  {% if check.at %}<p class="small muted" style="margin:10px 0 0">Last checked {{ check.at[:16].replace('T', ' ') }} UTC</p>{% endif %}
+</aside>
+</div>
+{% endblock %}

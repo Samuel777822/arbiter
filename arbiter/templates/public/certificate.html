@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block layout %}site{% endblock %}
+{% block title %}Certificate check · Arbiter{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">Certificate check</div>
+  {% if c %}
+  <h1>This certificate is genuine.</h1>
+  <div class="panel cert-check">
+    <div class="cc-row"><span>Given to</span><b>{{ c.name }}</b></div>
+    <div class="cc-row"><span>For</span><b>{{ c.award or 'Taking part' }}</b></div>
+    <div class="cc-row"><span>Hackathon</span><b>{{ c.event_name }}</b></div>
+    <div class="cc-row"><span>Organized by</span><b>{{ c.org_name }}</b></div>
+    <div class="cc-row"><span>Team</span><b>{{ c.team_name }}{% if c.project_name and c.project_name != c.team_name %} · {{ c.project_name }}{% endif %}</b></div>
+    <div class="cc-row"><span>Code</span><b class="code-inline">{{ c.code }}</b></div>
+    <div class="cc-row"><span>Issued</span><b>{{ c.created_at[:10] }}</b></div>
+  </div>
+  {% else %}
+  <h1>We couldn't find this certificate.</h1>
+  <p class="lede">Check the code on the certificate (it looks like ARB-XXXX-XXXX). If it still isn't found, the certificate wasn't issued by Arbiter.</p>
+  {% endif %}
+</div>
+{% endblock %}

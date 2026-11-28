@@ -6,9 +6,9 @@ import csv
 import io
 import json
 
-from flask import Response, abort, flash, g, redirect, render_template, request
+from flask import Response, abort, flash, g, redirect, render_template, request, send_file
 
-from .. import engine, mail, people, ranking, reports, teams as tm
+from .. import cards, engine, files, mail, people, ranking, reports, student, teams as tm
 from ..auth import login_required
 from ..db import new_id, now
 
@@ -187,6 +187,95 @@ def register(app):
         else:
             flash("Saved.")
         return redirect(f"/org/{slug}/e/{event_slug}/results")
+
+    # ---------------------------------------------------------------- certificates and feedback for teams (28 Nov)
+    TEMPLATE_TYPES = {"image/png", "image/jpeg", "image/webp"}
+
+    def save_settings(event, key, value):
+        conf = student.settings(event)
+        conf[key] = value
+        g.db.update("events", {"id": event["id"]}, {"settings": json.dumps(conf), "updated_at": now()})
+
+    @app.get("/org/<slug>/e/<event_slug>/certificates")
+    @login_required
+    def org_certificates(slug, event_slug):
+        org, event = mine(slug, event_slug)
+        conf = student.settings(event)
+        return render_template("org/certificates.html", org=org, event=event, tab="certificates", cert=conf.get("cert") or {},
+                               feedback=conf.get("feedback") or {})
+
+    @app.post("/org/<slug>/e/<event_slug>/certificates")
+    @login_required
+    def org_certificates_save(slug, event_slug):
+        org, event = mine(slug, event_slug)
+        conf = student.settings(event)
+        cert = dict(conf.get("cert") or {})
+        do = request.form.get("do", "")
+        if do == "upload":
+            upload = request.files.get("template")
+            data = upload.read(8 * 1024 * 1024 + 1) if upload else b""
+            problem = ""
+            if not data:
+                problem = "Choose your certificate design first (PNG or JPG)."
+            elif len(data) > 8 * 1024 * 1024:
+                problem = "The design can be at most 8 MB."
+            else:
+                from PIL import Image
+                try:
+                    im = Image.open(io.BytesIO(data))
+                    im.verify()
+                    im = Image.open(io.BytesIO(data)).convert("RGB")
+                except Exception:
+                    problem = "That file isn't an image we can read. Upload a PNG or JPG."
+                else:
+                    if im.width < 800 or im.width > 8000 or im.height > 8000:
+                        problem = "Use an image between 800 and 8,000 pixels wide (A4 at 150-300 dpi is ideal)."
+            if problem:
+                flash(problem)
+                return redirect(f"/org/{slug}/e/{event_slug}/certificates")
+            buf = io.BytesIO()
+            im.save(buf, "PNG", optimize=True)                  # re-drawn by us: nothing but pixels is kept
+            key = f"{event['id']}/certificate-template.png"
+            files.put(g.db, key, buf.getvalue(), "image/png")
+            cert.update(template_key=key, name_x=cert.get("name_x", 50), name_y=cert.get("name_y", 50), name_size=cert.get("name_size", 5))
+            flash("Your design is uploaded. Click on it where each person's name should go.")
+        elif do == "remove":
+            cert.pop("template_key", None)
+            flash("Your design is removed. Certificates use Arbiter's design.")
+        elif do == "layout":
+            def num(k, lo, hi, default):
+                try:
+                    return max(lo, min(hi, float(request.form.get(k, default))))
+                except ValueError:
+                    return default
+            colour = request.form.get("colour", "#1E1917")
+            cert.update(name_x=num("name_x", 0, 100, 50), name_y=num("name_y", 0, 100, 50), name_size=num("name_size", 1.5, 12, 5),
+                        colour=colour if len(colour) == 7 and colour.startswith("#") else "#1E1917",
+                        font="display" if request.form.get("font") == "display" else "book",
+                        show_team=request.form.get("show_team") == "1", show_award=request.form.get("show_award") == "1")
+            flash("Saved. The preview shows a sample name in place.")
+        elif do == "turn":
+            cert["enabled"] = request.form.get("enabled") == "1"
+            flash("Every team member can download their certificate after the results." if cert["enabled"] else "Certificates are off.")
+        elif do == "feedback":
+            save_settings(event, "feedback", {"enabled": request.form.get("enabled") == "1"})
+            flash("Each team will see its feedback after the results." if request.form.get("enabled") == "1" else "Feedback is off.")
+            return redirect(f"/org/{slug}/e/{event_slug}/certificates")
+        save_settings(event, "cert", cert)
+        g.db.audit("certificates_" + (do or "save"), g.user["email"], org_id=org["id"], event_id=event["id"])
+        return redirect(f"/org/{slug}/e/{event_slug}/certificates")
+
+    @app.get("/org/<slug>/e/<event_slug>/certificates/preview.png")
+    @login_required
+    def org_certificate_preview(slug, event_slug):
+        org, event = mine(slug, event_slug)
+        conf = student.settings(event).get("cert") or {}
+        template = files.get(g.db, conf.get("template_key")) if conf.get("template_key") else None
+        im = cards.certificate(name="Asha Rao", team="Team Lumen", project="FarmAssist", event_name=event["name"], org_name=org["name"],
+                               date_text="the last day of your hackathon", award="Winner · 1st place", code="ARB-SAMP-LE00",
+                               verify_url=f"{mail.base_url()}/c/ARB-SAMP-LE00", template=template, layout=conf)
+        im.thumbnail((1400, 1400))
+        return send_file(io.BytesIO(cards.png(im)), mimetype="image/png", max_age=0)
 
     @app.get("/org/<slug>/e/<event_slug>/export.csv")
     @login_required

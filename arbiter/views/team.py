@@ -5,7 +5,7 @@ import io
 
 from flask import abort, flash, g, redirect, render_template, request, send_file, session
 
-from .. import auth, events as ev, files, mail, payments, teams as tm
+from .. import auth, cards, events as ev, files, linkcheck, mail, payments, student, teams as tm
 from ..auth import login_required
 
 
@@ -65,18 +65,121 @@ def register(app):
         event, team = my(slug)
         if not team:
             return redirect(f"/e/{slug}/join")
-        phases = g.db.all("SELECT * FROM phases WHERE event_id = ? ORDER BY position", (event["id"],))
-        subs = {s["phase_id"]: s for s in g.db.all("SELECT * FROM submissions WHERE team_id = ?", (team["id"],))}
-        rounds = [{**p, "state": tm.round_state(event, p), "sub": subs.get(p["id"])} for p in phases]
-        draft, errors = session.pop("profile_draft", {}), session.pop("profile_errors", {})
+        members, rnds = tm.members(g.db, team["id"]), student.rounds(g.db, event, team)
         last_payment = g.db.one("SELECT * FROM payments WHERE team_id = ? ORDER BY created_at DESC LIMIT 1", (team["id"],))
-        return render_template("team/home.html", event=event, team=team, members=tm.members(g.db, team["id"]), rounds=rounds,
-                               draft=draft, errors=errors, pay_online=payments.enabled(), last_payment=last_payment,
-                               payment_result=request.args.get("payment", ""), join_link=f"{mail.base_url()}/e/{slug}/join?team={team['invite_code']}",
+        return render_template("team/home.html", event=event, team=team, members=members, rounds=rnds, tab="overview",
+                               j=student.journey(event, team, members, rnds, linkcheck.last(g.db, team)),
+                               pay_online=payments.enabled(), last_payment=last_payment, payment_result=request.args.get("payment", ""),
+                               news=g.db.all("SELECT * FROM announcements WHERE event_id = ? ORDER BY created_at DESC LIMIT 5", (event["id"],)))
+
+    def team_or_join(slug):
+        event, team = my(slug)
+        if not team:
+            abort(404)
+        return event, team
+
+    @app.get("/e/<slug>/team/project")
+    @login_required
+    def team_project(slug):
+        event, team = team_or_join(slug)
+        draft, errors = session.pop("profile_draft", {}), session.pop("profile_errors", {})
+        return render_template("team/project.html", event=event, team=team, tab="project", draft=draft, errors=errors,
+                               check=linkcheck.last(g.db, team),
                                tracks=g.db.all("SELECT * FROM tracks WHERE event_id = ? ORDER BY position", (event["id"],)),
                                problems=g.db.all("SELECT * FROM problem_statements WHERE event_id = ? ORDER BY position", (event["id"],)),
-                               news=g.db.all("SELECT * FROM announcements WHERE event_id = ? ORDER BY created_at DESC LIMIT 5", (event["id"],)),
                                me_member=g.db.one("SELECT * FROM team_members WHERE team_id = ? AND user_id = ?", (team["id"], g.user["id"])))
+
+    @app.post("/e/<slug>/team/check")
+    @login_required
+    def team_check(slug):
+        event, team = team_or_join(slug)
+        linkcheck.check_team(g.db, team)
+        return redirect(f"/e/{slug}/team/project#links")
+
+    @app.get("/e/<slug>/team/members")
+    @login_required
+    def team_members(slug):
+        event, team = team_or_join(slug)
+        return render_template("team/members.html", event=event, team=team, tab="members", members=tm.members(g.db, team["id"]),
+                               join_link=f"{mail.base_url()}/e/{slug}/join?team={team['invite_code']}")
+
+    def project_url(event, team):
+        return f"{mail.base_url()}/p/{event['slug']}/{team['slug']}"
+
+    @app.get("/e/<slug>/team/share")
+    @login_required
+    def team_share(slug):
+        event, team = team_or_join(slug)
+        return render_template("team/share.html", event=event, team=team, tab="share", url=project_url(event, team),
+                               awards=student.awards(g.db, event, team))
+
+    @app.post("/e/<slug>/team/public")
+    @login_required
+    def team_public(slug):
+        event, team = team_or_join(slug)
+        public = 1 if request.form.get("public") == "1" else 0
+        g.db.update("teams", {"id": team["id"]}, {"gallery_visible": public})
+        flash("Your project page is public: anyone with the link or the QR code can open it." if public
+              else "Your project page is private again. Only your team can open it.")
+        return redirect(f"/e/{slug}/team/share")
+
+    @app.get("/e/<slug>/team/card.png")
+    @login_required
+    def team_card(slug):
+        event, team = team_or_join(slug)
+        names = [m["name"] or m["email"].split("@")[0] for m in tm.members(g.db, team["id"])]
+        award = (student.awards(g.db, event, team) or [""])[0] if event["status"] in student.AFTER else ""
+        data = cards.share_card(event_name=event["name"], project=team.get("project_name") or "", tagline=team.get("tagline") or "",
+                                team=team["name"], members=names, url=project_url(event, team), award=award)
+        return send_file(io.BytesIO(data), mimetype="image/png", as_attachment=request.args.get("download") == "1",
+                         download_name=f"{team['slug']}-arbiter-card.png", max_age=0)
+
+    @app.get("/e/<slug>/team/results")
+    @login_required
+    def team_results(slug):
+        event, team = team_or_join(slug)
+        conf = student.settings(event)
+        after = event["status"] in student.AFTER
+        return render_template("team/results.html", event=event, team=team, tab="results", after=after,
+                               awards=student.awards(g.db, event, team) if after else [],
+                               feedback=student.feedback(g.db, team) if after and (conf.get("feedback") or {}).get("enabled") else None,
+                               certificates=after and (conf.get("cert") or {}).get("enabled", False),
+                               feedback_on=(conf.get("feedback") or {}).get("enabled", False), certs_on=(conf.get("cert") or {}).get("enabled", False))
+
+    @app.get("/e/<slug>/team/certificate.<kind>")
+    @login_required
+    def team_certificate(slug, kind):
+        event, team = team_or_join(slug)
+        if kind not in ("png", "pdf") or event["status"] not in student.AFTER or not (student.settings(event).get("cert") or {}).get("enabled"):
+            abort(404)
+        return certificate_file(event, team, g.user, kind)
+
+    def certificate_file(event, team, user, kind):
+        conf = student.settings(event).get("cert") or {}
+        row = student.certificate_for(g.db, event, team, user)
+        org = g.db.one("SELECT name FROM organizations WHERE id = ?", (event["org_id"],))
+        template = files.get(g.db, conf.get("template_key")) if conf.get("template_key") else None
+        from datetime import datetime
+        try:
+            d = datetime.strptime((event.get("ends_at") or "")[:10], "%Y-%m-%d")
+            date_text = f"{d.day} {d:%B %Y}"
+        except ValueError:
+            date_text = (event.get("ends_at") or "")[:10]
+        im = cards.certificate(name=row["name"], team=team["name"], project=team.get("project_name") or "", event_name=event["name"],
+                               org_name=(org or {}).get("name", ""), date_text=date_text, award=row["award"], code=row["code"],
+                               verify_url=f"{mail.base_url()}/c/{row['code']}", template=template, layout=conf)
+        data = cards.pdf(im) if kind == "pdf" else cards.png(im)
+        return send_file(io.BytesIO(data), mimetype="application/pdf" if kind == "pdf" else "image/png", as_attachment=True,
+                         download_name=f"certificate-{row['code']}.{kind}", max_age=0)
+
+    @app.get("/c/<code>")
+    def certificate_check(code):
+        """Anyone can check a certificate: its code shows who it was given to, for which hackathon, and when."""
+        auth.load_user()
+        row = g.db.one("SELECT c.*, e.name AS event_name, e.slug, e.ends_at, o.name AS org_name, t.name AS team_name, t.project_name "
+                       "FROM certificates c JOIN events e ON e.id = c.event_id JOIN organizations o ON o.id = e.org_id "
+                       "JOIN teams t ON t.id = c.team_id WHERE c.code = ?", ((code or "").strip().upper()[:20],))
+        return render_template("public/certificate.html", c=row, code=code), (200 if row else 404)
 
     @app.post("/e/<slug>/team")
     @login_required
@@ -86,16 +189,20 @@ def register(app):
             abort(404)
         if event["status"] not in tm.OPEN_STATUSES:
             abort(403, "This hackathon is closed; the project page can no longer change.")
+        before = dict(team)
         problems = tm.save_profile(g.db, event, team, request.form, g.user["id"])
+        fresh = g.db.one("SELECT * FROM teams WHERE id = ?", (team["id"],))
+        if (fresh["repo_url"], fresh["live_url"]) != (before["repo_url"], before["live_url"]) or not linkcheck.last(g.db, fresh):
+            linkcheck.check_team(g.db, fresh)                     # 28 Nov: tell the team at once if a link doesn't work
         if problems:
             # keep what they typed, and say which box is wrong, right next to it (27 Nov)
             session["profile_draft"] = {k: request.form.get(k, "")[:500] for k in ("repo_url", "live_url", "github_username")}
             session["profile_errors"] = {("repo_url" if p.startswith("The repository") else "live_url" if p.startswith("The live link")
                                           else "github_username"): p for p in problems}
             flash("Saved, except for the box marked below.")
-            return redirect(f"/e/{slug}/team#project")
+            return redirect(f"/e/{slug}/team/project")
         flash("Saved.")
-        return redirect(f"/e/{slug}/team")
+        return redirect(f"/e/{slug}/team/project")
 
     @app.get("/e/<slug>/team/round/<phase_id>")
     @login_required

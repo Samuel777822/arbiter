@@ -51,6 +51,12 @@ PLACES = {
     "team_join_page": ("wing", "team", "The hackathon", "/e/{slug}"),
     "team_home": ("emblem", "team", "The hackathon", "/e/{slug}"),
     "team_round": ("wing", "team", "Your team", "/e/{slug}/team"),
+    "team_project": ("wing", "team", "Overview", "/e/{slug}/team"),
+    "team_members": ("seal", "team", "Overview", "/e/{slug}/team"),
+    "team_share": ("emblem", "team", "Overview", "/e/{slug}/team"),
+    "team_results": ("emblem", "team", "Overview", "/e/{slug}/team"),
+    "certificate_check": ("arbiter", "public", None, None),
+    "org_certificates": ("seal", "organizer", "Results", "/org/{slug}/e/{event_slug}/results"),
     "gallery": ("arbiter", "public", None, None),
     "project_page": ("seal", "public", "All projects", "/g/{slug}"),
     "progress_page": ("seal", None, "Home", "/home"),          # the page passes its own back link and label (it serves three roles)

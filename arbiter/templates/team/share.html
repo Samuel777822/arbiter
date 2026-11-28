@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Share · {{ team.name }}{% endblock %}
+{% block subtitle %}{{ event.name }}{% endblock %}
+{% block nav %}{% include "team/_nav.html" %}{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">{{ team.name }} · {{ event.name }}</div>
+  <h1>Share your project</h1>
+  <p class="lede">Your project card and a page of your own. Post the card on WhatsApp, LinkedIn or Instagram; its QR code opens your project page.</p>
+</div>
+{% if not team.project_name %}
+<div class="panel empty"><h3>Name your project first</h3><p>Your card shows your project's name and one line about it.</p>
+  <a class="btn" href="/e/{{ event.slug }}/team/project">Add your project →</a></div>
+{% else %}
+<div class="share-grid">
+  <section class="panel share-card">
+    <img src="/e/{{ event.slug }}/team/card.png?v={{ (team.project_name ~ team.tagline ~ team.gallery_visible ~ awards|join)|length }}" alt="Your project card" width="1080" height="1350">
+    <div class="share-actions">
+      <a class="btn" href="/e/{{ event.slug }}/team/card.png?download=1">Download the card</a>
+      <span class="small muted">1080 × 1350, made for phones and posts.</span>
+    </div>
+  </section>
+  <aside>
+    <section class="panel">
+      <div class="step-n">1</div>
+      <h3>Turn on your project page</h3>
+      <p class="hint">The QR code opens this page. It shows only what your team entered: the name, one line, the team, your links and what you chose to share. Never your code, scores or contact details.</p>
+      {% if team.gallery_visible %}
+      <p class="pp-state on">✓ Your page is public.</p>
+      <form method="post" action="/e/{{ event.slug }}/team/public"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="public" value="0">
+        <button class="btn link" type="submit">Make it private again</button></form>
+      {% else %}
+      <p class="pp-state">Private: only your team can open it. Turn it on before you share the card.</p>
+      <form method="post" action="/e/{{ event.slug }}/team/public"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="public" value="1">
+        <button class="btn" type="submit">Make our page public</button></form>
+      {% endif %}
+    </section>
+    <section class="panel">
+      <div class="step-n">2</div>
+      <h3>Your link</h3>
+      <p class="share-url">{{ url }}</p>
+      <div class="share-actions">
+        <button class="btn quiet" type="button" data-t="{{ url }}" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>{this.textContent='Link copied ✓'})">Copy the link</button>
+        <a class="btn quiet" href="{{ url }}" target="_blank" rel="noopener">Open the page ↗</a>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="step-n">3</div>
+      <h3>Post it</h3>
+      <p class="hint">Download the card and post it with your link. After the results, the card shows your award too.</p>
+    </section>
+  </aside>
+</div>
+{% endif %}
+{% endblock %}

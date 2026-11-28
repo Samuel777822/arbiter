@@ -51,7 +51,7 @@ def test_students_find_the_event_create_a_team_and_teammates_join(app):
     page = mate.post(f"/e/{slug}/join", data={"csrf": mtoken, "do": "join", "code": "WRONG1"}, follow_redirects=True).get_data(as_text=True)
     assert "No team with that code" in page
     mate.post(f"/e/{slug}/join", data={"csrf": mtoken, "do": "join", "code": invite.lower(), "github": "vikram-s"})
-    assert "vikram@college.edu" in lead.get(f"/e/{slug}/team").get_data(as_text=True)
+    assert "vikram@college.edu" in lead.get(f"/e/{slug}/team/members").get_data(as_text=True)
     page = mate.post(f"/e/{slug}/join", data={"csrf": mtoken, "do": "create", "event_code": code, "name": "Second"}, follow_redirects=True)
     assert "already in a team" in page.get_data(as_text=True)
 
@@ -210,10 +210,14 @@ def test_students_get_friendly_links_a_kept_draft_and_a_receipt(app):
     assert DB().one("SELECT live_url FROM teams WHERE id = ?", (team["id"],))["live_url"] == "https://lumen.app"
     page = lead.post(f"/e/{slug}/team", data={"csrf": ltoken, "project_name": "Lumen", "repo_url": "github.com/ananya/lumen",
                                              "gallery_visible": "1"}, follow_redirects=True).get_data(as_text=True)
-    assert "Saved." in page and "/join?team=" in page and "Copy the invitation" in page
-    assert DB().one("SELECT repo_url, gallery_visible FROM teams WHERE id = ?", (team["id"],))["gallery_visible"] == 1
-    lead.post(f"/e/{slug}/team", data={"csrf": ltoken, "project_name": "Lumen", "repo_url": "https://github.com/ananya/lumen"})
-    assert DB().one("SELECT gallery_visible FROM teams WHERE id = ?", (team["id"],))["gallery_visible"] == 0     # unticked: hidden
+    assert "Saved." in page and "Found on GitHub, and public." in page and "Link check" in page
+    members = lead.get(f"/e/{slug}/team/members").get_data(as_text=True)
+    assert "/join?team=" in members and "Copy the invitation" in members
+    assert DB().one("SELECT gallery_visible FROM teams WHERE id = ?", (team["id"],))["gallery_visible"] == 0     # saving never publishes
+    lead.post(f"/e/{slug}/team/public", data={"csrf": ltoken, "public": "1"})
+    assert DB().one("SELECT gallery_visible FROM teams WHERE id = ?", (team["id"],))["gallery_visible"] == 1
+    lead.post(f"/e/{slug}/team/public", data={"csrf": ltoken, "public": "0"})
+    assert DB().one("SELECT gallery_visible FROM teams WHERE id = ?", (team["id"],))["gallery_visible"] == 0
     final = setup_of(slug)["phases"][0]
     form = lead.get(f"/e/{slug}/team/round/{final['id']}").get_data(as_text=True)
     assert "What Arbiter will look at" in form and "https://github.com/ananya/lumen" in form

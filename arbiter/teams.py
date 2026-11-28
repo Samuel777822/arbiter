@@ -161,7 +161,6 @@ def save_profile(db: DB, event: dict, team: dict, form, user_id: str) -> list[st
         problems.append("The live link must start with https://")
     else:
         values["live_url"] = live
-    values["gallery_visible"] = 1 if form.get("gallery_visible") == "1" else 0     # 27 Nov: unticked now really means no
     db.update("teams", {"id": team["id"]}, values)
     gh = form.get("github_username", "").strip().lstrip("@")
     if gh:

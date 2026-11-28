@@ -1,29 +1,18 @@
 {% extends "base.html" %}
 {% block title %}{{ team.name }} · {{ event.name }}{% endblock %}
 {% block subtitle %}{{ event.name }}{% endblock %}
-{% block nav %}<a href="/e/{{ event.slug }}">{{ event.name }}</a><a class="on" href="/e/{{ event.slug }}/team">My project</a>{% endblock %}
+{% block nav %}{% include "team/_nav.html" %}{% endblock %}
 {% block content %}
 <div class="hero" style="min-height:0">
   <div class="over">{{ event.org_name }} · {{ event.name }}</div>
   <h1>Welcome aboard, {{ team.name }}.</h1>
-  <p class="lede">Your project page and submissions. Arbiter reads your code and checks your app for the judges, so make sure the
-    repository and live link below are right.</p>
-</div>
-{% set has_repo = team.repo_url|length > 0 %}{% set sent = rounds|selectattr('sub')|selectattr('sub.status', 'equalto', 'submitted')|list|length %}
-<div class="panel">
-  <ol class="steps">
-    <li class="done"><span><b>Your team</b><p>{{ members|length }} of up to {{ event.team_max }} people. Teammates join with code <b style="font-family:var(--mono); color:var(--wine)">{{ team.invite_code }}</b>.</p></span><span></span></li>
-    <li class="{{ 'done' if has_repo else 'next' }}"><span><b>Add your GitHub repository and live link</b><p>Below, under "Your project". Arbiter reads the code and opens the live app for the judges.</p></span>
-      {% if not has_repo %}<a class="act btn" href="#project">Add it</a>{% endif %}</li>
-    <li class="{{ 'done' if sent and sent == rounds|length else ('next' if has_repo) }}"><span><b>Submit each round before its deadline</b><p>{{ sent }} of {{ rounds|length }} submitted. Your code is judged as it was at the deadline.</p></span><span></span></li>
-    <li><span><b>After the deadline</b><p>Arbiter reads and tests every project, then your judges decide. Results appear here.</p></span><span></span></li>
-  </ol>
+  <p class="lede">Everything for your hackathon, step by step. Arbiter reads your code and opens your app for the judges.</p>
 </div>
 {% if payment_result == 'paid' or team.paid_status == 'paid' and payment_result %}<div class="flash ok-flash">Payment received. Thank you: your team's fee is paid.</div>
 {% elif payment_result == 'failed' %}<div class="flash">The payment didn't go through, and no money was taken by Arbiter. You can try again.</div>
 {% elif payment_result in ('pending', 'started', 'review') %}<div class="flash">Paytm hasn't confirmed the payment yet. This can take a few minutes.</div>{% endif %}
 {% if team.paid_status == 'unpaid' %}
-<div class="panel pay-panel">
+<div class="panel pay-panel" id="fee">
   <div><h3>Your team's fee{% if event.price_per_team_paise %}: ₹{{ (event.price_per_team_paise / 100)|int }}{% endif %}</h3>
     {% if pay_online and event.price_per_team_paise %}
     <p class="hint">One payment for the whole team, by UPI, card, net banking or wallet, on Paytm's secure page. Arbiter never sees your card or UPI details.</p>
@@ -36,9 +25,34 @@
   </div>{% endif %}
 </div>
 {% elif team.paid_status == 'paid' %}<p class="small muted" style="margin:0 0 14px">✓ Your team's fee is paid.</p>{% endif %}
+
+{% set n = j.next %}
+{% if n %}
+<section class="panel next-step">
+  <div class="ns-label">Your next step</div>
+  <div class="ns-body">
+    <div><h2>{{ n.title }}</h2><p>{{ n.text }}</p></div>
+    {% if n.url %}<a class="btn big" href="{{ n.url }}">{{ n.action or 'Open' }} →</a>{% endif %}
+  </div>
+</section>
+{% endif %}
+<section class="panel">
+  <h2>Your hackathon, step by step</h2>
+  <ol class="journey">
+    {% for s in j.steps %}
+    <li class="js-{{ s.state }}{{ ' js-warn' if s.warn }}">
+      <span class="js-dot">{% if s.state == 'done' %}✓{% else %}{{ s.n }}{% endif %}</span>
+      <div class="js-text"><b>{{ s.title }}</b>{% if s.state == 'optional' %} <span class="js-tag">optional</span>{% elif s.state == 'now' %} <span class="js-tag now">now</span>{% endif %}
+        <p>{{ s.text }}{% if s.key == 'team' %} Teammates join with code <b class="code-inline">{{ team.invite_code }}</b>.{% endif %}</p></div>
+      {% if s.url and s.state in ('todo', 'optional', 'now', 'done') and s.key not in ('judging',) %}
+      <a class="btn {{ 'quiet' if s.state in ('done', 'optional') else '' }} js-act" href="{{ s.url }}">{{ s.action or 'Open' }}</a>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</section>
 {% if news %}
 <div class="panel"><h2>From the organizers</h2>
-  {% for n in news %}<div style="padding:10px 0; border-top:1px solid var(--hair)"><b>{{ n.title }}</b><div class="muted" style="white-space:pre-wrap">{{ n.body }}</div></div>{% endfor %}
+  {% for item in news %}<div style="padding:10px 0; border-top:1px solid var(--hair)"><b>{{ item.title }}</b><div class="muted" style="white-space:pre-wrap">{{ item.body }}</div></div>{% endfor %}
 </div>
 {% endif %}
 <div class="panel">
@@ -57,40 +71,5 @@
     </li>
   {% endfor %}
   </ul>
-</div>
-<div class="grid2" style="align-items:start">
-<form method="post" class="panel" id="project">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <h2>Your project</h2>
-  <div class="field"><label for="pn">Project name</label><input id="pn" name="project_name" type="text" maxlength="80" value="{{ team.project_name }}"></div>
-  <div class="field"><label for="tl">One line about it</label><input id="tl" name="tagline" type="text" maxlength="80" value="{{ team.tagline }}"><small>Max 80 characters.</small></div>
-  {% if problems %}<div class="field"><label for="ps">Problem statement</label><select id="ps" name="problem_statement_id"><option value="">Choose one</option>
-    {% for p in problems %}<option value="{{ p.id }}" {{ 'selected' if team.problem_statement_id == p.id }}>{{ p.code }} · {{ p.title }}</option>{% endfor %}</select></div>{% endif %}
-  {% if tracks %}<div class="field"><label for="tr">Track</label><select id="tr" name="track_id"><option value="">Choose one</option>
-    {% for t in tracks %}<option value="{{ t.id }}" {{ 'selected' if team.track_id == t.id }}>{{ t.name }}</option>{% endfor %}</select></div>{% endif %}
-  {% if event.hackathon_type in ('open', 'sponsor_challenges') or not problems %}
-  <div class="field"><label for="idea">What are you building? (your own words)</label><textarea id="idea" name="own_idea" maxlength="2000">{{ team.own_idea }}</textarea></div>{% endif %}
-  <div class="field{{ ' has-error' if errors.repo_url }}"><label for="repo">GitHub repository</label><input id="repo" name="repo_url" type="text" inputmode="url" autocapitalize="off" value="{{ draft.repo_url if 'repo_url' in draft else team.repo_url }}" placeholder="https://github.com/your-team/project">
-    {% if errors.repo_url %}<small class="err">{{ errors.repo_url }}</small>{% endif %}
-    <small>{% if event.repo_visibility == 'public' %}Must be public. {% endif %}Arbiter reads it to judge your work; it never changes it.</small></div>
-  <div class="field{{ ' has-error' if errors.live_url }}"><label for="live">Live link (if deployed)</label><input id="live" name="live_url" type="text" inputmode="url" autocapitalize="off" value="{{ draft.live_url if 'live_url' in draft else team.live_url }}" placeholder="https://">
-    {% if errors.live_url %}<small class="err">{{ errors.live_url }}</small>{% endif %}</div>
-  <div class="field{{ ' has-error' if errors.github_username }}"><label for="gh">Your GitHub username</label><input id="gh" name="github_username" type="text" maxlength="39" value="{{ draft.github_username if 'github_username' in draft else (me_member.github_username if me_member else '') }}">
-    {% if errors.github_username %}<small class="err">{{ errors.github_username }}</small>{% endif %}</div>
-  <label style="font-weight:400; display:flex; gap:8px; margin-bottom:16px"><input type="checkbox" name="gallery_visible" value="1" {{ 'checked' if team.gallery_visible }}> Show our project in the public gallery after the event (off unless you tick it)</label>
-  {% if event.status in ('ready', 'live') %}<button class="btn" type="submit">Save</button>{% endif %}
-</form>
-<div class="panel">
-  <h2>Your team</h2>
-  {% for m in members %}<div style="padding:8px 0; border-top:1px solid var(--hair)"><b>{{ m.name or m.email }}</b>{% if m.role == 'lead' %} <span class="pill ok">Lead</span>{% endif %}
-    <br><span class="small muted">{{ m.email }}{% if m.github_username %} · @{{ m.github_username }}{% endif %}</span></div>{% endfor %}
-  {% if members|length < event.team_max %}
-  <p class="hint" style="margin-top:16px">Send your teammates this link. They sign in and join your team:</p>
-  <p style="font-family:var(--mono); font-size:26px; letter-spacing:.2em; margin:0">{{ team.invite_code }}</p>
-  <p class="small muted" style="word-break:break-all">{{ join_link }}</p>
-  <button class="btn quiet" type="button" data-t="Join our team {{ team.name }} for {{ event.name }} on Arbiter: {{ join_link }} (team code {{ team.invite_code }})"
-    onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>{this.textContent='Copied ✓'})">Copy the invitation</button>
-  {% endif %}
-</div>
 </div>
 {% endblock %}

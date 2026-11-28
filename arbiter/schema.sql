@@ -499,3 +499,14 @@ CREATE TABLE IF NOT EXISTS stored_files (
   data BLOB NOT NULL,
   created_at TEXT NOT NULL
 );
+
+-- 28 Nov: certificates issued to team members, each checkable by anyone at /c/<code>
+CREATE TABLE IF NOT EXISTS certificates (
+  code TEXT PRIMARY KEY,
+  event_id TEXT NOT NULL,
+  team_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  award TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);

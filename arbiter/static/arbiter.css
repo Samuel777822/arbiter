@@ -1064,3 +1064,57 @@ main a:not(.btn):not(.tab):not(.row):not(.jr-main):not(.link-btn):not(.back):hov
 .about-marks{display:flex; align-items:flex-end; gap:18px; flex-wrap:wrap; margin:10px 0 18px}
 .about-arb{height:38px; width:auto} .about-by{font-family:var(--label); letter-spacing:.2em; text-transform:uppercase; font-size:12px; color:var(--muted); padding-bottom:4px}
 .about-marks .tg-hero{margin:0}
+
+/* ==== 28 Nov: the student journey ==== */
+.next-step{border-left:4px solid var(--wine)}
+.ns-label{font-family:var(--label); font-size:11.5px; letter-spacing:.2em; text-transform:uppercase; color:var(--wine); margin-bottom:6px}
+.ns-body{display:flex; justify-content:space-between; align-items:center; gap:20px; flex-wrap:wrap}
+.ns-body h2{margin:0 0 4px} .ns-body p{margin:0; color:var(--ink-2)}
+.journey{list-style:none; margin:6px 0 0; padding:0}
+.journey li{display:grid; grid-template-columns:40px 1fr auto; gap:16px; align-items:center; padding:16px 0; border-top:1px solid var(--hair)}
+.journey li:first-child{border-top:0}
+.js-dot{width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font:600 15px var(--sans); border:1.5px solid var(--brass); color:var(--ink); background:#FCF8F3}
+.js-done .js-dot{background:#E8EEE3; border-color:#CBD8C4; color:var(--pass)}
+.js-todo .js-dot{background:var(--wine); border-color:var(--wine); color:#FBF3EF}
+.js-now .js-dot{background:var(--ink); border-color:var(--ink); color:#F4EAE2}
+.js-later{opacity:.62}
+.js-warn .js-dot{background:#F6E6E2; border-color:var(--fail); color:var(--fail)}
+.js-text b{font-family:var(--serif); font-size:17px} .js-text p{margin:3px 0 0; color:var(--ink-2); font-size:14.5px}
+.js-tag{font:600 11px var(--sans); letter-spacing:.06em; text-transform:uppercase; padding:2px 8px; border-radius:20px; background:var(--paper-deep); color:var(--muted); margin-left:6px}
+.js-tag.now{background:var(--ink); color:#F4EAE2}
+.js-act{white-space:nowrap}
+.code-inline{font-family:var(--mono); color:var(--wine); letter-spacing:.06em}
+.project-grid{align-items:start; grid-template-columns:1.5fr 1fr}
+.link-check h3{margin-bottom:2px}
+.lc-row{display:grid; grid-template-columns:30px 1fr; gap:12px; padding:12px 0; border-top:1px solid var(--hair)}
+.lc-row p{margin:2px 0 0; font-size:14px; color:var(--ink-2)}
+.lc-ic{width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font:700 14px var(--sans); background:var(--paper-deep); color:var(--muted)}
+.lc-row.ok .lc-ic{background:#E8EEE3; color:var(--pass)} .lc-row.bad .lc-ic{background:#F6E6E2; color:var(--fail)}
+.lc-row.bad b{color:var(--fail)}
+.share-grid{display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:20px; align-items:start}
+.share-card img{width:100%; height:auto; border-radius:14px; border:1px solid var(--line); box-shadow:var(--shadow); display:block}
+.share-actions{display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:14px}
+.share-url{font-family:var(--mono); font-size:13px; word-break:break-all; background:#FCF8F3; border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:6px 0 0}
+.step-n{float:right; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; border:1.5px solid var(--brass); font:600 14px var(--sans); color:var(--ink)}
+.pp-state{margin:0 0 12px; font-weight:600; color:var(--muted)} .pp-state.on{color:var(--pass)}
+.result-award{display:flex; gap:22px; align-items:center; border-left:4px solid var(--wine)}
+.ra-medal{width:64px; height:64px; border-radius:50%; display:grid; place-items:center; font-size:28px; color:#FBF3EF; background:var(--wine); flex:none}
+.result-award h2{margin:0 0 4px}
+.cert-panel{display:flex; justify-content:space-between; gap:20px; align-items:center; flex-wrap:wrap}
+.cert-panel h2{margin:0 0 4px} .cert-panel .share-actions{margin:0}
+.cert-check{max-width:620px; margin-top:20px}
+.cc-row{display:grid; grid-template-columns:150px 1fr; gap:14px; padding:10px 0; border-top:1px solid var(--hair)} .cc-row:first-child{border-top:0}
+.cc-row span{color:var(--muted); font-size:14px}
+.upload-row{display:flex; flex-wrap:wrap; gap:12px; align-items:center}
+.cert-preview{position:relative; margin:10px 0 16px; border-radius:12px; overflow:hidden; border:1px solid var(--line); box-shadow:var(--shadow); max-width:900px}
+.cert-preview img{display:block; width:100%; height:auto}
+.cert-preview.placeable{cursor:crosshair}
+.cert-pin{position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%; border:3px solid var(--wine); background:rgba(251,243,239,.7); box-shadow:0 0 0 4px rgba(110,43,46,.18); pointer-events:none}
+.cert-layout{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px 18px; align-items:end; max-width:900px}
+.cert-layout .check,.cert-layout .btn{grid-column:1 / -1; justify-self:start}
+.check{display:flex; gap:8px; align-items:center; font-weight:400}
+.toggle-row{display:flex; justify-content:space-between; align-items:center; gap:20px; padding:14px 0; border-top:1px solid var(--hair)}
+.toggle-row:first-of-type{border-top:0} .toggle-row p{margin:2px 0 0}
+@media (max-width:900px){ .project-grid,.share-grid{grid-template-columns:1fr} .cert-layout{grid-template-columns:1fr}
+  .journey li{grid-template-columns:36px 1fr} .js-act{grid-column:2; justify-self:start} .result-award{align-items:flex-start} }
+.toggle-row .btn{white-space:nowrap}

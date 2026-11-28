@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Results · {{ team.name }}{% endblock %}
+{% block subtitle %}{{ event.name }}{% endblock %}
+{% block nav %}{% include "team/_nav.html" %}{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">{{ team.name }} · {{ event.name }}</div>
+  <h1>Results</h1>
+  {% if not after %}
+  <p class="lede">{% if event.status == 'judging' %}The hackathon has ended and judging is under way. Arbiter is reading every project, then the
+    judges decide. Your results, feedback and certificates appear here once the organizers publish them.{% else %}The results, your feedback
+    and certificates appear here after the judging.{% endif %}</p>
+  {% else %}
+  <p class="lede">Thank you for taking part. Here is what your team gets.</p>
+  {% endif %}
+</div>
+{% if not after %}
+<section class="panel">
+  <h2>What you'll get here</h2>
+  <ol class="journey">
+    <li class="js-later"><span class="js-dot">1</span><div class="js-text"><b>Your result</b><p>Your award, if your team wins one, the moment the organizers publish the results.</p></div></li>
+    <li class="js-later"><span class="js-dot">2</span><div class="js-text"><b>Your feedback</b><p>What worked and what to improve next, written for your team only{{ '' if feedback_on else ', if the organizers turn it on' }}.</p></div></li>
+    <li class="js-later"><span class="js-dot">3</span><div class="js-text"><b>Your certificate</b><p>In your name, as a PDF, with a code anyone can check{{ '' if certs_on else ', if the organizers turn certificates on' }}.</p></div></li>
+  </ol>
+</section>
+{% endif %}
+{% if after %}
+<section class="panel result-award">
+  {% if awards %}<div class="ra-medal">✦</div><div><div class="ns-label">Your award</div><h2>{{ awards|join(' · ') }}</h2>
+    <p class="hint">Congratulations. Your project card now shows it too.</p></div>
+  {% else %}<div><div class="ns-label">Your result</div><h2>Thank you for building {{ team.project_name or team.name }}</h2>
+    <p class="hint">Your team wasn't among the award winners this time. Your project page, card and feedback are yours to keep.</p></div>{% endif %}
+</section>
+{% if feedback %}
+<section class="panel">
+  <h2>Your feedback</h2>
+  <p class="hint">Written by Arbiter from your code and your app, for your team only. The judges decided the results.</p>
+  <div class="story-two">
+    <div class="good-box"><h3>What worked</h3><ul>{% for x in feedback.good %}<li>{{ x }}</li>{% else %}<li class="muted">Nothing noted.</li>{% endfor %}</ul></div>
+    <div class="weigh-box"><h3>What to improve next</h3><ul>{% for x in feedback.improve %}<li>{{ x }}</li>{% else %}<li class="muted">Nothing noted.</li>{% endfor %}</ul></div>
+  </div>
+</section>
+{% endif %}
+{% if certificates %}
+<section class="panel cert-panel">
+  <div><h2>Your certificate</h2>
+    <p class="hint">In your name, from {{ event.org_name or 'the organizers' }}. Anyone can check it is genuine with the code printed on it.</p></div>
+  <div class="share-actions">
+    <a class="btn" href="/e/{{ event.slug }}/team/certificate.pdf">Download PDF</a>
+    <a class="btn quiet" href="/e/{{ event.slug }}/team/certificate.png">Download image</a>
+  </div>
+</section>
+{% endif %}
+<section class="panel">
+  <h3>Keep sharing</h3>
+  <p class="hint">Your project page and card stay online.</p>
+  <a class="btn quiet" href="/e/{{ event.slug }}/team/share">Your card and page →</a>
+</section>
+{% endif %}
+{% endblock %}
