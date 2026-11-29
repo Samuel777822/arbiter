@@ -15,6 +15,7 @@ ROLE_LABEL = {"organizer": "Organizer view", "judge": "Judge view", "team": "Tea
 
 # endpoint -> (sketch, role, back label, back url pattern). The url pattern is filled from the page's own URL parts.
 PLACES = {
+    "portal": ("arbiter", None, None, None),
     "landing": ("arbiter", None, None, None),
     "how_it_works": ("arbiter", None, None, None),
     "pricing": ("arbiter", None, None, None),
@@ -25,10 +26,10 @@ PLACES = {
     "privacy": ("arbiter", None, None, None),
     "terms": ("arbiter", None, None, None),
     "demo": ("arbiter", None, None, None),
-    "login": ("arbiter", None, "Home", "/"),
-    "welcome": ("arbiter", None, "Home", "/"),
+    "login": ("arbiter", None, "Home", "/arbiter"),
+    "welcome": ("arbiter", None, "Home", "/arbiter"),
     "organize": ("arbiter", None, "Back", "/welcome"),
-    "choose": ("arbiter", None, "Home", "/"),
+    "choose": ("arbiter", None, "Home", "/arbiter"),
     "founders": ("seal", "founder", "Your roles", "/choose"),
     "founders_events": ("seal", "founder", "Founders' console", "/founders"),
     "founders_outbox": ("wing", "founder", "Founders' console", "/founders"),

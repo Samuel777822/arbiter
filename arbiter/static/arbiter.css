@@ -1749,3 +1749,72 @@ input[type=text],input[type=email],input[type=url],input[type=tel],input[type=nu
 .steps li::before,.job-steps li::before,.how-steps li::before{background:linear-gradient(180deg, #F8EEDD, #E8D3AE) !important; color:#3A0E15 !important;
   border:1.5px solid var(--gold) !important; font-weight:700}
 .tone-ink .job-steps li::before{background:transparent !important; color:var(--gold) !important}
+
+/* ==== 29 Nov: the TechGates portal home (/). Three gates drawn in CSS and SVG; Arbiter is the large one in the middle ==== */
+body.tg-portal{min-height:100vh; display:flex; flex-direction:column; overflow-x:hidden;
+  background:radial-gradient(900px 600px at 50% 46%, rgba(232,198,106,.16), transparent 60%),
+             radial-gradient(1500px 1100px at 85% -12%, #922C3B 0%, #6E1A27 42%, #3A0C14 100%) no-repeat, #3A0C14}
+.tgp-head{display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px 28px}
+.tgp-brand{display:flex; align-items:baseline; gap:12px} .tgp-brand .tg-word{height:20px; filter:brightness(0) invert(1)}
+.tgp-brand small{font-size:12px; color:rgba(251,243,234,.6)}
+.tgp-sign{font-size:13.5px; font-weight:600; color:var(--gold); text-decoration:none; padding:8px 14px; border-radius:12px; border:1px solid rgba(232,198,106,.35);
+  background:rgba(255,255,255,.05)}
+.tgp-sign:hover{background:rgba(232,198,106,.14)}
+.tgp-main{flex:1; display:flex; flex-direction:column; align-items:center; gap:14px; padding:0 20px 18px; text-align:center}
+.tgp-title h1{font-size:40px; margin:2px 0 0} .tgp-title .over{justify-content:center}
+.tgp-title h1::after{display:none}
+.tgp-arbiter{display:flex; flex-direction:column; align-items:center; gap:10px; text-decoration:none; color:var(--ink)}
+.tgp-cap{display:flex; flex-direction:column; align-items:center; gap:6px}
+.tgp-cap b{font-size:19px; color:#FFF6E6}
+.tgp-enter{display:inline-block; font:700 15px var(--sans); padding:11px 26px; border-radius:14px; color:#3A0E15;
+  background:linear-gradient(180deg, #F3D894 0%, #D3AA52 100%); box-shadow:0 1px 0 rgba(255,255,255,.5) inset, 0 12px 28px -10px rgba(232,198,106,.6);
+  transition:transform .18s ease, box-shadow .18s ease}
+.tgp-cap small{font-size:13px; color:rgba(251,243,234,.72); max-width:440px}
+.tgp-arbiter:hover .tgp-enter,.tgp-arbiter:focus-visible .tgp-enter{transform:translateY(-2px); box-shadow:0 1px 0 rgba(255,255,255,.5) inset, 0 16px 36px -10px rgba(232,198,106,.85)}
+.tgp-others{margin-top:6px; width:min(640px,100%)}
+.tgp-others-h{margin:0 0 10px; font-size:13.5px; color:rgba(251,243,234,.7)} .tgp-others-h b{color:#FFF6E6; font-weight:600}
+.tgp-row{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+.tgp-svc{display:flex; align-items:center; gap:14px; padding:10px 16px 10px 10px; border-radius:18px; text-decoration:none; text-align:left; color:#FFF6E6;
+  background:linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.02)); border:1px solid rgba(232,198,106,.22);
+  transition:transform .18s ease, border-color .18s ease}
+.tgp-svc:hover{transform:translateY(-2px); border-color:rgba(232,198,106,.55)}
+.tgp-svc b{display:block; font-size:15px} .tgp-svc small{font-size:12.5px; color:rgba(251,243,234,.68)}
+.tgp-foot{padding:10px 20px 16px; text-align:center; font-size:12px; color:rgba(251,243,234,.5)}
+.tgp-foot a{color:rgba(251,243,234,.7)}
+
+/* a portal: a soft glow, a swirling inner light, three rings turning at different speeds, and drifting gold motes */
+.pt-orb{--c1:#F3D894; --c2:#C9A043; --glow:rgba(243,216,148,.45); position:relative; display:block; width:var(--size); height:var(--size); flex:none; isolation:isolate}
+.pt-big{--size:min(250px,58vw)} .pt-small{--size:82px}
+.pt-daemon{--c1:#E4E7EE; --c2:#8E97A8; --glow:rgba(228,231,238,.4)} .pt-gatehub{--c1:#BFE3C6; --c2:#3F8F5B; --glow:rgba(191,227,198,.4)}
+.pt-glow{position:absolute; inset:-18%; border-radius:50%; background:radial-gradient(circle, var(--glow) 0%, transparent 62%);
+  animation:pt-breathe 4.5s ease-in-out infinite}
+.pt-swirl{position:absolute; inset:12%; border-radius:50%; overflow:hidden;
+  background:conic-gradient(from 0deg, transparent 0deg, var(--c1) 60deg, transparent 140deg, var(--c2) 220deg, transparent 300deg, var(--c1) 360deg);
+  -webkit-mask:radial-gradient(circle, rgba(0,0,0,.85) 30%, transparent 71%); mask:radial-gradient(circle, rgba(0,0,0,.85) 30%, transparent 71%);
+  opacity:.55; filter:blur(4px); animation:pt-spin 9s linear infinite}
+.pt-swirl::after{content:""; position:absolute; inset:22%; border-radius:50%; background:radial-gradient(circle, rgba(20,4,10,.85), rgba(20,4,10,0) 75%)}
+.pt-ring{position:absolute; inset:0; width:100%; height:100%; overflow:visible; filter:drop-shadow(0 0 4px var(--glow))}
+.pt-ring circle{fill:none; stroke:var(--c1); stroke-linecap:round}
+.pt-r1 circle{stroke-width:1.6; stroke-dasharray:60 8 4 8; opacity:.9}
+.pt-r2 circle{stroke-width:1; stroke-dasharray:2 6; stroke:var(--c2); opacity:.9}
+.pt-r3 circle{stroke-width:2.4; stroke-dasharray:110 70; opacity:.55}
+.pt-r1{animation:pt-spin 26s linear infinite} .pt-r2{animation:pt-spin 18s linear infinite reverse} .pt-r3{animation:pt-spin 7s linear infinite}
+.pt-core{position:absolute; inset:27%; display:grid; place-items:center; border-radius:50%}
+.pt-core img{width:100%; height:auto; filter:invert(1) sepia(1) saturate(1.7) brightness(1.2) drop-shadow(0 0 10px rgba(243,216,148,.55))}
+.pt-glyph{width:100%; height:100%; fill:none; stroke:var(--c1); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 0 5px var(--glow))}
+.pt-p{position:absolute; left:50%; top:50%; width:4px; height:4px; margin:-2px; border-radius:50%; background:var(--c1);
+  box-shadow:0 0 6px var(--c1); opacity:0; transform:rotate(var(--a)) translateY(calc(var(--size) * -.25));
+  animation:pt-mote var(--d) ease-out var(--w) infinite}
+.pt-small .pt-p{width:3px; height:3px}
+@keyframes pt-spin{to{transform:rotate(360deg)}}
+@keyframes pt-breathe{0%,100%{opacity:.75; transform:scale(1)} 50%{opacity:1; transform:scale(1.06)}}
+@keyframes pt-mote{0%{opacity:0; transform:rotate(var(--a)) translateY(calc(var(--size) * -.22))}
+  20%{opacity:1} 100%{opacity:0; transform:rotate(calc(var(--a) + 40deg)) translateY(calc(var(--size) * -.62))}}
+.tgp-arbiter:hover .pt-r3{animation-duration:3.5s}
+@media (prefers-reduced-motion: reduce){ .pt-glow,.pt-swirl,.pt-ring,.pt-p{animation:none !important} .pt-p{opacity:.6} }
+@media (max-width:600px){
+  .tgp-head{padding:14px 16px} .tgp-brand small{display:none}
+  .tgp-title h1{font-size:30px} .tgp-row{grid-template-columns:1fr} .tgp-cap b{font-size:17px}
+}
+@media (min-width:901px){ body.tg-portal{min-height:calc(100vh / .88)} }
+.tgp-cap small{max-width:520px} .pt-swirl{opacity:.72}

@@ -19,6 +19,12 @@ def safe_next(target: str) -> str:
 
 def register(app):
     @app.get("/")
+    def portal():
+        """29 Nov: the TechGates home. Three gates: Arbiter (large, in the middle), Agent Daemon and GateHub."""
+        auth.load_user()
+        return render_template("portal.html")
+
+    @app.get("/arbiter")
     def landing():
         auth.load_user()
         return render_template("landing.html")

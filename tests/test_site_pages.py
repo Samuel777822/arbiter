@@ -8,7 +8,7 @@ from PIL import Image
 from arbiter.db import DB
 from tests.conftest import csrf_of, sign_in
 
-PUBLIC = ["/", "/how-it-works", "/pricing", "/about", "/contact", "/faq", "/privacy", "/terms", "/demo", "/login"]
+PUBLIC = ["/arbiter", "/how-it-works", "/pricing", "/about", "/contact", "/faq", "/privacy", "/terms", "/demo", "/login"]
 ART = Path(__file__).resolve().parent.parent / "arbiter" / "static" / "art"
 
 
@@ -20,7 +20,7 @@ def test_every_public_page_has_the_top_bar_the_footer_and_a_drawing(client):
             assert f'href="{link}"' in page, (url, link)
         assert "page-art art-emblem big" in page and "arbiter-relief" not in page, url   # 29 Nov: the emblem, large; no angel
         assert 'class="side"' not in page, url                                   # no app sidebar on public pages
-    assert "Sign in" in client.get("/").get_data(as_text=True)
+    assert "Sign in" in client.get("/arbiter").get_data(as_text=True)
 
 
 def test_signed_in_pages_have_the_account_menu_with_sign_out_and_the_footer(client):
@@ -29,7 +29,7 @@ def test_signed_in_pages_have_the_account_menu_with_sign_out_and_the_footer(clie
     assert 'class="acct"' in page and "Sign out" in page and 'class="site-foot"' in page
     top = page.split('class="topbar"')[1].split("</div>\n    {%")[0]
     assert 'action="/logout"' in top                                           # sign out is at the top, not only in the side menu
-    home = client.get("/").get_data(as_text=True)
+    home = client.get("/arbiter").get_data(as_text=True)
     assert "Open Arbiter" in home and 'class="acct"' in home                   # the public pages know you're signed in
 
 
@@ -104,7 +104,7 @@ def test_arbiter_is_by_techgates_with_its_founders_and_readable_fonts(client):
     assert "techgates-lockup.svg" in page and 'made by <img class="tg-word"' in page              # TechGates in its own lettering
     for text in ("Co-founder &amp; CEO", "Co-founder &amp; CTO", "Cyclist", "mixed martial arts", "people/pranav.webp"):
         assert text in page, text
-    home = client.get("/").get_data(as_text=True)
+    home = client.get("/arbiter").get_data(as_text=True)
     assert 'by <img class="tg-word"' in home and "arbiter-word-ink.svg" in home and "Plus+Jakarta+Sans" in home
     css = (ART.parent / "arbiter.css").read_text(encoding="utf-8")
     assert '--serif:"Plus Jakarta Sans"' in css and "h1{font-family:var(--display)" in css and "h3{font-family:var(--serif)" in css
@@ -117,3 +117,14 @@ def test_robots_and_sitemap_list_only_the_public_pages(client):
     assert "Disallow: /judge/" in robots and "Disallow: /org/" in robots and "Sitemap:" in robots
     sitemap = client.get("/sitemap.xml").get_data(as_text=True)
     assert "/pricing</loc>" in sitemap and "/judge" not in sitemap
+
+
+def test_the_techgates_portal_is_home_and_arbiter_is_its_big_gate(client):
+    """29 Nov: / is the TechGates portal. Arbiter is the large gate in the middle; Agent Daemon and GateHub sit below it."""
+    page = client.get("/").get_data(as_text=True)
+    assert 'class="tgp-arbiter" href="/arbiter"' in page and "Running or joining a hackathon?" in page and "Enter Arbiter" in page
+    assert "Other TechGates services." in page and "https://agentdaemon.xyz" in page and "samuel777822.github.io/GateHub" in page
+    assert page.index("Enter Arbiter") < page.index("Agent Daemon</b>") < page.index("GateHub</b>")
+    assert "prefers-reduced-motion" in client.get("/static/arbiter.css").get_data(as_text=True)
+    assert "Every project, read." in client.get("/arbiter").get_data(as_text=True)
+    assert "<loc>" in client.get("/sitemap.xml").get_data(as_text=True) and "/arbiter</loc>" in client.get("/sitemap.xml").get_data(as_text=True)

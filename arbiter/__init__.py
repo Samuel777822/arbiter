@@ -92,7 +92,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         from .wayfinding import place
         here = place(None if getattr(g, "error_page", False) else request.endpoint, request.view_args)   # error pages claim no role
         me = getattr(g, "user", None)
-        if me and not here["back"] and request.endpoint not in ("landing", "choose"):
+        if me and not here["back"] and request.endpoint not in ("landing", "portal", "choose"):
             try:
                 from .people import roles_for
                 if len(roles_for(g.db, me).items) > 1:
