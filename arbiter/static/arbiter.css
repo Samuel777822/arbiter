@@ -1914,3 +1914,23 @@ code,.code,.mono,kbd,pre{font-size-adjust:none}
 .back,.acct > summary,.btn.quiet,.btn.google,.student-door,.aw-bar,.menu,.site-menu[open] .site-nav,.tabbar,.code,.share-url,
 .figures div:not(:first-child):not(:nth-child(2)),.lb-panel,details.trow,.cert-pin,.more-body,.pb-rows,.issue,.all-clear,.scr-list li,.join-steps li,.screen .pd,.fl-n,.flash{
   background:linear-gradient(160deg, #FFFFFF 0%, #FBF1F0 100%) !important}
+
+/* ==== 29 Nov: less gold. Gold is kept for the main button on the wine and the portal's glow; everything else on the wine is
+   ivory and soft rose (60-30-10: wine, white cards, one accent). ==== */
+:root{--accent:#F2C9CD; --accent-2:#F8DDE0; --accent-soft:rgba(242,201,205,.14); --deco:#D99AA3; --deco-soft:rgba(217,154,163,.35)}
+h1,.hero-split h1,.tgp-title h1,.tgp-about h2{background:linear-gradient(180deg, #FFFBF6 0%, #F7E6E1 100%); -webkit-background-clip:text; background-clip:text;
+  color:transparent; -webkit-text-fill-color:transparent}
+h2,.sec-head h2,.band-dark h2{color:#FBF3EA}
+.hero h1::after{background:linear-gradient(90deg, rgba(242,201,205,.8), transparent)}
+.over{color:#E8B9BF} .over::before{background:linear-gradient(90deg, rgba(242,201,205,.9), transparent)}
+.tone-wine .over{color:#E8B9BF}
+.hero .accent,.hs-right .accent,.lede .accent{color:#FBF3EA; text-decoration:underline; text-decoration-color:rgba(242,201,205,.55); text-underline-offset:4px; text-decoration-thickness:1.5px}
+.door-line a,.tgp-about-lede a,.hero a:not(.btn),.lede a{color:#F2C9CD}
+.nav a.on{background:rgba(255,255,255,.1); color:#FFF6EE} .nav a.on::after{background:#F2C9CD}
+.tgp-sign{color:#FBF3EA; border-color:rgba(242,201,205,.4)}
+.tgp-roles a{background:linear-gradient(160deg, rgba(255,255,255,.08), rgba(255,255,255,.02)); border-color:rgba(242,201,205,.28)}
+.tgp-roles a:hover{border-color:rgba(242,201,205,.7)} .tgp-roles b{color:#FBF3EA}
+.tgp-prod small,.tgp-founder small{color:#E8B9BF} .tgp-more{color:#F2C9CD}
+.tgp-svc,.tgp-prod,.tgp-about,.hero-frame,.band-dark,.cta-dark,.site-head,.side{border-color:rgba(242,201,205,.22) !important}
+.tone-ink .job-steps li::before{border-color:rgba(242,201,205,.7) !important; color:#F2C9CD !important}
+.who a,.who .btn.link{color:#F2C9CD}
