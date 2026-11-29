@@ -125,7 +125,7 @@ def test_the_techgates_portal_is_home_and_arbiter_is_its_big_gate(client):
     assert 'class="tgp-gate" href="/arbiter"' in page and "Running or joining a hackathon?" in page and "Enter Arbiter" in page
     assert "Taking part?" in page and "Organizing one?" in page and "Judging?" in page             # nobody wonders which way is theirs
     assert "Pranav V Rao" in page and "Abhay Samuel H" in page and "About TechGates" in page
-    assert "Other TechGates services." in page and "https://agentdaemon.xyz" in page and "samuel777822.github.io/GateHub" in page
+    assert "Other TechGates services." in page and "https://incidentagent.agentdaemon.xyz" in page and "samuel777822.github.io/GateHub" in page
     assert page.index("Enter Arbiter") < page.index("Agent Daemon</b>") < page.index("GATE HUB</b>")
     assert "agentdaemon-crest.webp" in page and "gatehub-emblem.svg" in page     # their own logos, not stand-in icons
     assert "prefers-reduced-motion" in client.get("/static/arbiter.css").get_data(as_text=True)
