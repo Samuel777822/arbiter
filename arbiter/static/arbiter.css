@@ -1685,3 +1685,59 @@ h1,.hero-split h1{background:linear-gradient(180deg, #FFF6E6 0%, #F3E3C3 55%, #E
 .login-test h3{margin:0 0 2px} .login-test .hint{margin:0 0 10px}
 .login-fields{display:grid; grid-template-columns:1fr 1fr; gap:10px} .login-fields .field{margin-bottom:10px}
 @media (max-width:600px){ .login-fields{grid-template-columns:1fr; gap:0} .door-line .sep{display:none} .door-line a{display:inline} }
+
+/* ==== 29 Nov: no more white. Cards are golden parchment with a soft glow, and each page's key card takes a dark tone ====
+   How good dashboards do it (Stripe, Linear, Vercel): layered surfaces, not one flat colour. Light parchment for reading and data,
+   dark charcoal, wine or gold for the one card that matters most, like the organizer/judge/participant cards on the home page. */
+.panel,.list,.picks,.ac,.gcard,.stat,.glance-tile,.org-card,.team-card,.ev-card,.todo-card,.q-card,.tier,.story,.jrow,.cmp,.mail,.app-win,.job{
+  border:1px solid transparent !important;
+  background:radial-gradient(120% 90% at 100% 0%, rgba(232,198,106,.30) 0%, rgba(232,198,106,0) 55%) padding-box,
+             linear-gradient(172deg, #F7ECDA 0%, #F0E2C9 55%, #E8D5B3 100%) padding-box,
+             linear-gradient(140deg, rgba(240,208,138,.95) 0%, rgba(201,160,67,.22) 38%, rgba(201,160,67,.16) 62%, rgba(232,198,106,.75) 100%) border-box !important;
+  box-shadow:0 1px 0 rgba(255,250,240,.6) inset, 0 -1px 0 rgba(140,106,30,.12) inset, 0 18px 36px -22px rgba(10,2,4,.75)}
+.list li + li{border-top-color:rgba(140,106,30,.16)}
+a.row:hover,.list.go .row:hover,.picks a:hover{background:rgba(255,248,236,.55)}
+table.plain th{background:rgba(140,106,30,.08)}
+table.plain tr + tr td,table.plain tbody tr td{border-color:rgba(140,106,30,.14)}
+.btn.quiet{background:linear-gradient(180deg, #FFF8EC, #EEDDBE); border-color:rgba(140,106,30,.3)}
+input[type=text],input[type=email],input[type=url],input[type=tel],input[type=number],input[type=date],input[type=datetime-local],select,textarea{background:#FFFAF1}
+
+/* dark tones: the card that matters most on a page */
+.tone-ink,.tone-wine,.tones > .panel{--ink:#FBF3EA; --ink-2:rgba(251,243,234,.88); --muted:rgba(251,243,234,.72); --faint:rgba(251,243,234,.45);
+  --line:rgba(232,198,106,.3); --hair:rgba(255,255,255,.12); --accent:#E3BF6A; --accent-2:#F0D08A; --accent-soft:rgba(227,191,106,.16);
+  --on-accent:#3A0E15; color:var(--ink)}
+.tone-ink,.tones > .panel:nth-child(1){background:radial-gradient(90% 80% at 100% 0%, rgba(232,198,106,.16), transparent 60%) padding-box,
+  linear-gradient(160deg, #2E2A2C 0%, #18141A 100%) padding-box,
+  linear-gradient(140deg, rgba(240,208,138,.8), rgba(201,160,67,.15) 45%, rgba(232,198,106,.55)) border-box !important}
+.tone-wine,.tones > .panel:nth-child(3){background:radial-gradient(90% 80% at 100% 0%, rgba(232,198,106,.18), transparent 60%) padding-box,
+  linear-gradient(160deg, #5F636A 0%, #33363B 100%) padding-box,
+  linear-gradient(140deg, rgba(240,208,138,.8), rgba(201,160,67,.15) 45%, rgba(232,198,106,.55)) border-box !important}
+.tone-wine{background:radial-gradient(90% 80% at 100% 0%, rgba(232,198,106,.2), transparent 60%) padding-box,
+  linear-gradient(160deg, #8A2433 0%, #4E1119 100%) padding-box,
+  linear-gradient(140deg, rgba(240,208,138,.85), rgba(201,160,67,.18) 45%, rgba(232,198,106,.6)) border-box !important}
+.tones > .panel:nth-child(2){background:linear-gradient(160deg, #D9B35A 0%, #A57E2C 100%) padding-box,
+  linear-gradient(140deg, rgba(255,236,180,.9), rgba(201,160,67,.3)) border-box !important;
+  --ink:#24070C; --ink-2:#3A0E15; --muted:rgba(36,7,12,.78)}
+.tone-ink h1,.tone-ink h2,.tone-ink h3,.tone-wine h2,.tone-wine h3,.tones > .panel h3{color:var(--ink)}
+.tone-ink .muted,.tone-ink .hint,.tone-wine .muted,.tone-wine .hint,.tones > .panel .muted{color:var(--muted)}
+.tone-ink .btn:not(.quiet):not(.link),.tone-wine .btn:not(.quiet):not(.link){background:linear-gradient(180deg, #EBCB7E 0%, #D3AA52 100%) !important; color:#3A0E15 !important}
+.tone-ink .btn.quiet,.tone-wine .btn.quiet{background:rgba(255,255,255,.08); color:#FBF3EA; border-color:rgba(232,198,106,.4)}
+.tone-ink .job-next{border-left-color:rgba(232,198,106,.25)}
+.tone-ink .job-steps li::before{background:transparent; border-color:var(--gold); color:var(--gold)}
+.tone-ink .bar,.tone-ink .track{background:rgba(255,255,255,.12)}
+.tone-wine .over{color:var(--gold)}
+.tone-wine .code,.tone-wine .share-url{--ink:#1C1714; color:#1C1714}
+.tone-ink .job-done{color:#A9DDB7}
+.tone-wine{background:radial-gradient(90% 80% at 100% 0%, rgba(232,198,106,.2), transparent 60%) padding-box,
+  linear-gradient(160deg, #4A0F19 0%, #22060B 100%) padding-box,
+  linear-gradient(140deg, rgba(240,208,138,.85), rgba(201,160,67,.18) 45%, rgba(232,198,106,.6)) border-box !important}
+.flash{background:linear-gradient(172deg, #F7ECDA, #EEDDBF)}
+/* the same golden parchment on every remaining light surface (29 Nov: "wherever white is there, do it like that") */
+:root{--card:#F4E7D1}
+.back,.acct > summary,.btn.quiet,.btn.google,.student-door,.aw-bar,.menu,.site-menu[open] .site-nav,.tabbar,.tabpanel,.code,.share-url,
+.stat,.figures div,.lb-panel,details.trow,.cert-pin,.more-body,.pb-rows,.issue,.mail,.all-clear,.scr-list li,.join-steps li,.screen .pd,.fl-n{
+  background:radial-gradient(120% 120% at 100% 0%, rgba(232,198,106,.28), rgba(232,198,106,0) 60%), linear-gradient(172deg, #F8EEDD 0%, #EEDDBF 100%) !important}
+.aw-side{background:linear-gradient(180deg, #F3E6CF 0%, #E9D6B4 100%) !important}
+.btn.quiet:hover,.back:hover{background:radial-gradient(120% 120% at 100% 0%, rgba(232,198,106,.4), rgba(232,198,106,0) 60%), linear-gradient(172deg, #FBF2E2 0%, #F1E1C4 100%) !important}
+.tone-ink .btn.quiet,.tone-wine .btn.quiet{background:rgba(255,255,255,.08) !important}
+.figures div:first-child{background:linear-gradient(160deg, #8A2433 0%, #4E1119 100%) !important; color:#fff} .figures div:nth-child(2){background:linear-gradient(160deg, #5F636A 0%, #33363B 100%) !important; color:#fff}
