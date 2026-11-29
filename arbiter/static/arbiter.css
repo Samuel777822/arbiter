@@ -1872,3 +1872,5 @@ body.tg-portal{min-height:100vh; display:flex; flex-direction:column; overflow-x
 /* 29 Nov: centered. <main> was capped at 1240-1260px but pinned to the left, so on laptops (zoom .88) pages sat off-centre */
 @media (min-width:901px){ .app.site main{margin-left:auto !important; margin-right:auto !important} }
 .tgp-main{max-width:none !important; width:100%; margin:0 !important; box-sizing:border-box}
+/* 29 Nov: a long email in the sidebar wraps inside the card instead of running past its edge */
+.who{min-width:0; max-width:100%; overflow-wrap:anywhere; word-break:break-word}
