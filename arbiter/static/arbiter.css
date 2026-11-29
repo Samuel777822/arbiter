@@ -1622,3 +1622,35 @@ table.plain th{padding:9px 12px} table.plain td{padding:11px 12px}
 .pd-1 .pd-step{height:140px} .pd-2 .pd-step{height:104px} .pd-3 .pd-step{height:80px} .pd-step b{font-size:44px}
 .flash{padding:10px 14px; margin-bottom:12px}
 @media (max-width:900px){ h1{font-size:28px} .hero-split h1{font-size:34px} .app{padding:8px} }
+
+/* ==== 29 Nov, second pass: smaller everywhere, and the richer details award-winning sites use ==== */
+/* one scale for the whole page on laptops and desktops, so type, boxes and spacing shrink together */
+@media (min-width:901px){ html{zoom:.88} .side{min-height:calc(100vh / .88 - 28px)} }
+/* headings: cream to gold, like engraved metal */
+h1,.hero-split h1{background:linear-gradient(180deg, #FFF6E6 0%, #F3E3C3 55%, #E3BF6A 100%); -webkit-background-clip:text; background-clip:text;
+  color:transparent; -webkit-text-fill-color:transparent}
+.panel h1,.app-win h1,.list h1{background:none; -webkit-text-fill-color:currentColor; color:var(--ink)}
+/* eyebrow labels with a short gold rule */
+.over{display:inline-flex; align-items:center; gap:10px}
+.over::before{content:""; width:22px; height:1.5px; background:linear-gradient(90deg, var(--gold), transparent)}
+/* a glass sidebar and header: structure without a heavy box */
+.side{background:linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.025)); border:1px solid rgba(232,198,106,.22) !important;
+  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); box-shadow:0 20px 40px -28px rgba(0,0,0,.7)}
+.site-head{background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px)}
+/* buttons with a soft metallic gradient */
+.btn{background:linear-gradient(180deg, #EBCB7E 0%, #D3AA52 100%); color:#3A0E15; box-shadow:0 1px 0 rgba(255,255,255,.45) inset, 0 10px 22px -12px rgba(0,0,0,.6)}
+.btn:hover{background:linear-gradient(180deg, #F3D894 0%, #DDB45C 100%)}
+.panel .btn:not(.quiet):not(.link),.list .btn:not(.quiet):not(.link),.app-win .btn:not(.quiet):not(.link),.picks .btn:not(.quiet):not(.link),
+.jrow .btn:not(.quiet):not(.link){background:linear-gradient(180deg, #8E2A38 0%, #6A1824 100%); color:#fff}
+.panel .btn:not(.quiet):not(.link):hover{background:linear-gradient(180deg, #9C3242 0%, #741B28 100%)}
+.btn.quiet{background:linear-gradient(180deg, #FFFCF6, #F4EADB); color:#1C1714}
+/* cards that answer the pointer: a lift and a gold glow */
+.ac,.gcard,.jrow,.wd,.ent,.list a.row,.picks a{transition:transform .18s ease, box-shadow .18s ease}
+.ac:hover,.gcard:hover,.jrow:hover,.wd:hover,.ent:hover{transform:translateY(-2px); box-shadow:0 0 0 1px rgba(232,198,106,.55), 0 18px 36px -18px rgba(201,160,67,.55) !important}
+/* section headings inside cards: a small gold diamond */
+.panel > h2:first-child::before,.panel > .lb-head h2::before{content:""; display:inline-block; width:8px; height:8px; margin:0 10px 3px 0;
+  background:var(--gold); transform:rotate(45deg); border-radius:1px}
+/* numbers that matter, in a confident weight */
+.figures b,.lb-figures b,.bd-figs b,.show-stat b{font-variant-numeric:tabular-nums}
+/* footer: quieter and tighter */
+.site-foot{padding-top:26px; margin-top:20px} .foot-grid{gap:18px}
