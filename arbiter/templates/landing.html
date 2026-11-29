@@ -8,15 +8,15 @@
     <h1>Every project, read.<br>Every app, tested.</h1>
   </div>
   <div class="hs-right">
-    <p class="lede">Arbiter reads each team's code, opens the app they built on a computer and a phone, and gives your judges a short,
-      plain report on every team: <span class="accent">a ranked shortlist, the reasons, and the questions worth asking.</span></p>
+    <p class="lede">Arbiter reads each team's code, opens their app on a computer and a phone, and gives your judges
+      <span class="accent">a ranked shortlist, the reasons, and the questions worth asking.</span></p>
     <div class="cta-row">
       <a class="btn" href="{{ '/organize' if me else '/login?next=/organize' }}">{{ 'Host a hackathon' if me else 'Sign in to get started' }}</a>
       <a class="btn quiet" href="/demo">▶ Watch the demo</a>
     </div>
-    {% if me %}<p class="small muted" style="margin-top:14px">You're signed in. <a href="/home">Open Arbiter →</a></p>
-    {% else %}<p class="student-door"><b>Taking part in a hackathon?</b> <a href="/login?next=/welcome">Sign in and enter your hackathon code →</a></p>
-    <p class="small muted" style="margin-top:8px">Invited as a judge or organizer? <a href="/login">Sign in with Google</a>.</p>{% endif %}
+    {% if me %}<p class="door-line">You're signed in. <a href="/home">Open Arbiter →</a></p>
+    {% else %}<p class="door-line"><b>Taking part?</b> <a href="/login?next=/welcome">Enter your hackathon code →</a>
+      <br><b>Judge or organizer?</b> <a href="/login">Sign in →</a></p>{% endif %}
   </div>
 </div>
 
@@ -37,7 +37,7 @@
         <div class="panel show-chart">
           <div class="chart-head"><div><h3 style="margin:0">Scores by team</h3><p class="small muted" style="margin:2px 0 0">Out of 100</p></div>
             <div class="legend"><span class="lg-ai">Arbiter's score</span><span class="lg-jd">Judges' average</span></div></div>
-          <div class="hchart" style="height:200px" aria-hidden="true">
+          <div class="hchart" style="height:150px" aria-hidden="true">
             <div class="hc-axis"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div>
             <div class="hc-cols">
             <div class="hc-col"><div class="hc-bars"><i class="hb ai" style="height:88%"></i><i class="hb jd" style="height:84%"></i></div><span class="hc-label">Team 1</span></div>
@@ -75,15 +75,6 @@
 </section>
 
 <section class="sec">
-  <div class="sec-head"><div class="over">The problem</div><h2>Two hundred teams. Five judges. One afternoon.</h2></div>
-  <div class="grid3">
-    <div class="panel"><h3>Nobody can read it all</h3><p class="muted">Judges get a few minutes a team. The best code often hides behind a weak demo, and a polished slide can hide an app that doesn't run.</p></div>
-    <div class="panel"><h3>Apps break on the day</h3><p class="muted">Links are dead, sites don't load on a phone, the "AI" is a hard-coded answer. Judges find out too late, or never.</p></div>
-    <div class="panel"><h3>Fairness is hard to show</h3><p class="muted">Participants ask why they lost. Without notes on every team, organizers can't answer.</p></div>
-  </div>
-</section>
-
-<section class="sec">
   <div class="sec-head"><div class="over">How it works</div><h2>From the last commit to a calm judging room</h2>
     <p class="lede">Arbiter does the reading and the checking. Your judges make every decision.</p></div>
   <ol class="steps big">
@@ -113,16 +104,6 @@
     <div class="panel"><h3>Your criteria, your weights</h3><p class="muted">Scores use the criteria you set. The 0–100 total is worked out from your weights, never invented by a model.</p></div>
     <div class="panel"><h3>Evidence for every claim</h3><p class="muted">Every point in a report points at what it saw: a file, a commit, a screenshot, a check that passed or failed.</p></div>
     <div class="panel"><h3>Judges have the last word</h3><p class="muted">Any judge or organizer can move any team. Each move is saved with who and when, and the final order is the judges'.</p></div>
-  </div>
-</section>
-
-<section class="sec">
-  <div class="sec-head"><div class="over">Explore</div><h2>See how Arbiter works</h2></div>
-  <div class="arrow-cards">
-    <a class="ac" href="/how-it-works"><b>How it works</b><span>From the last commit to the judging room, step by step.</span></a>
-    <a class="ac" href="/demo"><b>Watch the demo</b><span>A judge's afternoon, start to finish, in a few minutes.</span></a>
-    <a class="ac" href="/pricing"><b>Pricing</b><span>Free for organizers. A small fee per team, shown before you accept.</span></a>
-    <a class="ac" href="/faq"><b>Questions</b><span>Privacy, fairness, what Arbiter checks and what it doesn't.</span></a>
   </div>
 </section>
 

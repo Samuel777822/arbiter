@@ -1672,3 +1672,16 @@ h1,.hero-split h1{background:linear-gradient(180deg, #FFF6E6 0%, #F3E3C3 55%, #E
   .nav{flex-direction:row; flex-wrap:wrap; justify-content:center; gap:4px}
   .who{text-align:center; border-top:0; padding-top:0}
 }
+
+/* ==== 29 Nov: a shorter home and sign-in, so the good part shows without scrolling on a laptop ==== */
+.hero-home{padding-top:10px !important; padding-bottom:10px !important}
+.hero-split{gap:28px} .hero-split .lede{margin:0 0 14px}
+.door-line{margin:12px 0 0; font-size:13px; color:rgba(255,246,230,.78); line-height:1.6}
+.door-line b{color:#FFF6E6; font-weight:600} .door-line a{color:var(--gold); white-space:nowrap} .door-line .sep{margin:0 6px; opacity:.5}
+.hero-frame{padding-top:22px; margin-bottom:22px} .hero-frame .aw-body{max-height:none}
+.sec{margin:28px 0} .band-dark{margin:4px 0 24px}
+.login-go{margin-top:16px}
+.login-test{margin-top:18px; max-width:560px; padding:14px 18px}
+.login-test h3{margin:0 0 2px} .login-test .hint{margin:0 0 10px}
+.login-fields{display:grid; grid-template-columns:1fr 1fr; gap:10px} .login-fields .field{margin-bottom:10px}
+@media (max-width:600px){ .login-fields{grid-template-columns:1fr; gap:0} .door-line .sep{display:none} .door-line a{display:inline} }
