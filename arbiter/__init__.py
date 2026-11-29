@@ -11,8 +11,10 @@ from . import db as dbmod
 
 # 27 Nov: what a page may load. Our own files, Google's fonts, images over https (Google profile photos); scripts only from us
 # (inline ones too: the pages use small inline scripts); nothing may frame us or send forms elsewhere.
-CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-       "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self'; connect-src 'self'; "
+SUPPORT_API_BASE = os.getenv("SUPPORT_API_BASE", "https://agentdaemon.xyz").strip().rstrip("/")
+_SUPPORT_SRC = f" {SUPPORT_API_BASE}" if SUPPORT_API_BASE else ""
+CSP = (f"default-src 'self'; script-src 'self' 'unsafe-inline'{_SUPPORT_SRC}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+       f"font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self'; connect-src 'self'{_SUPPORT_SRC}; "
        "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
 
 
@@ -86,7 +88,12 @@ def create_app(test_config: dict | None = None) -> Flask:
                     here["back"] = {"label": "All your places", "url": "/choose"}
             except Exception:                                    # wayfinding must never break a page
                 pass
-        return {"csrf": session["csrf"], "me": me, "here": here}
+        return {
+            "csrf": session["csrf"],
+            "me": me,
+            "here": here,
+            "support_api_base": os.getenv("SUPPORT_API_BASE", "https://agentdaemon.xyz").strip().rstrip("/"),
+        }
 
     import json as _json
 

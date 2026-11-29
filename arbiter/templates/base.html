@@ -66,5 +66,8 @@ document.addEventListener("keydown", function (e) {
   if (e.key === "Escape") document.querySelectorAll("details.drop[open], details.acct[open], details.site-menu[open]").forEach(function (d) { d.removeAttribute("open"); });
 });
 </script>
+{% if support_api_base %}
+<script src="{{ support_api_base }}/support-widget.js" data-product="arbiter" data-api-base="{{ support_api_base }}" defer></script>
+{% endif %}
 </body>
 </html>
