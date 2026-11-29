@@ -1834,3 +1834,37 @@ body.tg-portal{min-height:100vh; display:flex; flex-direction:column; overflow-x
 .tgp-others{width:min(720px,100%)}
 .pt-core img.pt-crest{filter:none} .pt-core img.pt-emblem{filter:drop-shadow(0 0 8px rgba(226,178,108,.55))}
 .tgp-arb-word{height:24px; width:auto; margin:0 0 2px; filter:brightness(0) invert(1) drop-shadow(0 0 10px rgba(243,216,148,.35))}
+
+/* 29 Nov: the portal explains itself: what TechGates is, what Arbiter does and for whom, the three products and the founders */
+.pt-big{--size:min(200px,52vw)}
+.tgp-main{gap:10px}
+.tgp-sub{margin:4px 0 0; font-size:14px; color:rgba(251,243,234,.75)}
+.tgp-arbiter{display:flex; flex-direction:column; align-items:center; gap:7px; max-width:760px}
+.tgp-gate{display:block; border-radius:50%}
+.tgp-gate:hover .pt-r3{animation-duration:3.5s}
+.tgp-q{font-size:18px; color:#FFF6E6}
+.tgp-what{margin:0; font-size:13.5px; line-height:1.55; color:rgba(251,243,234,.8); max-width:640px} .tgp-what b{color:#FFF6E6}
+.tgp-roles{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; width:100%; margin:4px 0 2px}
+.tgp-roles a{display:flex; flex-direction:column; gap:2px; padding:9px 12px; border-radius:14px; text-decoration:none; text-align:left;
+  background:linear-gradient(160deg, rgba(232,198,106,.16), rgba(232,198,106,.04)); border:1px solid rgba(232,198,106,.3); transition:border-color .18s ease, transform .18s ease}
+.tgp-roles a:hover{border-color:rgba(232,198,106,.7); transform:translateY(-1px)}
+.tgp-roles b{font-size:13.5px; color:var(--gold)} .tgp-roles span{font-size:12px; line-height:1.4; color:rgba(251,243,234,.78)}
+.tgp-about{width:min(980px,100%); margin:34px 0 6px; padding:26px 28px; border-radius:24px; text-align:left;
+  background:linear-gradient(160deg, rgba(20,4,8,.42), rgba(20,4,8,.18)); border:1px solid rgba(232,198,106,.3)}
+.tgp-about h2{margin:4px 0 6px; font-size:26px}
+.tgp-about-lede{margin:0 0 16px; font-size:14px; color:rgba(251,243,234,.8)} .tgp-about-lede a{color:var(--gold)}
+.tgp-prods{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px}
+.tgp-prod{display:flex; flex-direction:column; gap:4px; padding:14px 16px; border-radius:16px; text-decoration:none; color:#FFF6E6;
+  background:linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.02)); border:1px solid rgba(232,198,106,.22); transition:border-color .18s ease}
+.tgp-prod:hover{border-color:rgba(232,198,106,.6)}
+.tgp-prod > b{font-size:16px} .tgp-prod small{font-size:12px; color:var(--gold)} .tgp-prod span{font-size:13px; line-height:1.5; color:rgba(251,243,234,.78)}
+.tgp-fh{margin:18px 0 10px; font-size:15px; color:#FFF6E6}
+.tgp-founders{display:flex; flex-wrap:wrap; align-items:center; gap:12px 22px}
+.tgp-founder{display:flex; align-items:center; gap:12px}
+.tgp-founder img{width:56px; height:56px; border-radius:50%; object-fit:cover; border:1.5px solid rgba(232,198,106,.6)}
+.tgp-founder b{display:block; font-size:14.5px; color:#FFF6E6} .tgp-founder small{display:block; font-size:12px; color:var(--gold)}
+.tgp-founder em{display:block; font-style:normal; font-size:12px; color:rgba(251,243,234,.7)}
+.tgp-more{margin-left:auto; font-size:13.5px; font-weight:600; color:var(--gold)}
+@media (max-width:700px){
+  .tgp-roles,.tgp-prods{grid-template-columns:1fr} .tgp-about{padding:20px 16px} .tgp-more{margin-left:0}
+}
