@@ -1934,3 +1934,14 @@ h2,.sec-head h2,.band-dark h2{color:#FBF3EA}
 .tgp-svc,.tgp-prod,.tgp-about,.hero-frame,.band-dark,.cta-dark,.site-head,.side{border-color:rgba(242,201,205,.22) !important}
 .tone-ink .job-steps li::before{border-color:rgba(242,201,205,.7) !important; color:#F2C9CD !important}
 .who a,.who .btn.link{color:#F2C9CD}
+
+/* ==== 29 Nov: the card edge must show on the wine. An oxblood edge vanished into the wine, so the edge is a rose shimmer
+   (visible on the wine) with a fine oxblood line just inside (visible on the white). Labels inside cards are oxblood. ==== */
+.panel,.list,.picks,.ac,.gcard,.stat,.glance-tile,.org-card,.team-card,.ev-card,.todo-card,.q-card,.tier,.story,.jrow,.cmp,.mail,.app-win,.job:not(.tone-ink),.tabpanel{
+  border:2px solid transparent !important;
+  background:linear-gradient(160deg, #FFFFFF 0%, #FFFBF8 45%, #F8ECEB 100%) padding-box,
+             linear-gradient(135deg, #F8DADD 0%, #D77B87 30%, #F4CED2 55%, #B94A5A 80%, #F2C9CD 100%) border-box !important;
+  box-shadow:inset 0 0 0 1px rgba(122,30,44,.28), 0 18px 36px -22px rgba(10,2,4,.65) !important}
+.panel .over,.story .over,.tabpanel .over,.list .over,.app-win .over,.glance-tile .over,.team-card .over{color:#9C3242}
+.panel .over::before,.story .over::before,.tabpanel .over::before,.list .over::before{background:linear-gradient(90deg, #9C3242, transparent)}
+.grid2.price{align-items:start}
