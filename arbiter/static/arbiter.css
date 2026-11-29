@@ -1654,3 +1654,21 @@ h1,.hero-split h1{background:linear-gradient(180deg, #FFF6E6 0%, #F3E3C3 55%, #E
 .figures b,.lb-figures b,.bd-figs b,.show-stat b{font-variant-numeric:tabular-nums}
 /* footer: quieter and tighter */
 .site-foot{padding-top:26px; margin-top:20px} .foot-grid{gap:18px}
+
+/* ==== 29 Nov: "Where to today?" — each place says what it is and has one clear button ==== */
+.places .place{display:grid; grid-template-columns:1fr auto; gap:16px; align-items:center; padding:14px 20px}
+.place-top{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+.place-top > b{font-family:var(--serif); font-weight:650; font-size:17px}
+.place-line{margin:4px 0 0; font-size:13.5px; color:var(--muted); line-height:1.45}
+.place-line b{color:var(--ink); font-weight:600}
+.places .place .btn{white-space:nowrap}
+.place-judge{background:linear-gradient(90deg, rgba(232,198,106,.16), transparent 70%); box-shadow:inset 3px 0 0 var(--gold)}
+@media (max-width:600px){ .places .place{grid-template-columns:1fr; gap:10px; padding:14px 16px} .places .place .btn{justify-self:start} }
+/* phones: one column again (the 29 Nov compact pass set a 220px sidebar column for every width) */
+@media (max-width:900px){
+  .app{grid-template-columns:1fr; padding:8px; gap:10px}
+  .side{position:static; min-height:0 !important; padding:12px 10px; gap:10px}
+  .brand{justify-content:center}
+  .nav{flex-direction:row; flex-wrap:wrap; justify-content:center; gap:4px}
+  .who{text-align:center; border-top:0; padding-top:0}
+}
