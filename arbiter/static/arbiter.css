@@ -1874,3 +1874,29 @@ body.tg-portal{min-height:100vh; display:flex; flex-direction:column; overflow-x
 .tgp-main{max-width:none !important; width:100%; margin:0 !important; box-sizing:border-box}
 /* 29 Nov: a long email in the sidebar wraps inside the card instead of running past its edge */
 .who{min-width:0; max-width:100%; overflow-wrap:anywhere; word-break:break-word}
+
+/* ==== 29 Nov, third pass: white cards with an oxblood edge. The gold tint, glow and gold borders are gone; gold is kept for
+   the main action on the wine. Text and links inside cards are oxblood; headings in cards carry an oxblood gradient. ==== */
+:root{--card:#FFFDF9}
+.panel,.list,.picks,.ac,.gcard,.stat,.glance-tile,.org-card,.team-card,.ev-card,.todo-card,.q-card,.tier,.story,.jrow,.cmp,.mail,.app-win,.job:not(.tone-ink),.tabpanel{
+  border:1.5px solid transparent !important;
+  background:linear-gradient(#FFFDF9, #FFFDF9) padding-box,
+             linear-gradient(135deg, #9C3242 0%, #C25A68 35%, #7A1E2C 65%, #4E1119 100%) border-box !important;
+  box-shadow:0 18px 36px -24px rgba(10,2,4,.6) !important}
+.back,.acct > summary,.btn.quiet,.btn.google,.student-door,.aw-bar,.menu,.site-menu[open] .site-nav,.tabbar,.code,.share-url,
+.figures div:not(:first-child):not(:nth-child(2)),.lb-panel,details.trow,.cert-pin,.more-body,.pb-rows,.issue,.all-clear,.scr-list li,.join-steps li,.screen .pd,.fl-n,.flash{
+  background:#FFFDF9 !important}
+.aw-side{background:#FBF6F2 !important}
+.btn.quiet{border:1px solid rgba(122,30,44,.45) !important; color:#5E1622 !important}
+.btn.quiet:hover,.back:hover{background:#FBF1F1 !important}
+.list li + li,table.plain tr + tr td,table.plain tbody tr td{border-color:rgba(122,30,44,.12)}
+table.plain th{background:rgba(122,30,44,.05)}
+a.row:hover,.list.go .row:hover,.picks a:hover{background:#FBF4F4}
+.panel h2,.panel h3,.list .row b,.story h2,.story h3,.tabpanel h2,.tabpanel h3,.app-win h3,.ac b,.place-top > b,.jrow h3{
+  background:linear-gradient(180deg, #8E2A38 0%, #4E1119 100%); -webkit-background-clip:text; background-clip:text;
+  color:transparent; -webkit-text-fill-color:transparent}
+.panel a:not(.btn),.story a:not(.btn),.tabpanel a:not(.btn),.list a:not(.btn):not(.row){color:#7A1E2C}
+.steps li::before,.job-steps li::before,.how-steps li::before{background:#FFFDF9 !important; border-color:#9C3242 !important; color:#7A1E2C !important}
+.tone-ink .job-steps li::before{background:transparent !important; border-color:var(--gold) !important; color:var(--gold) !important}
+.place-judge{background:linear-gradient(90deg, rgba(156,50,66,.08), transparent 70%); box-shadow:inset 3px 0 0 #9C3242}
+.panel > h2:first-child::before,.panel > .lb-head h2::before{background:#9C3242}
