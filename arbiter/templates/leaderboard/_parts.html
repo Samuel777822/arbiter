@@ -23,6 +23,20 @@
 </div>
 {% endmacro %}
 {% macro figures(stats) %}
-<div class="lb-figures"><div><b>{{ stats.teams }}</b><span>teams</span></div><div><b>{{ stats.people }}</b><span>participants</span></div>
+<div class="lb-figures"><div><b>{{ stats.teams }}</b><span>teams</span></div>
+  {% if stats.people or not stats.added %}<div><b>{{ stats.people }}</b><span>participants</span></div>{% endif %}
   <div><b>{{ stats.submitted }}</b><span>submitted</span></div></div>
+{% endmacro %}
+{% macro entrants_board(rows, status='') %}
+<div class="entrants">
+  {% for r in rows %}
+  <div class="ent">
+    <span class="ent-mono" aria-hidden="true">{{ r.project[:1]|upper }}</span>
+    <div class="ent-body"><b>{{ r.project }}</b><span>{{ r.name if r.name != r.project else '' }}{% if r.members %}{{ ' · ' if r.name != r.project }}{{ r.members }} {{ 'person' if r.members == 1 else 'people' }}{% endif %}</span>
+      {% if r.tagline %}<p>{{ r.tagline }}</p>{% endif %}</div>
+    {% if status in ('judging', 'results', 'closed') %}{% if r.has_code or r.submitted %}<span class="pill next">Being judged</span>{% else %}<span class="pill">No code</span>{% endif %}
+    {% elif r.submitted %}<span class="pill ok">Submitted</span>{% else %}<span class="pill">Not yet</span>{% endif %}
+  </div>
+  {% endfor %}
+</div>
 {% endmacro %}

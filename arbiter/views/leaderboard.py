@@ -39,7 +39,7 @@ def register(app):
             if not user:
                 return redirect(f"/login?next=/e/{slug}/leaderboard")
             abort(404)
-        data = {"stats": board.stats(g.db, event)}
+        data = {"stats": board.stats(g.db, event), "entrants": board.entrants(g.db, event)}
         if after:                                                  # only the published, final decision is ever ranked
             data["final"] = board.final(g.db, event)
         mine = people.team_for_student(g.db, user["id"], slug) if user else None

@@ -1533,3 +1533,92 @@ main > .page-art{opacity:.32} main > .page-art.big{opacity:.5} main > .page-art.
 .lb-list li.mine{background:#F3E3E2}
 .hero .tg-word,.lede .tg-word,.sec-head .tg-word{filter:brightness(0) invert(1)}
 .site-menu > summary{background:rgba(255,255,255,.1); color:var(--ink); border-color:rgba(232,198,106,.35)}
+
+/* ==== 29 Nov: fixes from the live test ==== */
+/* calmer, smaller type: less scrolling */
+body{font-size:15.5px; line-height:1.6}
+h1{font-size:42px} .hero-split h1{font-size:52px}
+.lede{font-size:16px}
+/* step numbers: gold discs with dark numbers, readable on the wine and in a card */
+.steps li::before{background:var(--gold); color:#3A0E15; border:0; font-family:var(--sans); font-weight:800; font-size:13px;
+  width:28px; height:28px}
+.steps li.done::before{background:var(--green-soft); color:var(--green-ink)}
+.steps li.next::before{background:var(--accent); color:var(--on-accent)}
+.steps li{padding:11px 0; gap:12px; grid-template-columns:30px 1fr auto}
+/* the big steps (home page, how it works): a compact two-column grid of cards instead of a long list */
+.steps.big{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px}
+.steps.big li{grid-template-columns:30px 1fr; align-items:start; padding:16px 18px; border:1px solid rgba(232,198,106,.28);
+  border-radius:18px; background:rgba(20,4,8,.18)}
+.steps.big li:first-child{border-top:1px solid rgba(232,198,106,.28)}
+.steps.big li::before{width:30px; height:30px; font-size:14px}
+.steps.big b{font-size:15.5px; margin-bottom:2px}
+.steps.big span{font-size:14px; line-height:1.5}
+@media (max-width:760px){ .steps.big{grid-template-columns:1fr} }
+/* the progress track: a line from each circle to the next, with the arrow head at the next circle */
+.flow li:not(.end)::after{top:27px; right:auto; left:calc(50% + 21px); width:calc(100% - 42px); height:2px; background:rgba(232,198,106,.45)}
+.flow li:not(.end)::before{content:""; top:22px; right:auto; left:calc(150% - 28px); width:0; height:0; color:transparent;
+  border-left:8px solid rgba(232,198,106,.75); border-top:6px solid transparent; border-bottom:6px solid transparent}
+.flow li.busy::after{background:linear-gradient(90deg, transparent 0 40%, var(--gold) 40% 60%, transparent 60%); background-size:300% 100%}
+.fl-n{background:var(--card); color:#1C1714; border:1.5px solid rgba(201,160,67,.6); font-weight:700}
+.flow li.busy .fl-n{border-color:var(--gold); color:#7A1E2C}
+.flow li.end .fl-n{background:var(--green-soft); border-color:#A9CDA9; color:var(--green-ink)}
+.fl-l{color:var(--ink-2)}
+@media (max-width:900px){ .flow li:nth-child(4)::after,.flow li:nth-child(4)::before{display:none} }
+/* before the results: a real board of every team */
+.lb-wait{display:flex; align-items:center; justify-content:center; gap:8px; font-weight:600; color:var(--ink); margin:2px 0 14px}
+.lb-figures{gap:28px; margin-top:10px} .lb-figures b{font-family:var(--sans); font-weight:800; color:var(--accent); font-size:34px}
+.entrants{display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px}
+.ent{display:grid; grid-template-columns:42px minmax(0,1fr); grid-template-rows:auto auto; column-gap:12px; row-gap:8px; padding:14px 16px;
+  border:1px solid var(--line); border-radius:16px; background:#FFFDF9}
+.ent-mono{grid-row:1 / span 2; width:42px; height:42px; border-radius:12px; display:grid; place-items:center; background:#7A1E2C; color:#F3D58A;
+  font:800 18px var(--sans)}
+.ent-body b{display:block; font-size:15.5px; line-height:1.3} .ent-body span{font-size:12.5px; color:var(--muted)}
+.ent-body p{margin:4px 0 0; font-size:13px; color:var(--ink-2); line-height:1.45; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+.ent .pill{grid-column:2; justify-self:start}
+.scr-wait{text-align:center; font-size:28px; font-weight:700; color:var(--accent); margin:10px 0 0}
+.screen .entrants{grid-template-columns:repeat(auto-fill, minmax(300px, 1fr))}
+
+/* ==== 29 Nov: density and depth. Smaller everything, warm parchment cards with a gold edge, grain on the wine. ==== */
+:root{--card:#F7EEE1}
+body,body.screen{font-size:14.5px; line-height:1.55;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .8 0 0 0 .045 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(1500px 1100px at 85% -12%, #922C3B 0%, #6E1A27 42%, #4A111A 100%) no-repeat, #4A111A}
+h1{font-size:34px; margin:6px 0 8px} .hero-split h1{font-size:46px}
+h2{font-size:20px} h3{font-size:15px}
+.lede{font-size:15px; line-height:1.55}
+.over{font-size:11px}
+.app{grid-template-columns:220px minmax(0,1fr); gap:18px; padding:14px 16px}
+.side{padding:20px 12px 16px; gap:18px; top:14px; min-height:calc(100vh - 28px)}
+.brand{grid-template-columns:44px minmax(0,1fr)} .brand img.mark{width:44px} .brand b .arb-word{height:16px}
+.nav a{padding:8px 10px 8px 38px; font-size:13.5px; border-radius:12px} .nav a::before{left:12px; width:17px; height:17px} .nav a.on::after{left:-12px}
+main{max-width:1260px; padding:2px 4px 44px}
+.topbar{margin:2px 0 4px}
+.hero{padding:8px 0 14px} .hero-home{min-height:0; padding-top:24px}
+main > .page-art{width:min(230px,22%)} main > .page-art.big{width:min(300px,28%)} main > .page-art.quiet{width:min(170px,16%)}
+.panel{padding:18px 20px; margin-bottom:14px; border-radius:18px}
+.panel,.list,.picks,.ac,.gcard,.stat,.glance-tile,.org-card,.team-card,.ev-card,.todo-card,.q-card,.tier,.story,.jrow,.cmp,.mail,.app-win{
+  border:1px solid transparent !important;
+  background:linear-gradient(180deg, #FBF4EA 0%, #F4E9DA 100%) padding-box,
+             linear-gradient(140deg, rgba(240,208,138,.95) 0%, rgba(201,160,67,.18) 38%, rgba(201,160,67,.12) 62%, rgba(232,198,106,.7) 100%) border-box !important;
+  box-shadow:0 1px 0 rgba(255,255,255,.5) inset, 0 18px 36px -24px rgba(10,2,4,.7)}
+.ac:hover,.gcard:hover,.jrow:hover,a.row:hover{transform:translateY(-2px); transition:transform .18s ease}
+.list .row{padding:13px 18px} .row b{font-size:15.5px}
+.btn{padding:9px 16px; font-size:13.5px; border-radius:12px} .btn.big{padding:12px 20px}
+input[type=text],input[type=email],input[type=url],input[type=tel],input[type=number],input[type=date],input[type=datetime-local],select,textarea{padding:9px 12px; font-size:14px}
+.field{margin-bottom:12px}
+table.plain th{padding:9px 12px} table.plain td{padding:11px 12px}
+.figures{gap:10px; margin-top:14px} .figures div{padding:13px 15px; border-radius:16px} .figures b{font-size:26px}
+.figures div:first-child,.figures div:nth-child(2){min-height:88px} .figures div:first-child b,.figures div:nth-child(2) b{font-size:30px}
+.sec{margin:38px 0} .sec-head{margin-bottom:14px}
+.grid3{gap:12px} .grid3 .panel,.grid2 .panel{margin:0}
+.steps li{padding:9px 0}
+.hero-frame{padding:30px 32px 0; border-radius:24px} .band-dark{padding:30px 34px; margin:6px 0 30px; border-radius:24px}
+.band-dark h2{font-size:26px; margin-bottom:18px} .bd-figs b{font-size:34px}
+.who-dark{gap:12px} .wd{min-height:220px; padding:20px} .wd h3{font-size:22px}
+.arrow-cards .ac{min-height:120px; padding:18px 48px 18px 18px}
+.cta-dark{padding:26px 30px}
+.show-stat{min-height:130px; padding:18px 20px} .show-stat b{font-size:44px}
+.lb-panel{padding:16px 18px} .lb-list li{padding:11px 12px} .podium{margin:8px auto 22px}
+.pd-1 .pd-step{height:140px} .pd-2 .pd-step{height:104px} .pd-3 .pd-step{height:80px} .pd-step b{font-size:44px}
+.flash{padding:10px 14px; margin-bottom:12px}
+@media (max-width:900px){ h1{font-size:28px} .hero-split h1{font-size:34px} .app{padding:8px} }

@@ -229,7 +229,9 @@ def people(db: DB, event: dict) -> dict:
                                  "WHERE t.event_id = ?", (eid,), 0),
             "projects": db.value("SELECT COUNT(*) AS n FROM teams WHERE event_id = ? AND status = 'active' AND repo_url != ''", (eid,), 0),
             "live_sites": db.value("SELECT COUNT(*) AS n FROM teams WHERE event_id = ? AND status = 'active' AND live_url != ''", (eid,), 0),
-            "judges": db.value("SELECT COUNT(*) AS n FROM event_judges WHERE event_id = ?", (eid,), 0)}
+            "judges": db.value("SELECT COUNT(*) AS n FROM event_judges WHERE event_id = ?", (eid,), 0),
+            "added": db.value("SELECT COUNT(*) AS n FROM teams t WHERE t.event_id = ? AND t.status = 'active' AND NOT EXISTS "
+                              "(SELECT 1 FROM team_members m WHERE m.team_id = t.id)", (eid,), 0)}
 
 
 def started_at(db: DB, event: dict) -> str:

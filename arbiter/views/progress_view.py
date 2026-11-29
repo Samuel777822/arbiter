@@ -41,6 +41,9 @@ def register(app):
         event, role, org = viewer(g.db, g.user, slug)
         if not event:
             abort(404)
+        # 29 Nov: someone who organizes and also judges, arriving from the judging room, sees the judge's menu and view
+        if role in ("organizer", "founder") and request.args.get("as") == "judge" and people.event_for_judge(g.db, g.user["id"], slug):
+            role, org = "judge", None
         return event, role, org
 
     def when(event, b):
