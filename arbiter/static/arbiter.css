@@ -1900,3 +1900,17 @@ a.row:hover,.list.go .row:hover,.picks a:hover{background:#FBF4F4}
 .tone-ink .job-steps li::before{background:transparent !important; border-color:var(--gold) !important; color:var(--gold) !important}
 .place-judge{background:linear-gradient(90deg, rgba(156,50,66,.08), transparent 70%); box-shadow:inset 3px 0 0 #9C3242}
 .panel > h2:first-child::before,.panel > .lb-head h2::before{background:#9C3242}
+
+/* ==== 29 Nov: Crimson Pro for all reading text (close to the printed ESV), and white cards with a soft white-to-blush gradient ====
+   font-size-adjust matches Crimson's x-height to the old sans, so every existing size stays as readable as before. */
+:root{--sans:"Crimson Pro", Georgia, "Times New Roman", serif; --serif:"Crimson Pro", Georgia, "Times New Roman", serif}
+body,body.screen,button,input,select,textarea,.btn{font-family:var(--sans); font-size-adjust:.5}
+.btn,button{font-weight:600; letter-spacing:.01em}
+h1,h2,.over,.hero-split h1,.name-daemon,.name-gatehub,.tgp-arb-word,.place-badge,.pd-place,.screen h1{font-size-adjust:none}
+code,.code,.mono,kbd,pre{font-size-adjust:none}
+.panel,.list,.picks,.ac,.gcard,.stat,.glance-tile,.org-card,.team-card,.ev-card,.todo-card,.q-card,.tier,.story,.jrow,.cmp,.mail,.app-win,.job:not(.tone-ink),.tabpanel{
+  background:linear-gradient(160deg, #FFFFFF 0%, #FFFBF8 45%, #F8ECEB 100%) padding-box,
+             linear-gradient(135deg, #9C3242 0%, #C25A68 35%, #7A1E2C 65%, #4E1119 100%) border-box !important}
+.back,.acct > summary,.btn.quiet,.btn.google,.student-door,.aw-bar,.menu,.site-menu[open] .site-nav,.tabbar,.code,.share-url,
+.figures div:not(:first-child):not(:nth-child(2)),.lb-panel,details.trow,.cert-pin,.more-body,.pb-rows,.issue,.all-clear,.scr-list li,.join-steps li,.screen .pd,.fl-n,.flash{
+  background:linear-gradient(160deg, #FFFFFF 0%, #FBF1F0 100%) !important}
