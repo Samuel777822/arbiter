@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Cinzel:wght@600&family=Source+Serif+4:ital@1&display=swap" rel="stylesheet">
 <link rel="preload" href="{{ url_for('static', filename='fonts/ArbiterDisplay.woff2') }}?v=2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{{ url_for('static', filename='fonts/TechGatesDisplay.woff2') }}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=103">
+<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=104">
 </head>
 <body class="tg-portal">
 {% macro portal(kind, size, n) -%}
@@ -54,11 +54,11 @@
     <div class="tgp-row">
       <a class="tgp-svc svc-daemon" href="https://incidentagent.agentdaemon.xyz" rel="noopener">
         {% call portal('daemon', 'small', 8) %}<img class="pt-crest" src="{{ url_for('static', filename='art/brands/agentdaemon-crest.webp') }}?v=1" alt="">{% endcall %}
-        <span><em class="svc-eye">Other TechGates service</em><b class="name-daemon">Agent Daemon</b><small>AI agents that watch, fix and test your code</small></span>
+        <span><b class="name-daemon">Agent Daemon</b><small>AI agents that watch, fix and test your code</small></span>
       </a>
       <a class="tgp-svc svc-gatehub" href="https://samuel777822.github.io/GateHub/" rel="noopener">
         {% call portal('gatehub', 'small', 8) %}<img class="pt-emblem" src="{{ url_for('static', filename='art/brands/gatehub-emblem.svg') }}?v=1" alt="">{% endcall %}
-        <span><em class="svc-eye">Other TechGates service</em><b class="name-gatehub">GATE HUB</b><small>Free study site for the GATE exam: past questions, mock tests, notes</small></span>
+        <span><b class="name-gatehub">GATE HUB</b><small>Free study site for the GATE exam: past questions, mock tests, notes</small></span>
       </a>
     </div>
   </section>

@@ -1869,19 +1869,6 @@ body.tg-portal{min-height:100vh; display:flex; flex-direction:column; overflow-x
   .tgp-roles,.tgp-prods{grid-template-columns:1fr} .tgp-about{padding:20px 16px} .tgp-more{margin-left:0}
 }
 
-/* 29 Nov: on wide screens all three gates share the first screen: Agent Daemon on the left, Arbiter in the middle, GateHub on the right */
-.svc-eye{display:none}
-@media (min-width:1100px){
-  .tgp-main{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,700px) minmax(0,1fr); grid-template-areas:"title title title" "left center right" "about about about";
-    column-gap:30px; row-gap:6px; align-items:center; justify-items:center}
-  .tgp-title{grid-area:title} .tgp-arbiter{grid-area:center} .tgp-about{grid-area:about}
-  .tgp-others,.tgp-row{display:contents} .tgp-others-h{display:none}
-  .svc-daemon{grid-area:left; justify-self:end} .svc-gatehub{grid-area:right; justify-self:start}
-  .tgp-svc{flex-direction:column; text-align:center; gap:10px; width:220px; padding:18px 16px; margin-top:-60px}
-  .tgp-svc .pt-small{--size:118px}
-  .svc-eye{display:block; font-style:normal; font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:rgba(251,243,234,.55); margin-bottom:6px}
-  .tgp-svc small{margin-top:5px}
-}
 /* 29 Nov: centered. <main> was capped at 1240-1260px but pinned to the left, so on laptops (zoom .88) pages sat off-centre */
 @media (min-width:901px){ .app.site main{margin-left:auto !important; margin-right:auto !important} }
 .tgp-main{max-width:none !important; width:100%; margin:0 !important; box-sizing:border-box}
