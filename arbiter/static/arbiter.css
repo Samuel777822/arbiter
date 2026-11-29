@@ -1818,3 +1818,19 @@ body.tg-portal{min-height:100vh; display:flex; flex-direction:column; overflow-x
 }
 @media (min-width:901px){ body.tg-portal{min-height:calc(100vh / .88)} }
 .tgp-cap small{max-width:520px} .pt-swirl{opacity:.72}
+
+/* 29 Nov: the two smaller gates show their own brands: Agent Daemon's crest and Cinzel capitals, GateHub's temple and its display font */
+@font-face{font-family:"GateHub Display"; src:url("fonts/GateHubDisplay.woff2") format("woff2"); font-display:swap}
+.pt-small{--size:96px}
+.pt-daemon{--c1:#FF6B7A; --c2:#9B5CFF; --glow:rgba(190,70,140,.5)}
+.pt-gatehub{--c1:#F3D39A; --c2:#B9773A; --glow:rgba(226,178,108,.45)}
+.pt-small .pt-core{inset:22%}
+.pt-crest{width:100%; height:100%; border-radius:50%; object-fit:cover; box-shadow:0 0 0 1px rgba(255,107,122,.5), 0 0 14px rgba(155,92,255,.55)}
+.pt-emblem{width:112%; height:auto; filter:drop-shadow(0 0 8px rgba(226,178,108,.55))}
+.name-daemon{font-family:"Cinzel", "Times New Roman", serif !important; font-weight:600; letter-spacing:.18em; text-transform:uppercase; font-size:14px !important}
+.name-gatehub{font-family:"GateHub Display", "Cinzel", Georgia, serif !important; font-weight:700; letter-spacing:.14em; font-size:16px !important; color:#F1DDB4}
+.tgp-svc small{display:block; margin-top:3px; line-height:1.4}
+.svc-daemon:hover{border-color:rgba(255,107,122,.55)} .svc-gatehub:hover{border-color:rgba(226,178,108,.6)}
+.tgp-others{width:min(720px,100%)}
+.pt-core img.pt-crest{filter:none} .pt-core img.pt-emblem{filter:drop-shadow(0 0 8px rgba(226,178,108,.55))}
+.tgp-arb-word{height:24px; width:auto; margin:0 0 2px; filter:brightness(0) invert(1) drop-shadow(0 0 10px rgba(243,216,148,.35))}
