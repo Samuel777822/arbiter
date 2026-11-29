@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ event.name }} · Leaderboard</title>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=90">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Crimson+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=109">
 </head>
 <body class="screen">
-{% from "leaderboard/_parts.html" import podium, countdown, figures, ordinal, awards %}
+{% from "leaderboard/_parts.html" import podium, countdown, figures, ordinal, awards, entrants_board %}
 <main class="scr">
   <header class="scr-head"><img src="{{ url_for('static', filename='art/arbiter-word-ink.svg') }}?v=1" alt="Arbiter" class="scr-word">
     <div><div class="ns-label">{{ event.org_name }}</div><h1>{{ event.name }}</h1></div></header>
@@ -16,7 +16,9 @@
       <div class="lb-awards">{{ awards(r.awards) }}</div></li>{% endfor %}</ol>{% endif %}
   {% else %}
     {% if event.status in ('ready', 'live') and stats.deadline %}{{ countdown(stats) }}{% endif %}
+    {% if event.status == 'judging' %}<p class="scr-wait">The judges are deciding</p>{% endif %}
     {{ figures(stats) }}
+    {% if entrants %}<div class="panel" style="margin-top:26px">{{ entrants_board(entrants, event.status) }}</div>{% endif %}
   {% endif %}
 </main>
 <script>

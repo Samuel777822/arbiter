@@ -9,6 +9,7 @@ import re
 import secrets
 import sqlite3
 import threading
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -57,8 +58,28 @@ def pool():
             from psycopg_pool import ConnectionPool
             _POOL = ConnectionPool(database_url(), min_size=0, max_size=int(os.getenv("ARBITER_DB_POOL", "24")), max_idle=240,
                                    kwargs={"row_factory": dict_row, "connect_timeout": 10, "prepare_threshold": None},
-                                   check=ConnectionPool.check_connection, open=True, name="arbiter")
+                                   check=_check_if_idle, open=True, name="arbiter")
         return _POOL
+
+
+_LAST_USED: dict[int, float] = {}
+
+
+def _check_if_idle(conn) -> None:
+    """29 Nov: checking every connection before each page cost a round trip to the database on every click. A connection
+    handed back in the last 30 seconds is alive, so only one that sat idle longer is checked."""
+    if time.monotonic() - _LAST_USED.get(id(conn), 0.0) > 30:
+        from psycopg_pool import ConnectionPool
+        ConnectionPool.check_connection(conn)
+
+
+def _timing():
+    """Per-page database time and query count, for the Server-Timing header (only inside a request)."""
+    try:
+        from flask import g, has_request_context
+        return g if has_request_context() else None
+    except Exception:
+        return None
 
 
 def connect():
@@ -86,19 +107,41 @@ class DB:
     def __init__(self, conn=None):
         self.conn = conn or connect()
         self._closed = False
+        self.memo: dict | None = None        # a page's handle sets {}: the same read runs once per page (29 Nov, speed)
+
+    def _read(self, how: str, sql: str, params):
+        """A read, remembered for the rest of the page when memo is on. Any write clears what was remembered."""
+        if self.memo is None:
+            rows = self.run(sql, params)
+            return rows.fetchone() if how == "one" else rows.fetchall()
+        key = (how, sql, tuple(params))
+        if key not in self.memo:
+            rows = self.run(sql, params)
+            self.memo[key] = rows.fetchone() if how == "one" else rows.fetchall()
+        return self.memo[key]
 
     def run(self, sql: str, params=()):
-        return self.conn.execute(_sql(self.conn, sql), tuple(params))
+        if self.memo and not sql.lstrip()[:6].upper() == "SELECT":
+            self.memo.clear()
+        t = _timing()
+        if t is None:
+            return self.conn.execute(_sql(self.conn, sql), tuple(params))
+        start = time.perf_counter()
+        try:
+            return self.conn.execute(_sql(self.conn, sql), tuple(params))
+        finally:
+            t.db_ms = getattr(t, "db_ms", 0.0) + (time.perf_counter() - start) * 1000
+            t.db_n = getattr(t, "db_n", 0) + 1
 
     def one(self, sql: str, params=()) -> dict | None:
-        row = self.run(sql, params).fetchone()
+        row = self._read("one", sql, params)
         return dict(row) if row is not None else None
 
     def all(self, sql: str, params=()) -> list[dict]:
-        return [dict(r) for r in self.run(sql, params).fetchall()]
+        return [dict(r) for r in self._read("all", sql, params)]
 
     def value(self, sql: str, params=(), default=None):
-        row = self.run(sql, params).fetchone()
+        row = self._read("one", sql, params)
         if row is None:
             return default
         return list(dict(row).values())[0]
@@ -124,9 +167,13 @@ class DB:
                                   "action": action, "detail": json.dumps(detail)[:4000], "created_at": now()})
 
     def commit(self):
+        if self.memo:
+            self.memo.clear()
         self.conn.commit()
 
     def rollback(self):
+        if self.memo:
+            self.memo.clear()
         self.conn.rollback()
 
     def __del__(self):
@@ -140,6 +187,7 @@ class DB:
         self._closed = True
         try:
             if is_postgres() and _POOL is not None and not isinstance(self.conn, sqlite3.Connection):
+                _LAST_USED[id(self.conn)] = time.monotonic()
                 _POOL.putconn(self.conn)                 # back to the pool (rolled back there), ready for the next page
             else:
                 self.conn.close()

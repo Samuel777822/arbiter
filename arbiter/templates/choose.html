@@ -7,10 +7,24 @@
   <h1>Where to today?</h1>
   <p class="lede">You have more than one role. Pick where you would like to go.</p>
 </div>
-<ul class="list">
+<ul class="list places">
   {% for r in roles.items %}
-  <li><a class="row" href="{{ r.url }}"><span><b>{{ r.label }}</b><br><span class="meta">{{ r.detail }}</span></span>
-    <span class="pill {{ 'wait' if r.pending else 'ok' }}">{{ {'founder':'Founder','organizer':'Organizer','judge':'Judge','student':'Team'}[r.kind] }}</span></a></li>
+  {% set pill = {'founder':'Founder','organizer':'Organizer','judge':'Judge','student':'Team'}[r.kind] %}
+  <li class="place place-{{ r.kind }}">
+    <div class="place-text">
+      <div class="place-top"><b>{{ r.label }}</b><span class="pill {{ 'wait' if r.pending else 'ok' }}">{{ pill }}</span></div>
+      {% if r.kind == 'judge' %}
+      <p class="place-line">You're a judge for <b>{{ r.label }}</b>. Open your judging room to see every team, ranked with reasons.</p>
+      {% elif r.kind == 'organizer' %}
+      <p class="place-line">{{ r.detail }}{% if not r.pending %}: set up and run your hackathons here.{% endif %}</p>
+      {% elif r.kind == 'student' %}
+      <p class="place-line">{{ r.detail }}: your project, its review and your results.</p>
+      {% else %}
+      <p class="place-line">{{ r.detail }}</p>
+      {% endif %}
+    </div>
+    <a class="btn" href="{{ r.url }}">{% if r.kind == 'judge' %}Open the judging room →{% elif r.kind == 'organizer' %}Open your hackathons →{% elif r.kind == 'student' %}Open your team →{% else %}Open the console →{% endif %}</a>
+  </li>
   {% endfor %}
 </ul>
 {% endblock %}

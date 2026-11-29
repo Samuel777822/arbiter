@@ -24,7 +24,7 @@ def test_founders_organizers_and_judges_watch_but_only_founders_see_money(app, m
     page = c.get(f"/progress/{slug}").get_data(as_text=True)
     assert "Judging progress" in page and "Organizer view" in page and 'data-live="/progress/' in page
     assert "AI spent" not in page and "₹" not in page.split("<main>")[1].split("</main>")[0]       # 27 Nov: money is founders' only
-    assert "participants joined" in page and "projects with code" in page and "Ready for the judges" in page
+    assert "participants signed in" in page and "projects with code" in page and "Ready for the judges" in page
     assert f'href="/org/{org["slug"]}/e/{slug}/teams"' in page                                 # a way back
     jpage = judge.get(f"/progress/{slug}").get_data(as_text=True)
     assert "Judging progress" in jpage and "Judge view" in jpage and "AI spent" not in jpage and "₹" not in jpage

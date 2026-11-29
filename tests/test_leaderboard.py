@@ -24,9 +24,10 @@ def test_no_ranking_until_the_results_are_published_then_the_podium(app, monkeyp
     lead = app.test_client()
     sign_in(lead, "lead0@college.edu")
     page = lead.get(f"/e/{slug}/leaderboard").get_data(as_text=True)              # judging: Arbiter has ranked every team...
-    assert "the judges are deciding" in page and "FarmAssist" not in page and "MediQueue" not in page   # ...but nobody sees it
+    assert "The judges are deciding" in page and "Teams in the running" in page and "FarmAssist" in page   # every team, A to Z...
+    assert 'class="lb-rank"' not in page and 'class="podium"' not in page and "Being judged" in page          # ...never ranked
     c.post(f"/org/{org['slug']}/e/{slug}/leaderboard", data={"csrf": token, "after": "winners", "public": "1"})
-    assert "FarmAssist" not in lead.get(f"/e/{slug}/leaderboard").get_data(as_text=True)
+    assert 'class="podium"' not in lead.get(f"/e/{slug}/leaderboard").get_data(as_text=True)
     farm = one("SELECT * FROM teams WHERE project_name = 'FarmAssist'")
     prize = one("SELECT * FROM prizes WHERE event_id = ?", (farm["event_id"],))
     c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish", f"award_{farm['id']}": prize["id"]})

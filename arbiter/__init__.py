@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import secrets
+import time
 
 from flask import Flask, abort, g, request, session
 
@@ -38,9 +39,12 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     @app.before_request
     def _open_db_and_check_forms():
+        g.t0 = time.perf_counter()
         if request.endpoint in ("alive", "static"):
             return                                      # no database: a keep-awake ping must let the free database sleep
         g.db = dbmod.DB()
+        if request.method == "GET":
+            g.db.memo = {}                      # a page reads the same rows many times: one trip to the database each
         if request.method == "POST" and request.endpoint != "paytm_callback":    # Paytm signs its own post instead
             sent = request.form.get("csrf") or request.headers.get("X-CSRF-Token", "")
             if not sent or not secrets.compare_digest(sent, session.get("csrf", "")):
@@ -72,6 +76,15 @@ def create_app(test_config: dict | None = None) -> Flask:
         resp.headers.setdefault("Content-Security-Policy", CSP)
         if production:
             resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        if request.endpoint == "static":
+            # 29 Nov: static files were sent "no-cache", so every click re-asked the server for the stylesheet, fonts and art.
+            # A versioned link (?v=) never changes, so browsers and Cloudflare keep it a year; the rest for a day.
+            resp.headers["Cache-Control"] = ("public, max-age=31536000, immutable" if request.args.get("v")
+                                             else "public, max-age=86400")
+        elif hasattr(g, "t0"):
+            total = (time.perf_counter() - g.t0) * 1000
+            resp.headers["Server-Timing"] = (f'db;dur={getattr(g, "db_ms", 0.0):.0f};desc="{getattr(g, "db_n", 0)} queries", '
+                                             f"app;dur={total:.0f}")
         return resp
 
     @app.context_processor
@@ -81,7 +94,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         from .wayfinding import place
         here = place(None if getattr(g, "error_page", False) else request.endpoint, request.view_args)   # error pages claim no role
         me = getattr(g, "user", None)
-        if me and not here["back"] and request.endpoint not in ("landing", "choose"):
+        if me and not here["back"] and request.endpoint not in ("landing", "portal", "choose"):
             try:
                 from .people import roles_for
                 if len(roles_for(g.db, me).items) > 1:

@@ -43,7 +43,7 @@ def register(app):
         auth.load_user()
         return render_template(f"site/{name}.html", **ctx)
 
-    PUBLIC_PAGES = ("/", "/how-it-works", "/pricing", "/about", "/faq", "/demo", "/contact", "/privacy", "/terms")
+    PUBLIC_PAGES = ("/", "/arbiter", "/how-it-works", "/pricing", "/about", "/faq", "/demo", "/contact", "/privacy", "/terms")
 
     @app.get("/robots.txt")
     def robots():

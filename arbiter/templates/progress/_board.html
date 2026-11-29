@@ -26,7 +26,8 @@
   <div class="pb-bar{{ ' moving' if b.counts.active }}" role="progressbar" aria-valuenow="{{ b.percent }}" aria-valuemin="0" aria-valuemax="100"><i style="width:{{ b.percent }}%"></i></div>
   <div class="figures pb-figs">
     <div><b>{{ ppl.teams }}</b><span>teams</span></div>
-    <div><b>{{ ppl.students }}</b><span>participants joined</span></div>
+    {% if ppl.students or not ppl.added %}<div><b>{{ ppl.students }}</b><span>participants signed in</span></div>
+    {% else %}<div><b>{{ ppl.added }}</b><span>teams you added (no sign-in needed)</span></div>{% endif %}
     <div><b>{{ ppl.projects }}</b><span>projects with code</span></div>
     <div><b>{{ ppl.live_sites }}</b><span>live sites</span></div>
     <div><b>{{ ppl.judges }}</b><span>judges</span></div>

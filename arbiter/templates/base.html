@@ -8,10 +8,10 @@
 <link rel="icon" href="{{ url_for('static', filename='art/emblem.webp') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Crimson+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
 <link rel="preload" href="{{ url_for('static', filename='fonts/ArbiterDisplay.woff2') }}?v=2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{{ url_for('static', filename='fonts/TechGatesDisplay.woff2') }}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=90">
+<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=109">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -29,7 +29,7 @@
     <a class="brand" href="/home"><img class="mark" src="{{ url_for('static', filename='art/emblem.webp') }}?v=9" alt=""><b><img class="arb-word" src="{{ url_for('static', filename='art/arbiter-word-ink.svg') }}?v=1" alt="Arbiter"></b><span>{% block subtitle %}by <img class="tg-word" src="{{ url_for('static', filename='art/techgates-word.svg') }}" alt="TechGates">{% endblock %}</span></a>
     <nav class="nav" aria-label="Main">{% block nav %}{% endblock %}</nav>
     {% if me %}
-    <div class="who"><b>{{ me.name or me.email }}</b>{% if me.name %}{{ me.email }}{% endif %}
+    {% macro brk(s) %}{% if "@" in s %}{{ s.split("@", 1)[0] }}@<wbr>{{ s.split("@", 1)[1] }}{% else %}{{ s }}{% endif %}{% endmacro %}<div class="who"><b>{{ brk(me.name or me.email) }}</b>{% if me.name %}{{ brk(me.email) }}{% endif %}
       <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn link" type="submit">Sign out</button></form>
     </div>
     {% endif %}
