@@ -1741,3 +1741,11 @@ input[type=text],input[type=email],input[type=url],input[type=tel],input[type=nu
 .btn.quiet:hover,.back:hover{background:radial-gradient(120% 120% at 100% 0%, rgba(232,198,106,.4), rgba(232,198,106,0) 60%), linear-gradient(172deg, #FBF2E2 0%, #F1E1C4 100%) !important}
 .tone-ink .btn.quiet,.tone-wine .btn.quiet{background:rgba(255,255,255,.08) !important}
 .figures div:first-child{background:linear-gradient(160deg, #8A2433 0%, #4E1119 100%) !important; color:#fff} .figures div:nth-child(2){background:linear-gradient(160deg, #5F636A 0%, #33363B 100%) !important; color:#fff}
+/* headings inside light cards: deep oxblood ink, never gold on cream (29 Nov: the team name vanished on the judge's team page) */
+.team-card h1,.panel h1,.story h1,.app-win h1,.list h1,.tabpanel h1,.glance-tile h1{
+  background:linear-gradient(180deg, #2A0A10 0%, #7A1E2C 100%) !important; -webkit-background-clip:text !important; background-clip:text !important;
+  color:transparent !important; -webkit-text-fill-color:transparent !important}
+/* numbered circles: dark numbers on the cream circle wherever they sit */
+.steps li::before,.job-steps li::before,.how-steps li::before{background:linear-gradient(180deg, #F8EEDD, #E8D3AE) !important; color:#3A0E15 !important;
+  border:1.5px solid var(--gold) !important; font-weight:700}
+.tone-ink .job-steps li::before{background:transparent !important; color:var(--gold) !important}
