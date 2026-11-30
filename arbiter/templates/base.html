@@ -79,5 +79,11 @@
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-txt"></span><span class="sv" id="toast-sv">● saved</span><button class="btn sm" type="button" id="toast-undo">Undo</button></div>
 <script src="{{ url_for('static', filename='js/shell.js') }}?v=1" defer></script>
 {% block scripts %}{% endblock %}
+{% if support_api_base %}
+<script src="{{ support_api_base }}/support-widget.js" data-product="arbiter" data-api-base="{{ support_api_base }}" defer></script>
+<script>
+(function(){try{var k="ad_analytics_sid",s=sessionStorage.getItem(k);if(!s){s=(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2,10));sessionStorage.setItem(k,s);}fetch("{{ support_api_base }}/api/analytics/collect",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sessionId:s,path:location.pathname,referrer:document.referrer||null,utmSource:new URLSearchParams(location.search).get("utm_source"),product:"arbiter"}),keepalive:true}).catch(function(){});}catch(e){}})();
+</script>
+{% endif %}
 </body>
 </html>
