@@ -59,6 +59,13 @@ def register(app):
         body = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
         return body, 200, {"Content-Type": "application/xml; charset=utf-8"}
 
+    @app.get("/design")
+    def design_page():
+        """The design system and the brand drafts to choose from. Only on this laptop (like the test sign-in), never on the real site."""
+        if not auth.dev_login_allowed():
+            abort(404)
+        return page("design")
+
     @app.get("/how-it-works")
     def how_it_works():
         return page("how")

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en" data-accent="crimson" data-font="space" data-mark="b">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arbiter · redesign demo v2</title>
+<script>
+(function () {
+  /* dark is Arbiter's default; a judge's own choice (the toggle) is remembered */
+  var t = localStorage.getItem("arb-theme") || "dark";
+  document.documentElement.dataset.theme = t;
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=Space+Grotesk:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/shell.css">
+<link rel="stylesheet" href="css/judging.css">
+<link rel="stylesheet" href="css/design-page.css">
+<link rel="stylesheet" href="css/demo.css">
+<link rel="stylesheet" href="css/responsive.css">
+</head>
+<body data-view="room">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--b2)"/><stop offset="1" stop-color="var(--b1)"/></linearGradient>
+  <linearGradient id="gm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--b1)"/><stop offset="1" stop-color="var(--b3)"/></linearGradient></defs>
+  <symbol id="m-a" viewBox="0 0 32 32"><path fill="currentColor" d="M15 8.6C10.4 8.3 5.5 6.5 2 3c.6 5.7 4.5 10.5 13 11.3z"/><path fill="currentColor" d="M17 8.6c4.6-.3 9.5-2.1 13-5.6-.6 5.7-4.5 10.5-13 11.3z"/><path fill="currentColor" opacity=".5" d="M15 16c-4.6-.3-8.2-2-10.4-4.6 1 4.4 4.6 7.7 10.4 8zM17 16c4.6-.3 8.2-2 10.4-4.6-1 4.4-4.6 7.7-10.4 8z"/><rect x="15" y="5.5" width="2" height="21.5" rx="1" fill="currentColor"/><rect x="10.5" y="27" width="11" height="2.2" rx="1.1" fill="currentColor"/></symbol>
+  <symbol id="m-b" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4.5 9 28M16 4.5 23 28"/><path d="M4.5 14.5h23"/><path d="M5 14.5V19M27 14.5V19" stroke-width="1.4"/></g><path fill="currentColor" d="M1.5 19.5h7a3.5 3.5 0 0 1-7 0zM23.5 19.5h7a3.5 3.5 0 0 1-7 0z"/><circle cx="16" cy="4.5" r="2" fill="currentColor"/></symbol>
+  <symbol id="m-c" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="url(#gm)"/><rect x=".5" y=".5" width="31" height="31" rx="8.5" fill="none" stroke="rgba(255,255,255,.25)"/><path d="M9 24.5 16 7.5l7 17" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m12 18.6 2.7 2.5 5.5-5.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-rank" viewBox="0 0 20 20"><path d="M4 5h12M4 10h8M4 15h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/></symbol>
+  <symbol id="i-team" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></g></symbol>
+  <symbol id="i-cmp" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="6" height="12" rx="1.5"/><rect x="11" y="4" width="6" height="12" rx="1.5"/></g></symbol>
+  <symbol id="i-flag" viewBox="0 0 20 20"><path d="M10 3.5 17.5 16h-15z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8v3.5M10 13.6v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-ds" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="3"/><circle cx="13" cy="13" r="3"/><path d="M11 4h5v5M4 11h5v5"/></g></symbol>
+  <symbol id="i-search" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.5 13.5 3.5 3.5"/></g></symbol>
+  <symbol id="i-sun" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1"/></g></symbol>
+  <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13.5 9.5A6 6 0 0 1 6.5 2.5a6 6 0 1 0 7 7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 10 16"><g fill="currentColor"><circle cx="3" cy="3" r="1.3"/><circle cx="7" cy="3" r="1.3"/><circle cx="3" cy="8" r="1.3"/><circle cx="7" cy="8" r="1.3"/><circle cx="3" cy="13" r="1.3"/><circle cx="7" cy="13" r="1.3"/></g></symbol>
+</svg>
+
+<div class="pnav"><svg class="lg"><use class="mk-use" href="#m-c"/></svg><b>Arbiter</b>
+  <div class="r"><button data-pal aria-label="Find a team"><svg><use href="#i-search"/></svg></button><button data-tt aria-label="Switch theme"><svg><use class="tt-ic" href="#i-moon"/></svg></button></div></div>
+
+<div class="app">
+  <nav class="rail" aria-label="Main">
+    <span class="logo"><svg><use class="mk-use" href="#m-c"/></svg></span>
+    <a href="#room" data-go="room"><svg><use href="#i-rank"/></svg><span class="tip">Ranking</span></a>
+    <a href="#team" data-go="team"><svg><use href="#i-team"/></svg><span class="tip">Teams</span><span class="badge" id="left-badge">5</span></a>
+    <a href="#room"><svg><use href="#i-cmp"/></svg><span class="tip">Compare</span></a>
+    <a href="#room"><svg><use href="#i-flag"/></svg><span class="tip">Flags</span></a>
+    <span class="sp"></span>
+    <a href="#design" data-go="design"><svg><use href="#i-ds"/></svg><span class="tip">Design system (demo)</span></a>
+    <button class="ic" data-tt aria-label="Switch theme"><svg><use class="tt-ic" href="#i-moon"/></svg><span class="tip">Theme</span></button>
+    <span class="me" title="Judge One">J</span>
+  </nav>
+
+  <main>
+    <div class="top">
+      <div class="crumbs" id="crumbs"></div>
+      <button class="find" data-pal><svg width="15" height="15"><use href="#i-search"/></svg>Find a team…<span class="kbd">⌘K</span></button>
+      <div id="top-r"></div>
+    </div>
+    <div class="ticker" aria-hidden="true"><div id="ticker"></div></div>
+
+    <!-- ═══════════ JUDGING ROOM ═══════════ -->
+    <section class="view" id="v-room"><div class="page">
+      <div class="stage hero spot-free">
+        <div class="beams" aria-hidden="true">
+          <i style="--x:38%; --w:70px; --t:13s; --o:.55"></i><i style="--x:45%; --w:120px; --t:17s; --dl:-4s"></i><i style="--x:54%; --w:90px; --t:15s; --dl:-8s; --o:.85"></i>
+          <i style="--x:62%; --w:150px; --t:19s; --dl:-2s; --o:.7"></i><i style="--x:71%; --w:60px; --t:12s; --dl:-6s; --o:.6"></i><i style="--x:79%; --w:110px; --t:16s; --dl:-10s; --o:.45"></i>
+        </div>
+        <div class="grid-lines"></div>
+        <div>
+          <div class="lbl rv"><b>§ 01</b> &nbsp;Judging room · Critic Test Hackathon · Day 2</div>
+          <h1 class="rv" style="--d:1">8 projects,<br>read and run.<br><span class="serif">Your order decides.</span></h1>
+          <p class="sub rv" style="--d:2">Arbiter opened every app, read every line and ranked them all. <b>It recommends; you judge.</b> Start with the next team, or drag the ranking into your own order.</p>
+        </div>
+        <div class="upnext rv" style="--d:3">
+          <div class="lbl">Up next</div>
+          <div class="nm" id="next-name">—</div>
+          <div class="meta" id="next-meta"></div>
+          <div class="segs" id="segs"></div>
+          <div class="count"><span>Your scores</span><span><b id="n-done">3</b> / <span id="n-all">8</span></span></div>
+          <button class="btn hot" id="next-btn">Start scoring <span class="arr">→</span></button>
+        </div>
+      </div>
+
+      <div class="sechead">
+        <div><div class="lbl"><b>§ 02</b> &nbsp;The ranking</div>
+        <h2 style="margin-top:14px">Arbiter's recommendation, <span class="serif">reordered by people.</span></h2></div>
+        <span class="faint keys"><span class="kbd">j</span> <span class="kbd">k</span> move &nbsp;·&nbsp; <span class="kbd">↵</span> open</span>
+      </div>
+
+      <div class="coach" id="coach">
+        <span class="coach-ic" aria-hidden="true"><svg width="12" height="20"><use href="#i-grip"/></svg><i></i></span>
+        <p id="coach-txt"><b>This order is yours to change.</b> Drag any team up or down to rearrange the ranking. Every judge sees the new order, and Arbiter's original place stays on each team.</p>
+        <button class="btn sm" id="coach-x">Got it</button>
+      </div>
+      <div class="room-grid">
+        <ol class="list" id="list" aria-label="Ranking. Drag a team or use its up and down buttons to change its place."></ol>
+        <div class="aside">
+          <div class="spot">
+            <div style="display:flex; justify-content:space-between; align-items:center"><div class="lbl"><b>FIG 2.1</b> &nbsp;Changes vs Arbiter</div><span class="chip a" id="moved-n">0 moved</span></div>
+            <svg class="slope" id="slope" viewBox="0 0 300 260"></svg>
+            <ol class="tl" id="tl"></ol>
+            <button class="btn sm reset" id="reset">↺ &nbsp;Back to Arbiter's order</button>
+          </div>
+        </div>
+      </div>
+    </div></section>
+
+    <!-- ═══════════ TEAM ═══════════ -->
+    <section class="view" id="v-team"><div class="page" id="team-page"></div></section>
+
+    <!-- ═══════════ DESIGN SYSTEM ═══════════ -->
+    <section class="view" id="v-design"><div class="page">
+      <div class="stage cover">
+        <div class="beams" aria-hidden="true">
+          <i style="--x:30%; --w:90px; --t:14s; --o:.6"></i><i style="--x:40%; --w:140px; --t:18s; --dl:-5s"></i><i style="--x:52%; --w:80px; --t:13s; --dl:-9s"></i>
+          <i style="--x:63%; --w:160px; --t:20s; --dl:-3s; --o:.75"></i><i style="--x:75%; --w:70px; --t:12s; --dl:-7s; --o:.5"></i>
+        </div>
+        <div class="grid-lines"></div>
+        <div class="lbl rv"><b>Phase 0</b> &nbsp;· The Arbiter design system · v2</div>
+        <h1 class="rv" style="--d:1">Precise enough to trust. <span class="serif">Striking enough to remember.</span></h1>
+        <p class="rv" style="--d:2">One set of tokens, two themes, one signature: the light beam. Everything below is live — pick a mark and a colour and the whole product follows.</p>
+        <div class="big rv" style="--d:3">ARBITER</div>
+      </div>
+
+      <div class="sechead"><div><div class="lbl"><b>§ 01</b> &nbsp;The mark</div><h2 style="margin-top:14px">Three directions. <span class="g">Pick one.</span></h2></div></div>
+      <div class="marks" id="marks"></div>
+
+      <div class="sechead"><div><div class="lbl"><b>§ 02</b> &nbsp;Signature colour</div><h2 style="margin-top:14px">Five colours, <span class="g">shown on the real thing.</span></h2></div>
+        <p class="muted" style="max-width:44ch">Each row is the same hero, ranking row and score control, in dark and in light. Pick the one that feels like Arbiter.</p></div>
+      <div class="acmp" id="acmp"></div>
+
+      <div class="sechead"><div><div class="lbl"><b>§ 03</b> &nbsp;Typefaces</div><h2 style="margin-top:14px">Three pairings, <span class="g">same words.</span></h2></div>
+        <p class="muted" style="max-width:44ch">A precise sans for everything you read and click, and a serif for the moments that carry feeling: headlines, verdicts, rank numbers.</p></div>
+      <div class="fcmp" id="fcmp"></div>
+
+      <div class="sechead"><div><div class="lbl"><b>§ 04</b> &nbsp;Components</div><h2 style="margin-top:14px">Small parts, <span class="g">same precision.</span></h2></div></div>
+      <div class="comps">
+        <div class="spot"><div class="lbl">Actions</div><button class="btn hot">Start scoring <span class="arr">→</span></button><button class="btn">Compare teams</button><button class="btn sm">Small</button></div>
+        <div class="spot"><div class="lbl">Verdicts</div><div style="display:flex; gap:6px; flex-wrap:wrap"><span class="chip ok"><i></i>Works</span><span class="chip warn"><i></i>Partly</span><span class="chip bad"><i></i>Not shown</span><span class="chip"><i></i>Unknown</span><span class="chip a"><i></i>Arbiter's pick</span></div>
+          <div style="display:flex; gap:6px"><span class="delta up">Arbiter #4 → #1</span><span class="delta down">#2 → #5</span><span class="delta">#6</span></div></div>
+        <div class="spot"><div class="lbl">Score</div><div style="display:flex; gap:14px; align-items:center"><span class="arc" style="width:72px; height:72px" data-v="82"></span><span class="arc" data-v="48"></span></div>
+          <div class="segs" style="--n:8; width:100%; margin:0"><i class="done"></i><i class="done"></i><i class="done"></i><i class="next"></i><i></i><i></i><i></i><i></i></div></div>
+      </div>
+    </div></section>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-txt"></span><span class="sv">● saved</span><button class="btn sm" id="undo">Undo</button></div>
+<div class="pl" id="pl" role="dialog" aria-label="Find a team"><div class="box"><input id="pl-in" placeholder="Find a team, project or member…" autocomplete="off"><ul id="pl-list" role="listbox"></ul></div></div>
+
+<div class="demobar" role="toolbar" aria-label="Demo controls">
+  <div class="seg" id="vseg"><button data-v="design">Design</button><button data-v="room">Judging room</button><button data-v="team">Team page</button></div>
+  <div class="seg hide-sm" id="aseg"></div>
+  <div class="seg hide-sm" id="fseg"><button data-f="geist" style="font-family:Geist">Aa</button><button data-f="inter" style="font-family:'Inter Tight'">Aa</button><button data-f="space" style="font-family:'Space Grotesk'">Aa</button></div>
+  <button class="tbtn" data-tt aria-label="Switch theme"><svg><use class="tt-ic" href="#i-moon"/></svg></button>
+</div>
+
+<script src="js/demo.js"></script>
+</body>
+</html>

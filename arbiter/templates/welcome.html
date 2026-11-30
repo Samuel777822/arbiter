@@ -2,7 +2,7 @@
 {% block title %}Welcome · Arbiter{% endblock %}
 {% block nav %}<a href="/welcome" class="on">Get started</a>{% endblock %}
 {% block content %}
-<div class="hero" style="min-height:250px">
+<div class="hero">
   <div class="over">Welcome to Arbiter</div>
   <h1>Hello{% if me.name %}, {{ me.name.split(' ')[0] }}{% endif %}.</h1>
   <p class="lede">You are signed in as <b>{{ me.email }}</b>. What brings you here?</p>

@@ -1,72 +1,116 @@
 {% extends "base.html" %}
+{% from "judge/_parts.html" import arc, delta, slope %}
+{% block look %}new{% endblock %}
 {% block title %}Results · {{ event.name }}{% endblock %}
-{% block subtitle %}{{ org.name }}{% endblock %}
 {% block nav %}{% include "org/_event_nav.html" %}{% endblock %}
+{% block crumbs %}<a href="/org/{{ org.slug }}">{{ org.name }}</a><span aria-hidden="true">/</span><span>{{ event.name }}</span><span aria-hidden="true">/</span><b>Results</b>{% endblock %}
 {% block content %}
-<div class="hero" style="min-height:0">
-  <div class="over">{{ event.name }}</div>
-  <h1>Results</h1>
-  <p class="lede">Teams in {{ 'your order (judges or organizers moved teams)' if moved else "Arbiter's recommended order" }}. You and your
-    judges decide: move any team to any place, then give each prize and publish. Every project gets its permanent page, with its awards.</p>
-</div>
+{% set judging = event.status == 'judging' %}
+<section class="stage room-hero">
+  <div class="beams" aria-hidden="true"><i style="--x:44%; --w:90px; --t:15s; --o:.6"></i><i style="--x:56%; --w:140px; --t:18s; --dl:-5s"></i><i style="--x:68%; --w:80px; --t:13s; --dl:-9s"></i><i style="--x:79%; --w:120px; --t:17s; --dl:-3s; --o:.6"></i></div>
+  <div class="grid-lines"></div>
+  <div>
+    <div class="lbl rv"><b>§ 01</b> &nbsp;Results · {{ event.name }}</div>
+    <h1 class="rv" style="--d:1">{{ rows | length }} teams ranked.<br><span class="serif">You and your judges decide.</span></h1>
+    <p class="sub rv" style="--d:2">Teams in {{ 'your order (judges or organizers moved teams)' if moved else "Arbiter's recommended order" }}.
+      Drag any team to any place, tick each prize, then publish. Every project gets its permanent page, with its awards.
+      You see exactly what your judges see, plus <b>Judges' scores</b>.</p>
+  </div>
+  <div class="upnext rv" style="--d:3">
+    <div class="lbl">{{ 'Ready to publish?' if judging else ('Published' if event.status in ('results', 'closed') else 'Not yet') }}</div>
+    {% set scored = rows | selectattr('judges') | list %}
+    <div class="org-figs"><div><b>{{ rows | length }}</b><span>teams ranked</span></div><div><b>{{ scored | length }}</b><span>scored by judges</span></div><div><b>{{ moves | selectattr('team_id') | list | length }}</b><span>moves</span></div></div>
+    {% if judging %}<a class="btn" href="#publish">Give prizes and publish <span class="arr">↓</span></a>
+    {% elif event.status in ('results', 'closed') %}<a class="btn glass" href="/g/{{ event.slug }}">Open the public gallery ↗</a>{% endif %}
+  </div>
+</section>
+
 {% if event.status not in ('judging', 'results', 'closed') %}
 <div class="panel empty"><h3>Not yet</h3><p>Results open once judging has started.</p></div>
 {% else %}
-{% set shown = rows[:12] %}
-{% if shown and (shown|selectattr('score')|list or shown|selectattr('judges')|list) %}
-<section class="panel chart-card">
-  <div class="chart-head"><div><h2>Scores by team</h2><p class="small muted" style="margin:2px 0 0">Out of 100, in the current order{{ ' (first 12)' if rows|length > 12 }}.</p></div>
-    <div class="legend"><span class="lg-ai">Arbiter's score</span><span class="lg-jd">Judges' average</span></div></div>
-  <div class="hchart" role="img" aria-label="Arbiter's score and the judges' average for each team">
-    <div class="hc-axis" aria-hidden="true"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div>
-    <div class="hc-cols">
-    {% for t in shown %}
-      <div class="hc-col">
-        <div class="hc-bars">
-          <i class="hb ai" style="height:{{ t.score or 0 }}%" title="Arbiter: {{ t.score if t.score is not none else '—' }}"></i>
-          <i class="hb jd" style="height:{{ t.judges.average if t.judges else 0 }}%" title="Judges: {{ t.judges.average if t.judges else '—' }}"></i>
-        </div>
-        <span class="hc-label" title="{{ t.project_name or t.name }}">#{{ loop.index }} {{ t.project_name or t.name }}</span>
-      </div>
-    {% endfor %}
-    </div>
-  </div>
-</section>
+<div class="sechead" id="ranking"><div><div class="lbl"><b>§ 02</b> &nbsp;The order</div>
+  <h2>Arbiter's recommendation, <span class="serif">decided by people.</span></h2></div></div>
+{% if judging %}
+<div class="coach" id="coach" role="note">
+  <span class="coach-ic" aria-hidden="true"><svg><use href="#i-grip"/></svg></span>
+  <p id="coach-txt"><b>This order is yours to change.</b> Drag any team up or down. Changes the shared order that every judge and organizer
+    sees; each move is saved with your name and the time, and Arbiter's original place stays on every team.</p>
+  <button class="btn sm quiet" type="button" id="coach-x">Got it</button>
+</div>
 {% endif %}
-{% for t in rows %}<form id="mv-{{ t.id }}" method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/move"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="team_id" value="{{ t.id }}"></form>{% endfor %}
-<form method="post" class="panel table-wrap" style="padding:8px 10px" id="ranking">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <table class="plain">
-    <thead><tr><th>#</th><th>Team</th><th>Judges</th><th title="Strict and generous judges evened out">Balanced</th><th>Arbiter</th><th>Prizes</th></tr></thead>
-    <tbody>{% for t in rows %}{% set given = (awards.get(t.id) or [])|map(attribute='prize_id')|list %}
-    <tr>
-      <td id="team-{{ t.slug }}"><b>#{{ loop.index }}</b>{% if event.status == 'judging' %}<br><span class="move"><input form="mv-{{ t.id }}" name="to" type="number" min="1" max="{{ rows|length }}" aria-label="New place for {{ t.project_name or t.name }}" placeholder="#"><button form="mv-{{ t.id }}" class="btn link" type="submit">Move</button></span>{% endif %}</td>
-      <td><b>{{ t.project_name or t.name }}</b>{% if t.g and t.g.pick %} <span class="pill ok">Arbiter's pick</span>{% elif t.deep %} <span class="pill">Deep-reviewed</span>{% endif %}<br>
-        <span class="small muted">{% if t.name != t.project_name %}{{ t.name }} · {% endif %}{% if t.g and t.g.ai_rank %}Arbiter placed it #{{ t.g.ai_rank }}{% endif %}{% if t.g and t.g.moved_by %} · moved by {{ t.g.moved_by }} {{ t.g.moved_at[5:16].replace('T', ' ') }} UTC{% endif %}</span></td>
-      <td>{% if t.judges %}<b>{{ t.judges.average }}</b> <span class="small muted">({{ t.judges.count }} judge{{ 's' if t.judges.count > 1 }})</span>{% else %}<span class="muted">—</span>{% endif %}</td>
-      <td>{% if t.judges %}<b>{{ t.judges.balanced }}</b>{% else %}<span class="muted">—</span>{% endif %}</td>
-      <td>{{ t.score if t.score is not none else '—' }}</td>
-      <td>{% for p in prizes %}<label style="font-weight:400; display:inline-flex; gap:5px; margin-right:12px; white-space:nowrap">
-        <input type="checkbox" name="award_{{ t.id }}" value="{{ p.id }}" {{ 'checked' if p.id in given }}> {{ p.name }}</label>{% endfor %}</td>
-    </tr>{% endfor %}</tbody>
-  </table>
-  <div style="padding:16px 14px; display:flex; gap:10px">
-    <button class="btn quiet" name="do" value="save" type="submit">Save</button>
-    {% if event.status == 'judging' %}<button class="btn" name="do" value="publish" type="submit" onclick="return confirm('Publish the results? Every project page goes public with its awards, and every participant is emailed at once.')">Publish results</button>
-    {% else %}<span class="pill ok" style="align-self:center">Published</span>{% endif %}
+
+<form method="post" id="publish-form">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="room-grid">
+  <ol class="rk-list rs-list{{ ' can-drag' if judging }}" id="rk-list" data-move-url="/org/{{ org.slug }}/e/{{ event.slug }}/move" data-csrf="{{ csrf }}"
+      aria-label="The ranking, best first.{{ ' Drag a team, or focus its handle and press Space, to change its place.' if judging }}">
+  {% for t in rows %}{% set given = (awards.get(t.id) or []) | map(attribute='prize_id') | list %}{% set feat = loop.index <= 3 %}
+    {% set r = {'g': t.g, 'rank': loop.index} %}
+    <li class="spot rk-row{{ ' feat' if feat }}" id="team-{{ t.slug }}" data-id="{{ t.id }}" data-slug="{{ t.slug }}" data-name="{{ t.project_name or t.name }}"
+        data-ai="{{ (t.g.ai_rank if t.g else 0) or 0 }}">
+      {% if judging %}<button class="rk-grip" type="button" aria-label="Move {{ t.project_name or t.name }}, now place {{ loop.index }}. Press Space to pick up, then the arrow keys." aria-describedby="coach-txt"><svg aria-hidden="true"><use href="#i-grip"/></svg><span class="rk-gtip">Drag to reorder</span></button>
+      {% else %}<span></span>{% endif %}
+      <span class="rk-num">{{ '%02d' % loop.index if feat else loop.index }}</span>
+      <div class="rs-main">
+        <a class="rk-tm" href="/org/{{ org.slug }}/e/{{ event.slug }}/t/{{ t.slug }}">
+          <span class="rk-n"><b>{{ t.project_name or t.name }}</b>{% if t.name != t.project_name %}<span class="team">{{ t.name }}</span>{% endif %}{{ delta(r) }}</span>
+          <span class="rk-by">{% if t.g and t.g.ai_rank %}Arbiter placed it #{{ t.g.ai_rank }}{% endif %}{% if t.g and t.g.moved_by %} · moved by {{ t.g.moved_by }} {{ t.g.moved_at[5:16].replace('T', ' ') }} UTC{% endif %}</span>
+        </a>
+        {% if prizes %}<div class="rs-prizes" role="group" aria-label="Prizes for {{ t.project_name or t.name }}">{% for p in prizes %}
+          <label class="rs-prize"><input type="checkbox" name="award_{{ t.id }}" value="{{ p.id }}"{{ ' checked' if p.id in given }}{{ ' disabled' if not judging and event.status != 'results' }}><span>{{ p.name }}</span></label>{% endfor %}</div>{% endif %}
+      </div>
+      <div class="rs-figs">
+        <div title="The judges' average, out of 100"><b>{{ t.judges.average if t.judges else '—' }}</b><span>Judges{% if t.judges %} · {{ t.judges.count }}{% endif %}</span></div>
+        <div title="Strict and generous judges evened out"><b>{{ t.judges.balanced if t.judges else '—' }}</b><span>Balanced</span></div>
+      </div>
+      {{ arc(t.score) }}
+    </li>
+  {% endfor %}
+  </ol>
+
+  <aside class="chg">
+    <div class="spot">
+      <div class="chg-head"><div class="lbl"><b>FIG 2.1</b> &nbsp;Changes vs Arbiter</div>
+        {% set ns = namespace(n=0) %}{% for t in rows %}{% if t.g and t.g.ai_rank and t.g.ai_rank != loop.index %}{% set ns.n = ns.n + 1 %}{% endif %}{% endfor %}
+        <span class="chip a" id="moved-n"><i></i>{{ ns.n }} moved</span></div>
+      {% set srows = [] %}{% for t in rows %}{% set _ = srows.append({'g': t.g, 'rank': loop.index, 'team': t}) %}{% endfor %}
+      {{ slope(srows) }}
+      <ol class="tl" id="tl">
+      {% for m in moves[:8] %}<li><span class="av">{{ (m.by_email or '?')[:1] | upper }}</span><div>
+        {% if m.team_id %}<b>{{ m.project_name or m.name }}</b> <span class="mv">#{{ m.from_rank }} → #{{ m.to_rank }}</span>
+        {% elif m.from_rank == -1 %}<b>Ordered by the judges' scores</b>{% else %}<b>Back to Arbiter's order</b>{% endif %}
+        <span class="when">{{ m.by_email }} · {{ m.role }} · {{ m.created_at[5:16].replace('T', ' ') }} UTC</span></div></li>
+      {% else %}<li><span class="av">A</span><div class="muted">No changes yet. Arbiter's order stands.</div></li>{% endfor %}
+      </ol>
+      {% if judging %}
+      <div class="rs-orderby">
+        <button class="btn sm quiet" type="submit" form="by-judges">Order by the judges' scores</button>
+        <button class="btn sm quiet" type="submit" form="by-balanced">Order by the balanced scores</button>
+        <button class="btn sm quiet reset" type="submit" form="reset-form"{{ ' disabled' if not moved }}>↺ &nbsp;Back to Arbiter's order</button>
+      </div>
+      <p class="chg-more">Balanced: some judges score strictly, some generously. For every judge who scored at least three teams, Arbiter puts
+        their scores on one common scale, so a strict judge's favourite counts as much as a generous judge's.</p>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+
+<div class="rs-publish spot" id="publish">
+  <div><div class="lbl"><b>§ 03</b> &nbsp;Prizes and publishing</div>
+    <p class="muted small" style="margin-top:8px">Tick each prize on its team above, save, then publish. Publishing makes every project page
+      public with its awards and emails every participant at once.</p></div>
+  <div class="rs-actions">
+    <button class="btn quiet" name="do" value="save" type="submit">Save prizes</button>
+    {% if judging %}<button class="btn" name="do" value="publish" type="submit" onclick="return confirm('Publish the results? Every project page goes public with its awards, and every participant is emailed at once.')">Publish results</button>
+    {% else %}<span class="chip ok"><i></i>Published</span>{% endif %}
   </div>
+</div>
 </form>
-{% if event.status == 'judging' %}<form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/move" class="inline">
-  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="by_judges"><button class="btn quiet" type="submit">Order by the judges' scores</button></form>
-<form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/move" class="inline">
-  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="by_balanced"><button class="btn quiet" type="submit">Order by the balanced scores</button></form>
-<p class="hint" style="max-width:760px">Balanced: some judges score strictly, some generously. For every judge who scored at least three teams,
-  Arbiter puts their scores on one common scale (how far each team sits above or below that judge's own average), so a strict judge's
-  favourite counts as much as a generous judge's. The judges' own average stays beside it; you choose which one orders the teams.</p>{% endif %}
-{% if moved and event.status == 'judging' %}<form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/move" class="inline" onsubmit="return confirm('Go back to Arbiter's order? The history of moves stays.')">
-  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="reset"><button class="btn link" type="submit">Go back to Arbiter's order</button></form>{% endif %}
-{% if moves %}<div class="panel"><h3>Changes to the order</h3>
-  {% for m in moves %}<p class="small" style="margin:0 0 6px">{% if m.team_id %}<b>{{ m.project_name or m.name }}</b> #{{ m.from_rank }} → #{{ m.to_rank }}{% elif m.from_rank == -1 %}<b>Ordered by the judges' scores</b>{% else %}<b>Back to Arbiter's order</b>{% endif %}
-    <span class="muted">· {{ m.by_email }} ({{ m.role }}) · {{ m.created_at[5:16].replace('T', ' ') }} UTC</span></p>{% endfor %}</div>{% endif %}
+{% if judging %}
+<form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/move" id="by-judges" hidden><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="by_judges"></form>
+<form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/move" id="by-balanced" hidden><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="by_balanced"></form>
+<form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/move" id="reset-form" hidden><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="reset"></form>
+{% endif %}
 {% endif %}
 {% endblock %}
+{% block scripts %}{% if rows and event.status == 'judging' %}<script src="{{ url_for('static', filename='js/room.js') }}?v=2" defer></script>{% endif %}{% endblock %}

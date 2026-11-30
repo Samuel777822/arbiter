@@ -12,3 +12,14 @@ uploads-*/
 *.db-wal
 *.db-shm
 .idea/
+
+# redesign screenshots stay on the laptop (192 MB); the code, demo source, scripts and HANDOVER are committed
+redesign/current/
+redesign/inspo/
+redesign/inspo-light/
+redesign/after/
+redesign/demo/shots/
+redesign/shortlist.png
+redesign/build/proof.log
+design-inspo/
+redesign/build/proof/

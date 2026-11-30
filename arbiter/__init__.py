@@ -119,6 +119,41 @@ def create_app(test_config: dict | None = None) -> Flask:
     def _rupees(value):
         return f"₹{int(round(float(value or 0))):,}"
 
+    from functools import lru_cache
+    import re as _re
+    from markupsafe import Markup
+
+    @lru_cache(maxsize=8)
+    def _svg_symbol(filename: str, symbol_id: str) -> Markup:
+        """An SVG file from static/art as a sprite <symbol> (read once per process), e.g. the Arbiter wordmark."""
+        path = os.path.join(app.static_folder or "", "art", filename)
+        with open(path, encoding="utf-8") as fh:
+            svg = fh.read()
+        box = _re.search(r'viewBox="([^"]+)"', svg)
+        inner = _re.sub(r"^.*?<svg[^>]*>|</svg>\s*$", "", svg, flags=_re.S)
+        return Markup(f'<symbol id="{symbol_id}" viewBox="{box.group(1) if box else "0 0 100 100"}">{inner}</symbol>')
+
+    @lru_cache(maxsize=8)
+    def _svg_viewbox(filename: str) -> str:
+        with open(os.path.join(app.static_folder or "", "art", filename), encoding="utf-8") as fh:
+            box = _re.search(r'viewBox="([^"]+)"', fh.read(600))
+        return box.group(1) if box else "0 0 100 100"
+
+    import math as _math
+    app.jinja_env.globals.update(svg_symbol=_svg_symbol, svg_viewbox=_svg_viewbox, cos=_math.cos, sin=_math.sin)  # cos/sin: the radar chart
+
+    from . import railnav as _railnav
+
+    @app.template_filter("keyword")
+    def _keyword(name):
+        """The word that names a criterion best, for small chart labels: "Fits the brief" → "brief", "It works" → "works"."""
+        words = [w for w in _re.findall(r"[A-Za-z]+", str(name or "")) if w.lower() not in ("and", "the", "of", "it", "its", "for")]
+        return (max(words, key=len) if words else str(name or ""))[:12]
+
+    @app.template_filter("railnav")
+    def _railnav_filter(nav_html, phone=False):
+        return _railnav.render(nav_html, phone=phone)
+
     from .views import register
     register(app)
     return app

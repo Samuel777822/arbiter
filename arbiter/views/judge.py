@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import io
 
-from flask import abort, flash, g, redirect, render_template, request, send_file
+from flask import abort, flash, g, jsonify, redirect, render_template, request, send_file
 
 from .. import events as ev, files, people, ranking, reports
 from ..auth import login_required
@@ -40,7 +40,9 @@ def register(app):
     def judge_home(slug):
         event = room(slug)
         return render_template("judge/home.html", event=event, o=reports.overview(g.db, event), room=reports.room(g.db, event),
-                               scored=my_scored(event), mine=reports.judge_totals(g.db, event, g.user["email"]), tab="home")
+                               scored=my_scored(event), mine=reports.judge_totals(g.db, event, g.user["email"]), tab="home",
+                               moves=recent_moves(g.db, event), judges_n=g.db.value(
+                                   "SELECT COUNT(*) AS n FROM event_judges WHERE event_id = ?", (event["id"],), 0))
 
     @app.get("/judge/<slug>/compare")
     @login_required
@@ -84,11 +86,16 @@ def register(app):
     def judge_team(slug, team_slug):
         event = room(slug)
         team = team_in(event, team_slug)
-        view = reports.team_view(g.db, event, team)
+        rows = ranking.order(g.db, event)                         # computed once: the place, prev/next and the next to score
+        view = reports.team_view(g.db, event, team, rows)
         done = my_scored(event)
-        order = [r["team"] for r in ranking.tiers(g.db, event)["all"]]
+        order = [r["team"] for r in rows]
         nxt = next((t for t in order if t["id"] not in done and t["id"] != team["id"]), None)
+        i = next((k for k, t in enumerate(order) if t["id"] == team["id"]), None)
+        prev_t = order[i - 1] if i else None
+        next_t = order[i + 1] if i is not None and i + 1 < len(order) else None
         return render_template("judge/team.html", event=event, v=view, scored=team["id"] in done, tab="team", next_team=nxt,
+                               prev_t=prev_t, next_t=next_t, pos=(i + 1) if i is not None else None, n_teams=len(order), done_n=len(done),
                                criteria=g.db.all("SELECT * FROM criteria WHERE event_id = ? ORDER BY position", (event["id"],)),
                                mine={r["criterion_id"]: r for r in g.db.all(
                                    "SELECT * FROM judge_scores WHERE event_id = ? AND team_id = ? AND judge_email = ?",
@@ -117,14 +124,19 @@ def register(app):
             else:
                 g.db.insert("judge_scores", {"id": new_id(), "event_id": event["id"], "team_id": team["id"], "judge_email": g.user["email"],
                                              "criterion_id": c["id"], "score": value, "note": note, "created_at": now(), "updated_at": now()})
-        flash("Your scores are saved.")
+        flash("Your scores for this team are saved.")
+        if request.form.get("go") == "next":                    # "Save and go to the next team": the next one you haven't scored
+            done = my_scored(event)
+            nxt = next((r["team"] for r in ranking.order(g.db, event) if r["team"]["id"] not in done), None)
+            return redirect(f"/judge/{slug}/t/{nxt['slug']}" if nxt else f"/judge/{slug}#ranking")
         return redirect(f"/judge/{slug}/t/{team_slug}#score")
 
     @app.post("/judge/<slug>/move")
     @login_required
     def judge_move(slug):
         event = room(slug)
-        return move_team(g.db, event, request.form, g.user["email"], "judge", f"/judge/{slug}")
+        role = "judge" if g.as_judge else "organizer"           # an organizer viewing the room moves as an organizer
+        return move_team(g.db, event, request.form, g.user["email"], role, f"/judge/{slug}")
 
     @app.get("/screens/<team_id>/<view>")
     @login_required
@@ -140,12 +152,48 @@ def register(app):
         return send_file(io.BytesIO(data), mimetype=files.image_mime(data), max_age=3600)
 
 
+def wants_json() -> bool:
+    """The drag-and-drop ranking posts with fetch (CSRF token in the X-CSRF-Token header) and wants JSON back, not a redirect."""
+    return bool(request.headers.get("X-CSRF-Token")) or "application/json" in request.headers.get("Accept", "")
+
+
+def recent_moves(db, event, limit: int = 12) -> list[dict]:
+    """The latest changes to the shared order, with people's names: who, their role, which team, from → to, when (HH:MM)."""
+    recent = ranking.moves(db, event, limit)
+    emails = sorted({m["by_email"] for m in recent})
+    names = {u["email"]: u["name"] for u in db.all(                 # one query for everyone who moved a team, not one per person
+        f"SELECT email, name FROM users WHERE email IN ({','.join('?' * len(emails))})", tuple(emails))} if emails else {}
+    out = []
+    for m in recent:
+        who = names.get(m["by_email"]) or m["by_email"].split("@")[0]
+        out.append({"who": who, "role": m["role"], "team": m["project_name"] or m["name"] or "", "team_id": m["team_id"],
+                    "from": m["from_rank"], "to": m["to_rank"], "at": (m["created_at"] or "")[11:16],
+                    "initials": "".join(w[0] for w in who.split()[:2]).upper() or "?"})
+    return out
+
+
+def ranking_state(db, event, **extra) -> dict:
+    """The shared order as the server has it (the client reconciles its optimistic order with this), plus recent moves."""
+    rows = ranking.order(db, event)
+    out_moves = recent_moves(db, event)
+    return {"ok": True, "moved": any(r["g"] and r["g"]["human_rank"] for r in rows),
+            "order": [{"id": r["team"]["id"], "slug": r["team"]["slug"], "rank": r["rank"],
+                       "ai_rank": (r["g"] or {}).get("ai_rank") or 0} for r in rows],
+            "moves": out_moves, **extra}
+
+
 def move_team(db, event, form, email, role, back):
-    """Shared by judges and organizers: move one team to a place, or go back to Arbiter's order."""
+    """Shared by judges and organizers: move one team to a place, or go back to Arbiter's order.
+    A form POST gets a redirect; a fetch from the drag-and-drop list gets JSON (see wants_json)."""
+    js = wants_json()
     if event["status"] in ("results", "closed"):
+        if js:
+            return jsonify({"ok": False, "error": "Results are out; the order can no longer change."}), 403
         abort(403, "Results are out; the order can no longer change.")
     if form.get("do") == "reset":
         ranking.reset(db, event, email, role)
+        if js:
+            return jsonify(ranking_state(db, event, reset=True))
         flash("Back to Arbiter's order. Earlier moves stay in the history.")
         return redirect(back + "#ranking")
     if form.get("do") in ("by_judges", "by_balanced"):
@@ -165,8 +213,12 @@ def move_team(db, event, form, email, role, back):
     except ValueError:
         to = 0
     if not team or to < 1:
+        if js:
+            return jsonify({"ok": False, "error": "Choose a team and a place (1 or more)."}), 400
         flash("Choose a team and a place (1 or more).")
         return redirect(back + "#ranking")
     frm, to = ranking.move(db, event, team["id"], to, email, role)
+    if js:
+        return jsonify(ranking_state(db, event, team_id=team["id"], **{"from": frm, "to": to}))
     flash(f"{team['project_name'] or team['name']} moved from #{frm} to #{to}. Your order now decides.")
     return redirect(back + f"#team-{team['slug']}")

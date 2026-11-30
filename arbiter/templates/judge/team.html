@@ -1,247 +1,218 @@
 {% extends "base.html" %}
+{% from "judge/_parts.html" import arc %}
 {% set t = v.team %}{% set s = v.story or {} %}
+{% block look %}new{% endblock %}
 {% block title %}{{ t.project_name or t.name }} · {{ event.name }}{% endblock %}
-{% block subtitle %}the judging room{% endblock %}
 {% block nav %}{% include "judge/_nav.html" %}{% endblock %}
+{% block find_label %}Find a team…{% endblock %}
+{% block crumbs %}<a href="/judge/{{ event.slug }}#team-{{ t.slug }}">Ranking</a><span aria-hidden="true">/</span><b>{{ t.project_name or t.name }}</b>
+  {% if pos %}<span class="tm-nav">
+    {% if prev_t %}<a class="btn sm quiet" href="/judge/{{ event.slug }}/t/{{ prev_t.slug }}" data-key="k" title="Previous: {{ prev_t.project_name or prev_t.name }} (k)"><span class="kbd">k</span></a>{% endif %}
+    <span class="pos">{{ '%02d' % pos }} / {{ '%02d' % n_teams }}</span>
+    {% if next_t %}<a class="btn sm quiet" href="/judge/{{ event.slug }}/t/{{ next_t.slug }}" data-key="j" title="Next: {{ next_t.project_name or next_t.name }} (j)"><span class="kbd">j</span></a>{% endif %}
+  </span>{% endif %}{% endblock %}
 {% block content %}
 {% macro prose(text) %}{% for p in (text or '').split('\n\n') if p.strip() %}<p>{{ p.strip() }}</p>{% endfor %}{% endmacro %}
+{% macro sec(no, title, note='', open=false, id='') %}<details class="tm-sec"{{ ' open' if open }}{% if id %} id="{{ id }}"{% endif %}>
+  <summary><span class="no">{{ '%02d' % no }}</span><h2>{{ title }}{% if note %}<span class="serif">{{ note }}</span>{% endif %}</h2><span class="pm" aria-hidden="true">+</span></summary>
+  {{ caller() }}</details>{% endmacro %}
 {% set video = namespace(url='') %}{% for a in v.answers %}{% for r in a.rows %}{% if not video.url and ('video' in r.label|lower or 'demo' in r.label|lower) and r.value.startswith('http') %}{% set video.url = r.value %}{% endif %}{% endfor %}{% endfor %}
 {% set score = v.report.score if v.report else none %}
 {% set judge_mode = not (g.as_judge is defined and not g.as_judge) %}
+{% set qs = s.questions or [] %}
+{% set tone = {'good': 'ok', 'mixed': 'warn', 'bad': 'bad'} %}
+{% set chipword = {'good': 'Good', 'mixed': 'Weigh it', 'bad': 'Problem'} %}
 
-{# ---------------------------------------------------------------- the team card #}
-<section class="team-card">
-  <div class="tc-main">
-    <div class="tc-place">{% if v.place %}<span class="place-badge">Place {{ v.place.rank }}{% if v.total %} of {{ v.total }}{% endif %}</span>{% endif %}
-      {% if v.place and v.place.g and v.place.g.pick %}<span class="tag-pick">Arbiter's pick</span>{% elif v.report and v.report.kind == 'deep' %}<span class="tag-deep">Looked at closely</span>{% endif %}
-      {% if v.track %}<span class="tag-soft">{{ v.track.name }}</span>{% endif %}{% if v.problem %}<span class="tag-soft">{{ v.problem.code }}</span>{% endif %}</div>
-    <h1>{{ t.project_name or t.name }}</h1>
-    <p class="tc-team">{% set by_team = t.project_name and t.project_name != t.name %}{% if by_team %}by <b>{{ t.name }}</b>{% endif %}{% if v.members %}{{ ' · ' if by_team }}{% for m in v.members %}{{ m.name or m.email.split('@')[0] }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}</p>
-    {% if s.one_line or t.tagline %}<p class="tc-line">{{ s.one_line or t.tagline }}</p>{% endif %}
-    {% for x in s.at_a_glance or [] if x.label == 'Built during the event?' and x.tone == 'bad' %}
-    <p class="tc-warn"><b>Ask about this first:</b> {{ x.why }} Arbiter's place and score assume the team can explain it.</p>{% endfor %}
-    <div class="tc-links">
-      {% if t.live_url %}<a class="link-btn" href="{{ t.live_url }}" target="_blank" rel="noopener"><span aria-hidden="true">◉</span> Open their live site ↗</a>{% endif %}
-      {% if t.repo_url %}<a class="link-btn" href="{{ t.repo_url }}" target="_blank" rel="noopener"><span aria-hidden="true">⌥</span> Their code on GitHub ↗</a>{% endif %}
-      {% if video.url %}<a class="link-btn" href="{{ video.url }}" target="_blank" rel="noopener"><span aria-hidden="true">▶</span> Their demo video ↗</a>{% endif %}
-      {% if judge_mode %}<a class="btn" href="#your-scores">Score this team ↓</a>{% endif %}
+{# ── the team, on the stage ── #}
+<section class="stage tm-hero">
+  <div class="beams" aria-hidden="true"><i style="--x:50%; --w:90px; --t:14s; --o:.6"></i><i style="--x:60%; --w:150px; --t:18s; --dl:-5s"></i><i style="--x:70%; --w:80px; --t:13s; --dl:-9s"></i><i style="--x:80%; --w:130px; --t:16s; --dl:-3s; --o:.6"></i></div>
+  <div class="grid-lines"></div>
+  <div>
+    <div class="lbl rv"><b>Team {{ '%02d' % pos if pos else '' }}{% if pos %} / {{ '%02d' % n_teams }}{% endif %}</b> &nbsp;{% set by_team = t.project_name and t.project_name != t.name %}{% if by_team %}· {{ t.name }} {% endif %}{% if v.members %}· {% for m in v.members %}{{ m.name or m.email.split('@')[0] }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}
+      {% if v.track %}· {{ v.track.name }}{% endif %}{% if v.problem %} · {{ v.problem.code }}{% endif %}</div>
+    <h1 class="rv" style="--d:1">{{ t.project_name or t.name }}</h1>
+    {% if s.one_line or t.tagline %}<p class="pitch rv" style="--d:2">{{ s.one_line or t.tagline }}</p>{% endif %}
+    <div class="links rv" style="--d:3">
+      {% if t.live_url %}<a class="btn sm glass" href="{{ t.live_url }}" target="_blank" rel="noopener">Live site ↗</a>{% endif %}
+      {% if t.repo_url %}<a class="btn sm glass" href="{{ t.repo_url }}" target="_blank" rel="noopener">Code ↗</a>{% endif %}
+      {% if video.url %}<a class="btn sm glass" href="{{ video.url }}" target="_blank" rel="noopener">Demo video ↗</a>{% endif %}
+      {% if v.place and v.place.g and v.place.g.ai_rank %}<span class="delta">Arbiter #{{ v.place.g.ai_rank }}{% if v.place.rank != v.place.g.ai_rank %} → #{{ v.place.rank }}{% endif %}</span>{% endif %}
+      {% if v.place and v.place.g and v.place.g.pick %}<span class="chip a"><i></i>Arbiter's pick</span>{% elif v.report and v.report.kind == 'deep' %}<span class="chip"><i></i>Looked at closely</span>{% endif %}
     </div>
   </div>
   {% if score is not none %}
-  <a class="tc-score" href="#tab-scores" data-goto="scores" title="See why">
-    <svg viewBox="0 0 120 120" class="ring" aria-hidden="true"><circle cx="60" cy="60" r="52" class="ring-bg"/>
-      <circle cx="60" cy="60" r="52" class="ring-fg" stroke-dasharray="{{ (326.7 * score / 100)|round(1) }} 326.7"/></svg>
-    <span class="ring-num"><b>{{ score }}</b><small>of 100</small></span>
-    <span class="ring-label">Arbiter's score<small>a recommendation · yours decides</small></span>
+  <a class="gauge rv" style="--d:2" href="#part-by-part" title="See the score part by part">
+    <svg viewBox="0 0 230 130" aria-hidden="true"><path class="g-bg" d="M20 120 A95 95 0 0 1 210 120" fill="none" stroke-width="10" stroke-linecap="round"/>
+      <path class="g-fg" d="M20 120 A95 95 0 0 1 210 120" fill="none" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="{{ score }} 100"/></svg>
+    <span class="v">{{ score }}<small>/100</small></span>
+    <span class="cap">Arbiter's score · a recommendation <b>yours decides</b></span>
   </a>
   {% endif %}
 </section>
 
-{# ---------------------------------------------------------------- how to use this page #}
-<details class="how-to" open>
-  <summary><b>How to use this page</b> <span class="muted small">about 10 minutes per team</span></summary>
-  <ol class="how-steps">
-    <li><b>Read the overview</b><span>2 minutes: what it is and Arbiter's verdict.</span></li>
-    <li><b>Pick your questions</b><span>In “Questions”, add the ones you want to ask to your list.</span></li>
-    <li><b>Watch the demo and ask</b><span>Each question says what a strong answer sounds like.</span></li>
-    <li><b>Give your scores</b><span>At the bottom of this page. Yours decide; Arbiter only recommends.</span></li>
+{% for x in s.at_a_glance or [] if x.label == 'Built during the event?' and x.tone == 'bad' %}
+<div class="warnband"><span class="lbl">⚠ Ask about this first</span><p><b>Ask about this first:</b> {{ x.why }} Arbiter's place and score assume the team can explain it.</p></div>
+{% endfor %}
+
+<details class="howto">
+  <summary><span class="kbd">?</span> How to use this page <span class="faint">· about 10 minutes per team</span></summary>
+  <ol>
+    <li><b>Read the verdict</b>Six answers, then the two-minute overview.</li>
+    <li><b>Pick your questions</b>In “Ask at the demo”, add the ones you want to your list.</li>
+    <li><b>Watch the demo and ask</b>Each question says what a strong answer sounds like.</li>
+    <li><b>Give your scores</b>In the panel on the right. Yours decide; Arbiter only recommends.</li>
   </ol>
 </details>
 
-{# ---------------------------------------------------------------- at a glance #}
-{% if s.at_a_glance %}
-<section class="glance">
-  {% for x in s.at_a_glance %}<div class="glance-tile {{ x.tone }}"><span class="gl-label">{{ x.label }}</span><b>{{ x.answer }}</b><p>{{ x.why }}</p></div>{% endfor %}
-</section>
-{% endif %}
-
-{# ---------------------------------------------------------------- the tabs #}
-{% set qs = s.questions or [] %}
-<nav class="tabbar" aria-label="Sections of this report">
-  {% for key, label in [('overview', 'Overview'), ('how', 'How it works'), ('checked', 'Checks'), ('built', 'How they built it'),
-                        ('scores', 'Scores'), ('questions', 'Questions' ~ (' (' ~ qs|length ~ ')' if qs else '')), ('submission', 'Submission'), ('findings', 'Full findings')] %}
-  <a href="#tab-{{ key }}" class="tab" data-tab="{{ key }}">{{ label }}</a>{% endfor %}
-</nav>
-
-<div class="tabs">
-<section class="tabpanel story" id="tab-overview" data-panel="overview">
-  {% if s.verdict %}<p class="story-verdict">{{ s.verdict }}</p>{% elif v.r.plain_summary %}<p class="story-verdict">{{ v.r.plain_summary }}</p>{% endif %}
-  {% if v.shots %}<div class="story-shots top-shots">{% for vw in v.shots %}<figure class="shot-{{ vw }}"><a href="/screens/{{ t.id }}/{{ vw }}" target="_blank" rel="noopener" title="Open full size"><img src="/screens/{{ t.id }}/{{ vw }}" alt="Their live site on a {{ 'phone' if vw == 'mobile' else 'computer' }}" loading="lazy"></a><figcaption>Their live site on a {{ 'phone' if vw == 'mobile' else 'computer' }}, as Arbiter saw it</figcaption></figure>{% endfor %}</div>{% endif %}
-  {% if s.what_it_is %}<h2>What they built</h2>{% for para in s.what_it_is %}{{ prose(para) }}{% endfor %}{% endif %}
-  {% if s.strengths or s.concerns %}
-  <div class="story-two">
-    <div class="good-box"><h3>Its strengths</h3><ul>{% for x in s.strengths %}<li>{{ x }}</li>{% endfor %}</ul></div>
-    <div class="weigh-box"><h3>What to weigh</h3><ul>{% for x in s.concerns %}<li>{{ x }}</li>{% endfor %}</ul></div>
-  </div>{% endif %}
-  {% if not s %}<p class="muted">The full explanation is being written; it appears here within a few minutes. Until then, see “Full findings”.</p>{% endif %}
-</section>
-
-<section class="tabpanel story" id="tab-how" data-panel="how">
-  <h2>How someone uses it</h2>
-  {% if v.shots %}<div class="story-shots">{% for vw in v.shots %}<figure><img src="/screens/{{ t.id }}/{{ vw }}" alt="Their live site on a {{ 'phone' if vw == 'mobile' else 'computer' }}" loading="lazy"><figcaption>Their live site on a {{ 'phone' if vw == 'mobile' else 'computer' }}, as Arbiter saw it</figcaption></figure>{% endfor %}</div>{% endif %}
-  {% if s.walkthrough %}<ol class="story-steps">{% for w in s.walkthrough %}<li><h3>{{ w.title }}</h3>{{ prose(w.text) }}</li>{% endfor %}</ol>
-  {% else %}<p class="muted">Not written yet.</p>{% endif %}
-</section>
-
-<section class="tabpanel story" id="tab-checked" data-panel="checked">
-  <h2>What Arbiter checked, and what it found</h2>
-  {% if s.checks %}<div class="story-checks">{% for c in s.checks %}
-    <div class="story-check"><h3>{{ c.what }}</h3><dl><dt>How</dt><dd>{{ c.how }}</dd><dt>Found</dt><dd>{{ c.found }}</dd><dt>Means</dt><dd>{{ c.means }}</dd></dl></div>{% endfor %}</div>{% endif %}
-  {% if s.claims %}<h2 style="margin-top:28px">What they said, and whether it holds</h2>
-    {% for c in s.claims %}{% set vd = (c.verdict or '')|lower %}
-    <div class="story-claim"><span class="claim-pill {{ 'ok' if vd == 'true' else ('part' if vd == 'partly' else ('no' if vd == 'false' else 'unknown')) }}">{{ {'true': '✓ Holds', 'partly': '½ Partly', 'false': '✗ Does not hold'}.get(vd, "? Couldn't check") }}</span>
-      <div><b>“{{ c.claim }}”</b>{{ prose(c.explanation) }}</div></div>{% endfor %}{% endif %}
-</section>
-
-<section class="tabpanel story" id="tab-built" data-panel="built">
-  <h2>How they built it</h2>
-  {% if s.github %}{% if s.github.explainer %}<aside class="story-aside"><b>What is GitHub?</b>{{ prose(s.github.explainer) }}</aside>{% endif %}
-    {% for para in s.github.story %}{{ prose(para) }}{% endfor %}
-    {% if s.github.timeline %}<h3 style="margin-top:18px">Their work, change by change</h3>
-      <ol class="story-timeline">{% for x in s.github.timeline %}<li><span class="tl-when">{{ x.when }}</span><span class="tl-who">{{ x.who }}</span><p>{{ x.what }}</p></li>{% endfor %}</ol>{% endif %}
-  {% else %}<p class="muted">Not written yet.</p>{% endif %}
-</section>
-
-<section class="tabpanel story" id="tab-scores" data-panel="scores">
-  <h2>Arbiter's score, part by part</h2>
-  {% if v.breakdown and v.breakdown.rows %}
-  <p class="muted">Each part is scored out of 10. Its weight is how much it counts. Together the parts make {{ score }} out of 100.</p>
-  <div class="stack" aria-hidden="true">{% for r in v.breakdown.rows if r.score is not none %}<i style="width:{{ r.points }}%" title="{{ r.name }}: {{ '%g'|format(r.points) }} points"></i>{% endfor %}</div>
-  <div class="score-list">{% for r in v.breakdown.rows %}{% set ex = (s.scores or [])|selectattr('criterion', 'equalto', r.name)|first %}
-    <div class="score-item">
-      <div class="si-head"><h3>{{ r.name }}</h3><span class="si-num">{{ r.score_txt }}<small>/10</small></span></div>
-      <div class="si-bar"><i style="width:{{ ((r.score or 0) * 10)|round|int }}%"></i></div>
-      <p class="si-meta">Counts for {{ '%g'|format(r.out_of) }} of 100 · adds {{ '%g'|format(r.points) }} points{% if r.description %} · <i>means: {{ r.description }}</i>{% endif %}</p>
-      {% if ex %}{{ prose(ex.explanation) }}{% else %}<p>{{ r.reason }}</p>{% endif %}
-    </div>{% endfor %}</div>
-  {% else %}<p class="muted">No score yet.</p>{% endif %}
-</section>
-
-<section class="tabpanel" id="tab-questions" data-panel="questions">
-  <div class="q-intro">
-    <h2>Questions to ask them</h2>
-    <p>Arbiter wrote these from what it found, for this team and this hackathon. Pick the ones you want; each says why it matters and
-      what a strong or a worrying answer sounds like. You don't need to ask them all.</p>
-    {% if qs %}<div class="q-filters" role="group" aria-label="Show questions about">
-      <button type="button" class="chip on" data-cat="">All {{ qs|length }}</button>
-      {% for cat in qs|map(attribute='category')|unique %}<button type="button" class="chip" data-cat="{{ cat }}">{{ cat }}</button>{% endfor %}
-      <button type="button" class="chip mine" data-cat="__mine">★ My list <span data-count>0</span></button></div>{% endif %}
-  </div>
-  {% if qs %}<ol class="q-list" data-team="{{ t.id }}">{% for q in qs %}
-    <li class="q-card" data-cat="{{ q.category }}" data-i="{{ loop.index0 }}">
-      <div class="q-top"><span class="q-cat">{{ q.category }}</span><span class="q-level {{ q.level|replace('-', '') }}">{{ q.level|capitalize }}</span>
-        <label class="q-pick"><input type="checkbox" data-pick> Add to my list</label></div>
-      <p class="q-ask">“{{ q.ask }}”</p>
-      {% if q.why %}<p class="q-why"><b>Why ask:</b> {{ q.why }}</p>{% endif %}
-      {% if q.strong_answer or q.weak_answer %}<div class="q-answers">
-        <div class="q-strong"><b>A strong answer</b><p>{{ q.strong_answer }}</p></div>
-        <div class="q-weak"><b>A worrying answer</b><p>{{ q.weak_answer }}</p></div></div>{% endif %}
-    </li>{% endfor %}</ol>
-  {% elif v.r.questions %}<ol class="q-list">{% for q in v.r.questions %}<li class="q-card"><p class="q-ask">“{{ q }}”</p></li>{% endfor %}</ol>
-  {% else %}<p class="muted">Not written yet.</p>{% endif %}
-</section>
-
-<section class="tabpanel" id="tab-submission" data-panel="submission">
-  <h2>Everything the team submitted</h2>
-  <p class="muted">Exactly what they entered, round by round, with their links and files.</p>
-  <dl class="sub-links">
-    <div><dt>Live site</dt><dd>{% if t.live_url %}<a href="{{ t.live_url }}" target="_blank" rel="noopener">{{ t.live_url }}</a>{% else %}None given{% endif %}</dd></div>
-    <div><dt>Code (GitHub)</dt><dd>{% if t.repo_url %}<a href="{{ t.repo_url }}" target="_blank" rel="noopener">{{ t.repo_url }}</a>{% else %}None given{% endif %}</dd></div>
-    <div><dt>Team</dt><dd>{% for m in v.members %}{{ m.name or m.email.split('@')[0] }}{% if m.github_username %} <small>(GitHub: {{ m.github_username }})</small>{% endif %}{{ ', ' if not loop.last }}{% else %}Added by the organizer{% endfor %}</dd></div>
-  </dl>
-  {% for a in v.answers %}
-  <div class="sub-round"><h3>{{ a.phase.name }}{% if a.sub and a.sub.late %} <span class="pill wait">submitted late</span>{% endif %}</h3>
-    {% if a.rows or a.files %}<dl class="sub-answers">{% for r in a.rows %}<div><dt>{{ r.label }}</dt><dd>{% if r.value.startswith('http') %}<a href="{{ r.value }}" target="_blank" rel="noopener">{{ r.value }}</a>{% else %}{{ r.value }}{% endif %}</dd></div>{% endfor %}
-      {% for f in a.files %}<div><dt>File</dt><dd><a href="/files/{{ f.id }}">{{ f.filename }}</a></dd></div>{% endfor %}</dl>
-    {% else %}<p class="muted">Nothing was entered for this round.</p>{% endif %}</div>
-  {% endfor %}
-</section>
-
-<section class="tabpanel" id="tab-findings" data-panel="findings">
-  <p class="muted">The investigators' own notes: every check, claim, flag and the evidence, for anyone who wants every detail.</p>
-  {% include "report/_report.html" %}
-</section>
-</div>
-
-{# ---------------------------------------------------------------- your scores #}
-{% if not judge_mode %}
-<section class="panel your-scores" id="your-scores"><h2>Judges' scores</h2><p class="hint">You're seeing this room as an organizer: exactly what your judges see. Only judges score here; their scores appear on the results page.</p></section>
-{% else %}
-<form method="post" action="/judge/{{ event.slug }}/t/{{ t.slug }}/score" class="panel your-scores" id="your-scores">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <h2>Your scores</h2>
-  <p class="hint">Give each part a score from 0 to 10. Arbiter's score is shown beside each one for reference; yours decides.
-    Only you and the organizers see your scores.</p>
-  <div class="score-form">
-    {% for c in criteria %}{% set m = mine.get(c.id) %}{% set arb = (v.breakdown.rows if v.breakdown else [])|selectattr('name', 'equalto', c.name)|first %}
-    <div class="sf-row">
-      <div class="sf-label"><b>{{ c.name }}</b><span>{{ c.description }}</span><small>Counts for {{ c.weight }}{% if arb and arb.score is not none %} · Arbiter gave {{ arb.score_txt }}/10{% endif %}</small></div>
-      <div class="sf-scale" role="radiogroup" aria-label="Your score for {{ c.name }}">{% for n in range(11) %}
-        <label><input type="radio" name="s_{{ c.id }}" value="{{ n }}" {{ 'checked' if m and m.score == n }}><span>{{ n }}</span></label>{% endfor %}</div>
-      <input class="note" name="n_{{ c.id }}" type="text" maxlength="1000" placeholder="Why? (optional, only you and the organizers see it)" value="{{ m.note if m else '' }}">
-    </div>
+<div class="tm-grid">
+<div>
+  {% if s.at_a_glance %}
+  <div class="sechead" style="margin-top:36px"><div><div class="lbl"><b>§ 01</b> &nbsp;The verdict</div>
+    <h2>{{ s.at_a_glance | length }} questions, <span class="g">{{ s.at_a_glance | length }} straight answers.</span></h2></div></div>
+  <div class="vgrid">
+    {% for x in s.at_a_glance %}{% set c = tone.get(x.tone, 'unk') %}
+    <div class="spot vt {{ c }}"><span class="bar"></span>
+      <div class="vt-top"><span class="mono faint" style="font-size:11px">{{ '%02d' % loop.index }}</span><span class="chip {{ c if c != 'unk' }}"><i></i>{{ chipword.get(x.tone, 'Unknown') }}</span></div>
+      <div class="q">{{ x.label }}</div><div class="ans">{{ x.answer }}</div><p>{{ x.why }}</p></div>
     {% endfor %}
   </div>
-  {% if event.status not in ('results', 'closed') %}<button class="btn big" type="submit">{{ 'Update my scores' if scored else 'Save my scores' }}</button>{% endif %}
+  {% endif %}
+
+  <div class="secs">
+  {% call sec(2, 'Overview', 'two minutes', open=true) %}<div class="sec-body prose">
+    {% if s.verdict %}<p class="lead">{{ s.verdict }}</p>{% elif v.r.plain_summary %}<p class="lead">{{ v.r.plain_summary }}</p>{% endif %}
+    {% if v.shots %}<div class="shots">{% for vw in v.shots %}<figure><a href="/screens/{{ t.id }}/{{ vw }}" target="_blank" rel="noopener" title="Open full size"><img src="/screens/{{ t.id }}/{{ vw }}" alt="Their live site on a {{ 'phone' if vw == 'mobile' else 'computer' }}" loading="lazy"></a><figcaption>Their live site on a {{ 'phone' if vw == 'mobile' else 'computer' }}, as Arbiter saw it</figcaption></figure>{% endfor %}</div>{% endif %}
+    {% if s.what_it_is %}<h3>What they built</h3>{% for para in s.what_it_is %}{{ prose(para) }}{% endfor %}{% endif %}
+    {% if not s %}<p class="muted">The full explanation is being written; it appears here within a few minutes. Until then, see “Full findings”.</p>{% endif %}
+  </div>{% endcall %}
+
+  {% if s.strengths or s.concerns %}
+  {% call sec(3, 'Strengths & what to weigh') %}<div class="sec-body"><div class="two" style="margin-top:0">
+    <div class="spot"><span class="chip ok"><i></i>Its strengths</span><ul>{% for x in s.strengths %}<li>{{ x }}</li>{% endfor %}</ul></div>
+    <div class="spot w"><span class="chip warn"><i></i>What to weigh</span><ul>{% for x in s.concerns %}<li>{{ x }}</li>{% endfor %}</ul></div>
+  </div></div>{% endcall %}
+  {% endif %}
+
+  {% call sec(4, 'Ask at the demo', (qs | length ~ ' question' ~ ('s' if qs | length != 1 else '')) if qs else '', id='questions') %}<div class="sec-body wide">
+    <p class="muted" style="max-width:70ch">Arbiter wrote these from what it found, for this team and this hackathon. Pick the ones you want; each says
+      why it matters and what a strong or a worrying answer sounds like. You don't need to ask them all.</p>
+    {% if qs %}
+    <div class="qf" role="group" aria-label="Show questions about">
+      <button type="button" class="chip" aria-pressed="true" data-cat="">All {{ qs | length }}</button>
+      {% for cat in qs | map(attribute='category') | unique %}<button type="button" class="chip" aria-pressed="false" data-cat="{{ cat }}">{{ cat }}</button>{% endfor %}
+      <button type="button" class="chip" aria-pressed="false" data-cat="__mine">★ My list <span data-count>0</span></button></div>
+    <ol class="qs" data-team="{{ t.id }}">{% for q in qs %}
+      <li data-cat="{{ q.category }}" data-i="{{ loop.index0 }}"><div>
+        <div class="meta"><span class="chip">{{ q.category }}</span>{% if q.level %}<span class="chip {{ 'a' if 'hard' in q.level else '' }}">{{ q.level | capitalize }}</span>{% endif %}</div>
+        <p class="ask">“{{ q.ask }}”</p>
+        {% if q.why %}<p class="why"><b>Why ask:</b> {{ q.why }}</p>{% endif %}
+        {% if q.strong_answer or q.weak_answer %}<div class="ans2"><div class="good"><b>A strong answer</b>{{ q.strong_answer }}</div><div class="weak"><b>A worrying answer</b>{{ q.weak_answer }}</div></div>{% endif %}
+      </div><label class="pick"><input type="checkbox" data-pick> Add to my list</label></li>{% endfor %}</ol>
+    {% elif v.r.questions %}<ol class="qs">{% for q in v.r.questions %}<li><p class="ask">“{{ q }}”</p><span></span></li>{% endfor %}</ol>
+    {% else %}<p class="muted">Not written yet.</p>{% endif %}
+  </div>{% endcall %}
+
+  {% call sec(5, 'How someone uses it') %}<div class="sec-body prose">
+    {% if s.walkthrough %}<ol class="steps-n">{% for w in s.walkthrough %}<li><div><h3>{{ w.title }}</h3>{{ prose(w.text) }}</div></li>{% endfor %}</ol>
+    {% else %}<p class="muted">Not written yet.</p>{% endif %}
+  </div>{% endcall %}
+
+  {% call sec(6, 'What Arbiter checked', 'and what it found') %}<div class="sec-body wide">
+    {% if s.checks %}<div class="checks">{% for c in s.checks %}
+      <div class="spot"><h3>{{ c.what }}</h3><dl><dt>How</dt><dd>{{ c.how }}</dd><dt>Found</dt><dd>{{ c.found }}</dd><dt>Means</dt><dd>{{ c.means }}</dd></dl></div>{% endfor %}</div>{% endif %}
+    {% if s.claims %}<h3 style="margin:28px 0 6px">What they said, and whether it holds</h3>
+      {% for c in s.claims %}{% set vd = (c.verdict or '') | lower %}
+      <div class="claim"><span class="chip {{ {'true': 'ok', 'partly': 'warn', 'false': 'bad'}.get(vd, '') }}"><i></i>{{ {'true': 'Holds', 'partly': 'Partly', 'false': 'Does not hold'}.get(vd, "Couldn't check") }}</span>
+        <div><b>“{{ c.claim }}”</b>{{ prose(c.explanation) }}</div></div>{% endfor %}{% endif %}
+    {% if not s.checks and not s.claims %}<p class="muted">Not written yet. See “Full findings”.</p>{% endif %}
+  </div>{% endcall %}
+
+  {% call sec(7, 'How they built it') %}<div class="sec-body prose">
+    {% if s.github %}{% if s.github.explainer %}<aside class="gh-aside"><b>What is GitHub?</b> {{ s.github.explainer }}</aside>{% endif %}
+      {% for para in s.github.story %}{{ prose(para) }}{% endfor %}
+      {% if s.github.timeline %}<h3>Their work, change by change</h3>
+        <ol class="timeline">{% for x in s.github.timeline %}<li><span class="when">{{ x.when }}</span><span class="who">{{ x.who }}</span><p>{{ x.what }}</p></li>{% endfor %}</ol>{% endif %}
+    {% else %}<p class="muted">Not written yet.</p>{% endif %}
+  </div>{% endcall %}
+
+  {% call sec(8, "Arbiter's score", 'part by part', id='part-by-part') %}<div class="sec-body">
+    {% if v.breakdown and v.breakdown.rows %}
+    <p class="muted">Each part is scored out of 10. Its weight is how much it counts. Together the parts make {{ score }} out of 100.</p>
+    <div class="bd-stack" aria-hidden="true">{% for r in v.breakdown.rows if r.score is not none %}<i style="width:{{ r.points }}%" title="{{ r.name }}: {{ '%g' | format(r.points) }} points"></i>{% endfor %}</div>
+    {% for r in v.breakdown.rows %}{% set ex = (s.scores or []) | selectattr('criterion', 'equalto', r.name) | first %}
+    <div class="bd-item"><div class="bd-head"><h3>{{ r.name }}</h3><span class="bd-num">{{ r.score_txt }}<small>/10</small></span></div>
+      <div class="bd-bar"><i style="width:{{ ((r.score or 0) * 10) | round | int }}%"></i></div>
+      <p class="bd-meta">Counts for {{ '%g' | format(r.out_of) }} of 100 · adds {{ '%g' | format(r.points) }} points{% if r.description %} · means: {{ r.description }}{% endif %}</p>
+      {% if ex %}{{ prose(ex.explanation) }}{% else %}<p>{{ r.reason }}</p>{% endif %}</div>{% endfor %}
+    {% else %}<p class="muted">No score yet.</p>{% endif %}
+  </div>{% endcall %}
+
+  {% call sec(9, 'Everything they submitted') %}<div class="sec-body wide">
+    <dl class="sub-dl">
+      <div><dt>Live site</dt><dd>{% if t.live_url %}<a href="{{ t.live_url }}" target="_blank" rel="noopener">{{ t.live_url }}</a>{% else %}None given{% endif %}</dd></div>
+      <div><dt>Code (GitHub)</dt><dd>{% if t.repo_url %}<a href="{{ t.repo_url }}" target="_blank" rel="noopener">{{ t.repo_url }}</a>{% else %}None given{% endif %}</dd></div>
+      <div><dt>Team</dt><dd>{% for m in v.members %}{{ m.name or m.email.split('@')[0] }}{% if m.github_username %} <small class="faint">(GitHub: {{ m.github_username }})</small>{% endif %}{{ ', ' if not loop.last }}{% else %}Added by the organizer{% endfor %}</dd></div>
+    </dl>
+    {% for a in v.answers %}
+    <div class="sub-round"><h3>{{ a.phase.name }}{% if a.sub and a.sub.late %} <span class="chip warn"><i></i>submitted late</span>{% endif %}</h3>
+      {% if a.rows or a.files %}<dl class="sub-dl">{% for r in a.rows %}<div><dt>{{ r.label }}</dt><dd>{% if r.value.startswith('http') %}<a href="{{ r.value }}" target="_blank" rel="noopener">{{ r.value }}</a>{% else %}{{ r.value }}{% endif %}</dd></div>{% endfor %}
+        {% for f in a.files %}<div><dt>File</dt><dd><a href="/files/{{ f.id }}">{{ f.filename }}</a></dd></div>{% endfor %}</dl>
+      {% else %}<p class="muted">Nothing was entered for this round.</p>{% endif %}</div>
+    {% endfor %}
+  </div>{% endcall %}
+
+  {% call sec(10, 'Full findings', 'every check, with evidence') %}<div class="sec-body wide findings">
+    <p class="muted">The investigators' own notes: every check, claim, flag and the evidence, for anyone who wants every detail.</p>
+    {% include "report/_report.html" %}
+  </div>{% endcall %}
+  </div>
+</div>
+
+{# ── the score panel: sticky, a live radar of your scores against Arbiter's ── #}
+<aside>
+{% set rows_by = {} %}{% for r in (v.breakdown.rows if v.breakdown else []) %}{% set _ = rows_by.update({r.name: r}) %}{% endfor %}
+{% set n = criteria | length %}
+{% if not judge_mode %}
+<div class="spot sp" id="your-scores"><div class="sp-head"><div class="lbl"><b>FIG 3.1</b> &nbsp;Judges' scores</div></div>
+  <p class="sp-ro" style="margin-top:12px">You're seeing this room as an organizer: exactly what your judges see. Only judges score here; their scores appear on the results page.</p></div>
+{% else %}
+{% set locked = event.status in ('results', 'closed') %}
+<form method="post" action="/judge/{{ event.slug }}/t/{{ t.slug }}/score" class="spot sp" id="your-scores" data-radar="{{ 1 if n >= 3 else 0 }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% set ns = namespace(mine=0) %}{% for c in criteria if mine.get(c.id) %}{% set ns.mine = ns.mine + 1 %}{% endfor %}
+  <div class="sp-head"><div class="lbl"><b>FIG 3.1</b> &nbsp;Your scores</div><span class="chip a" id="sp-n"><i></i>{{ ns.mine }} of {{ n }}</span></div>
+  {% if n >= 3 %}
+  {% set R = 86 %}
+  <svg class="radar" viewBox="0 0 260 250" aria-hidden="true">
+    {% for k in [0.33, 0.66, 1] %}<polygon class="ax" points="{% for c in criteria %}{% set a = -1.5708 + loop.index0 * 6.2832 / n %}{{ '%.1f' | format(130 + R * k * cos(a)) }},{{ '%.1f' | format(120 + R * k * sin(a)) }} {% endfor %}"/>{% endfor %}
+    {% for c in criteria %}{% set a = -1.5708 + loop.index0 * 6.2832 / n %}<line class="ax" x1="130" y1="120" x2="{{ '%.1f' | format(130 + R * cos(a)) }}" y2="{{ '%.1f' | format(120 + R * sin(a)) }}"/>
+      <text x="{{ '%.1f' | format(130 + (R + 20) * cos(a)) }}" y="{{ '%.1f' | format(124 + (R + 14) * sin(a)) }}">{{ c.name | keyword }}</text>{% endfor %}
+    <polygon class="ai" points="{% for c in criteria %}{% set a = -1.5708 + loop.index0 * 6.2832 / n %}{% set val = (rows_by.get(c.name).score if rows_by.get(c.name) and rows_by.get(c.name).score is not none else 0) %}{{ '%.1f' | format(130 + R * val / 10 * cos(a)) }},{{ '%.1f' | format(120 + R * val / 10 * sin(a)) }} {% endfor %}"/>
+    <polygon class="me" id="radar-me" points="{% for c in criteria %}{% set a = -1.5708 + loop.index0 * 6.2832 / n %}{% set val = (mine.get(c.id).score if mine.get(c.id) else 0) %}{{ '%.1f' | format(130 + R * val / 10 * cos(a)) }},{{ '%.1f' | format(120 + R * val / 10 * sin(a)) }} {% endfor %}"/>
+  </svg>
+  <div class="legend"><span><i></i>You</span><span><i class="d"></i>Arbiter</span></div>
+  {% endif %}
+  {% for c in criteria %}{% set m = mine.get(c.id) %}{% set arb = rows_by.get(c.name) %}
+  <div class="crit" data-weight="{{ c.weight }}">
+    <div class="crit-h">{{ c.name }}<span>×{{ c.weight }}{% if arb and arb.score is not none %} · Arbiter {{ arb.score_txt }}{% endif %}</span></div>
+    {% if c.description %}<div class="crit-d">{{ c.description }}</div>{% endif %}
+    <fieldset class="dots" aria-label="Your score for {{ c.name }}, 0 to 10"{{ ' disabled' if locked }}>{% for k in range(11) %}
+      <label class="{{ 'ai' if arb and arb.score is not none and (arb.score | round | int) == k }}"><input type="radio" name="s_{{ c.id }}" value="{{ k }}"{{ ' checked' if m and m.score == k }}><span>{{ k }}</span></label>{% endfor %}</fieldset>
+    <input class="note" name="n_{{ c.id }}" type="text" maxlength="1000" placeholder="Why? (optional)" value="{{ m.note if m else '' }}" aria-label="Your note on {{ c.name }}"{{ ' disabled' if locked }}>
+  </div>
+  {% endfor %}
+  <div class="sp-tot"><span class="muted small">Your total</span><b id="sp-total">{% if ns.mine %}—{% else %}—{% endif %}<small>/100</small></b></div>
+  {% if not locked %}
+  <div class="sp-actions"><button class="btn quiet" type="submit">Save</button>
+    <button class="btn hot" type="submit" name="go" value="next">Save &amp; next <span class="arr">→</span></button></div>
+  {% else %}<p class="sp-ro">Results are out; scores can no longer change.</p>{% endif %}
+  {% if scored %}<div class="sp-done"><b>Your scores for this team are saved.</b> You can still change them until the results are out.
+    {% if next_team %}<a class="btn sm" href="/judge/{{ event.slug }}/t/{{ next_team.slug }}">Next: {{ next_team.project_name or next_team.name }} →</a>
+    {% else %}<a class="btn sm quiet" href="/judge/{{ event.slug }}">You've scored every team. Back to the ranking</a>{% endif %}</div>{% endif %}
 </form>
-{% if scored %}<div class="panel next-team">
-  <p><b>Your scores for this team are saved.</b> You can still change them until the results are out.</p>
-  {% if next_team %}<a class="btn big" href="/judge/{{ event.slug }}/t/{{ next_team.slug }}">Next: {{ next_team.project_name or next_team.name }} →</a>
-  {% else %}<a class="btn big" href="/judge/{{ event.slug }}">You've scored every team. Back to the ranking</a>{% endif %}
-</div>{% endif %}
 {% endif %}
-
-
+</aside>
+</div>
 {% endblock %}
-{% block scripts %}
-<script>
-(function () {
-  // tabs: one section at a time; the address remembers which (#tab-...); without scripts every section simply shows
-  var tabs = document.querySelectorAll('.tabbar .tab'), panels = document.querySelectorAll('.tabpanel');
-  if (!tabs.length) return;
-  document.documentElement.classList.add('has-tabs');
-  function show(key, scroll) {
-    tabs.forEach(function (t) { t.classList.toggle('on', t.dataset.tab === key); });
-    panels.forEach(function (p) { p.hidden = p.dataset.panel !== key; });
-    if (scroll) {                                   // the bar is sticky, so scroll to the section itself, just under the bar
-      var bar = document.querySelector('.tabbar'), panel = document.querySelector('[data-panel="' + key + '"]');
-      var y = panel.getBoundingClientRect().top + window.pageYOffset - bar.offsetHeight - 12;
-      window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
-    }
-  }
-  tabs.forEach(function (t) { t.addEventListener('click', function (e) { e.preventDefault(); show(t.dataset.tab, true); history.replaceState(null, '', '#tab-' + t.dataset.tab); }); });
-  document.querySelectorAll('[data-goto]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); show(a.dataset.goto, true); }); });
-  var start = (location.hash.match(/^#tab-(\w+)/) || [])[1];
-  show(start && document.querySelector('[data-panel="' + start + '"]') ? start : 'overview', false);
-  window.addEventListener('hashchange', function () {
-    var k = (location.hash.match(/^#tab-(\w+)/) || [])[1];
-    if (k && document.querySelector('[data-panel="' + k + '"]')) { show(k, true); }
-  });
 
-  // questions: filter by topic; the judge's own list is remembered on this device for this team
-  var list = document.querySelector('.q-list[data-team]'); if (!list) return;
-  var key = 'arbiter-q-' + list.dataset.team, picked = [];
-  try { picked = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { picked = []; }
-  var counter = document.querySelector('[data-count]'), current = '';
-  function save() { try { localStorage.setItem(key, JSON.stringify(picked)); } catch (e) {} counter.textContent = picked.length; }
-  function filter(cat) {
-    current = cat;
-    document.querySelectorAll('.q-filters .chip').forEach(function (c) { c.classList.toggle('on', c.dataset.cat === cat); });
-    list.querySelectorAll('.q-card').forEach(function (card) {
-      var i = parseInt(card.dataset.i, 10);
-      card.hidden = cat === '__mine' ? picked.indexOf(i) < 0 : (cat && card.dataset.cat !== cat);
-    });
-  }
-  list.querySelectorAll('.q-card').forEach(function (card) {
-    var i = parseInt(card.dataset.i, 10), box = card.querySelector('[data-pick]');
-    box.checked = picked.indexOf(i) >= 0; card.classList.toggle('picked', box.checked);
-    box.addEventListener('change', function () {
-      picked = picked.filter(function (x) { return x !== i; }); if (box.checked) picked.push(i);
-      card.classList.toggle('picked', box.checked); save(); if (current === '__mine') filter('__mine');
-    });
-  });
-  document.querySelectorAll('.q-filters .chip').forEach(function (c) { c.addEventListener('click', function () { filter(c.dataset.cat); }); });
-  save();
-})();
-</script>
-{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/team.js') }}?v=1" defer></script>{% endblock %}

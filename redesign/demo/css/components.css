@@ -1,0 +1,47 @@
+/* Arbiter design system · 3. Components — buttons, chips, deltas, spotlight cards, and the stage (the dark hero with light beams). */
+/* ═════════ COMPONENTS ═════════ */
+.btn{position:relative; display:inline-flex; align-items:center; gap:10px; height:40px; padding:0 18px; border-radius:999px; border:1px solid var(--line-2);
+  background:var(--panel); font-weight:500; font-size:13px; cursor:pointer; white-space:nowrap; transition:transform .25s var(--spring), background .2s, box-shadow .3s}
+.btn:hover{transform:translateY(-2px)} .btn:active{transform:translateY(0) scale(.98)}
+.btn .arr{transition:transform .3s var(--spring)} .btn:hover .arr{transform:translateX(4px)}
+.btn.hot{border:0; color:var(--on); background:linear-gradient(135deg, var(--b1), color-mix(in srgb, var(--b1) 55%, var(--b2)));
+  box-shadow:0 0 0 1px rgba(255,255,255,.12) inset, 0 8px 30px -6px color-mix(in srgb, var(--b1) 70%, transparent)}
+.btn.hot:hover{box-shadow:0 0 0 1px rgba(255,255,255,.2) inset, 0 14px 44px -6px color-mix(in srgb, var(--b1) 90%, transparent)}
+.btn.glass{background:rgba(255,255,255,.06); border-color:rgba(255,255,255,.14); color:#f4f1ec; backdrop-filter:blur(10px)}
+.btn.sm{height:30px; padding:0 12px; font-size:12px}
+.kbd{display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 5px; border:1px solid var(--line-2); border-radius:6px; font:500 10.5px/1 var(--mono); color:var(--fg-2)}
+.chip{display:inline-flex; align-items:center; gap:6px; height:24px; padding:0 10px; border-radius:999px; font-size:11.5px; font-weight:500; border:1px solid var(--line-2); color:var(--fg-2); white-space:nowrap}
+.chip i{width:6px; height:6px; border-radius:50%; background:currentColor; box-shadow:0 0 10px currentColor}
+.chip.ok{color:var(--ok); border-color:color-mix(in srgb, var(--ok) 35%, transparent); background:color-mix(in srgb, var(--ok) 8%, transparent)}
+.chip.warn{color:var(--warn); border-color:color-mix(in srgb, var(--warn) 35%, transparent); background:color-mix(in srgb, var(--warn) 8%, transparent)}
+.chip.bad{color:var(--bad); border-color:color-mix(in srgb, var(--bad) 35%, transparent); background:color-mix(in srgb, var(--bad) 8%, transparent)}
+.chip.a{color:var(--a); border-color:color-mix(in srgb, var(--a) 35%, transparent); background:color-mix(in srgb, var(--a) 8%, transparent)}
+.delta{font:500 11px/1 var(--mono); padding:5px 8px; border-radius:6px; border:1px dashed var(--line-2); color:var(--fg-3); white-space:nowrap}
+.delta.up{color:var(--ok); border-style:solid; border-color:color-mix(in srgb, var(--ok) 40%, transparent)}
+.delta.down{color:var(--bad); border-style:solid; border-color:color-mix(in srgb, var(--bad) 40%, transparent)}
+
+/* spotlight cards: a light that follows the cursor (Linear) */
+.spot{position:relative; background:var(--panel); border:1px solid var(--line); border-radius:var(--r-lg); isolation:isolate}
+.spot::before{content:""; position:absolute; inset:-1px; border-radius:inherit; padding:1px; z-index:-1; opacity:0; transition:opacity .3s;
+  background:radial-gradient(380px circle at var(--mx,50%) var(--my,50%), color-mix(in srgb, var(--b1) 70%, transparent), transparent 45%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude}
+.spot::after{content:""; position:absolute; inset:0; border-radius:inherit; z-index:-1; opacity:0; transition:opacity .3s; pointer-events:none;
+  background:radial-gradient(500px circle at var(--mx,50%) var(--my,50%), color-mix(in srgb, var(--b1) 7%, transparent), transparent 40%)}
+.spot:hover::before, .spot:hover::after{opacity:1}
+
+/* ═════════ THE STAGE: always-dark hero with light beams (Raycast) ═════════ */
+.stage{position:relative; overflow:hidden; border-radius:var(--r-xl); background:#070508; color:#f4f1ec; isolation:isolate;
+  --fg:#f4f1ec; --fg-2:#b9b4bd; --fg-3:#8c8792; --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.15); --panel:rgba(255,255,255,.04);
+  box-shadow:0 30px 80px -30px color-mix(in srgb, var(--b1) 45%, transparent)}
+.stage .lbl{color:#8c8792}
+.beams{position:absolute; inset:-40%; z-index:-2; pointer-events:none; transform:rotate(-28deg)}
+.beams i{position:absolute; top:0; bottom:0; width:var(--w,90px); left:var(--x); filter:blur(var(--bl,22px)); opacity:var(--o,.9); mix-blend-mode:screen;
+  background:linear-gradient(180deg, transparent 8%, var(--b3) 25%, var(--b1) 45%, var(--b2) 52%, var(--b1) 60%, var(--b3) 78%, transparent 92%);
+  animation:drift var(--t,14s) ease-in-out infinite alternate; animation-delay:var(--dl,0s)}
+@keyframes drift{to{transform:translateY(var(--dy,8%)) scaleX(1.25)}}
+.stage::before{content:""; position:absolute; inset:0; z-index:-1; background:var(--grain); opacity:.22; mix-blend-mode:overlay; pointer-events:none}
+.stage::after{content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background:radial-gradient(120% 90% at 0% 100%, #070508 30%, transparent 70%), linear-gradient(90deg, #070508 0%, rgba(7,5,8,.6) 45%, transparent 75%)}
+.grid-lines{position:absolute; inset:0; z-index:-1; pointer-events:none; opacity:.5;
+  background-image:linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px); background-size:56px 56px;
+  -webkit-mask:radial-gradient(70% 80% at 30% 40%, #000, transparent)}

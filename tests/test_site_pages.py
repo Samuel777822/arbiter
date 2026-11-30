@@ -18,7 +18,7 @@ def test_every_public_page_has_the_top_bar_the_footer_and_a_drawing(client):
         assert 'class="site-head"' in page and 'class="site-foot"' in page, url
         for link in ("/how-it-works", "/pricing", "/about", "/contact", "/faq", "/privacy", "/terms", "/demo"):
             assert f'href="{link}"' in page, (url, link)
-        assert "page-art art-emblem big" in page and "arbiter-relief" not in page, url   # 29 Nov: the emblem, large; no angel
+        assert 'class="mark' in page and "art/emblem.webp" not in page and "arbiter-relief" not in page, url   # 30 Nov: mark B, no old drawings
         assert 'class="side"' not in page, url                                   # no app sidebar on public pages
     assert "Sign in" in client.get("/arbiter").get_data(as_text=True)
 
@@ -105,10 +105,10 @@ def test_arbiter_is_by_techgates_with_its_founders_and_readable_fonts(client):
     for text in ("Co-founder &amp; CEO", "Co-founder &amp; CTO", "Cyclist", "mixed martial arts", "people/pranav.webp"):
         assert text in page, text
     home = client.get("/arbiter").get_data(as_text=True)
-    assert 'by <img class="tg-word"' in home and "arbiter-word-ink.svg" in home and "Plus+Jakarta+Sans" in home
+    assert 'by <img class="tg-word tg-ink"' in home and 'href="#w-arbiter"' in home and "googleapis" not in home   # own wordmark, self-hosted fonts
     css = (ART.parent / "arbiter.css").read_text(encoding="utf-8")
-    assert '--serif:"Plus Jakarta Sans"' in css and "h1{font-family:var(--display)" in css and "h3{font-family:var(--serif)" in css
-    assert "TechGatesDisplay.woff2" in home and "--accent:#7A1E2C" in css and "arbiter-word-ink.svg" in page
+    assert '--sans:"Space Grotesk"' in css and '--serif:"Newsreader"' in css and "@layer tokens" in css and "!important" not in re.sub(r"/\*.*?\*/", "", css, flags=re.S)   # 30 Nov v2: no !important rules
+    assert "TechGatesDisplay.woff2" in css and "--b1:#ff2d4a" in css and 'href="#w-arbiter"' in page                  # Crimson; TechGates untouched
     assert "#7a2414" in (ART / "techgates-lockup.svg").read_text(encoding="utf-8")       # the logo in its ink colour, on cream
 
 
@@ -131,3 +131,12 @@ def test_the_techgates_portal_is_home_and_arbiter_is_its_big_gate(client):
     assert "prefers-reduced-motion" in client.get("/static/arbiter.css").get_data(as_text=True)
     assert "Every project, read." in client.get("/arbiter").get_data(as_text=True)
     assert "<loc>" in client.get("/sitemap.xml").get_data(as_text=True) and "/arbiter</loc>" in client.get("/sitemap.xml").get_data(as_text=True)
+
+
+def test_the_design_system_page_is_only_on_this_laptop(client):
+    """30 Nov: /design shows the design system and the brand drafts (mark B1-B3, three typeface drafts). Never on the real site."""
+    page = client.get("/design", base_url="http://localhost")
+    if page.status_code == 200:                                   # the test sign-in (and /design) needs ARBITER_DEV_LOGIN=1
+        text = page.get_data(as_text=True)
+        assert "AD beam" in text and "AD verdict" in text and "AD ledger" in text and "#m-b1" in text and "#m-b3" in text
+    assert client.get("/design", base_url="http://arbiter.agentdaemon.xyz").status_code == 404

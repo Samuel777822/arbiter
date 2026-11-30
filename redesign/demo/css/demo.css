@@ -1,0 +1,22 @@
+/* Arbiter design system · Demo only — the floating demo bar and the ⌘K palette (the palette stays in the product). */
+/* ═════════ DEMO BAR + PALETTE ═════════ */
+.demobar{position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:95; display:flex; gap:6px; align-items:center; padding:6px; border-radius:999px;
+  background:rgba(17,16,20,.82); border:1px solid rgba(255,255,255,.12); backdrop-filter:blur(16px); box-shadow:0 20px 50px -10px rgba(0,0,0,.5); color:#f4f1ec}
+.demobar .seg{display:flex; gap:2px; padding:2px; border-radius:999px; background:rgba(255,255,255,.05)}
+.demobar button{height:32px; padding:0 14px; border-radius:999px; border:0; background:none; color:#a3a0a8; font-size:12.5px; font-weight:500; cursor:pointer}
+.demobar button[aria-pressed="true"]{background:#f4f1ec; color:#111}
+.demobar .dot{width:32px; padding:0; display:grid; place-items:center}
+.demobar .dot i{width:14px; height:14px; border-radius:50%}
+.demobar .dot[aria-pressed="true"]{background:rgba(255,255,255,.14)}
+.demobar .tbtn{width:32px; padding:0; display:grid; place-items:center; color:#f4f1ec}
+.demobar .tbtn svg{width:16px; height:16px}
+.pl{position:fixed; inset:0; z-index:99; display:none; align-items:flex-start; justify-content:center; padding-top:14vh; background:rgba(0,0,0,.45); backdrop-filter:blur(6px)}
+.pl.on{display:flex}
+.pl .box{width:min(600px, 92vw); border-radius:18px; overflow:hidden; background:var(--panel); border:1px solid var(--line-2); box-shadow:0 40px 100px -20px rgba(0,0,0,.6), 0 0 60px -20px var(--b1); animation:pop .25s var(--spring)}
+@keyframes pop{from{opacity:0; transform:scale(.96) translateY(-8px)}}
+.pl input{width:100%; height:60px; border:0; border-bottom:1px solid var(--line); background:transparent; padding:0 22px; font:400 17px var(--sans); color:var(--fg); outline:none}
+.pl ul{list-style:none; margin:0; padding:8px; max-height:360px; overflow:auto}
+.pl li{display:flex; align-items:center; gap:14px; padding:12px 14px; border-radius:10px; cursor:pointer; font-size:14px}
+.pl li[aria-selected="true"]{background:var(--panel-2); box-shadow:inset 2px 0 0 var(--a)}
+.pl li .r{margin-left:auto; font:400 11px var(--mono); color:var(--fg-3)}
+.pl .mini{font:500 12px var(--mono); width:28px; color:var(--a)}

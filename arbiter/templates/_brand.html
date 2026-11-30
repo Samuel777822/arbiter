@@ -1,0 +1,13 @@
+{# Arbiter's mark and wordmark, used by the rail, the phone bar, the site header and the footer.
+   MARK picks the mark drawing from _sprite.html (m-b1 refined line · m-b2 lit tile · m-b3 lit beam); the boss picks on /design. #}
+{% set MARK = "m-b1" %}
+{% macro mark(cls="", label="") -%}
+<svg class="mark {{ cls }}" viewBox="0 0 32 32"{% if label %} role="img" aria-label="{{ label }}"{% else %} aria-hidden="true"{% endif %}><use href="#{{ MARK }}"/></svg>
+{%- endmacro %}
+{% macro wordmark(cls="") -%}
+{%- set vb = svg_viewbox('arbiter-word.svg').split() -%}
+<svg class="wordmark {{ cls }}" viewBox="{{ vb | join(' ') }}" style="aspect-ratio:{{ vb[2] }}/{{ vb[3] }}" role="img" aria-label="Arbiter"><use href="#w-arbiter"/></svg>
+{%- endmacro %}
+{% macro tg_word() -%}
+<img class="tg-word tg-ink" src="{{ url_for('static', filename='art/techgates-word.svg') }}" alt="TechGates">
+{%- endmacro %}

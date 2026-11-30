@@ -1,14 +1,18 @@
 {% extends "base.html" %}
+{% from "judge/_parts.html" import arc %}
+{% block look %}new{% endblock %}
 {% block title %}Compare · {{ event.name }}{% endblock %}
-{% block subtitle %}the judging room{% endblock %}
 {% block nav %}{% include "judge/_nav.html" %}{% endblock %}
+{% block crumbs %}<a href="/judge/{{ event.slug }}">{{ event.name }}</a><span aria-hidden="true">/</span><b>Compare</b>{% endblock %}
+{% block find_label %}Find a team…{% endblock %}
 {% block content %}
-<div class="hero" style="min-height:0">
-  <div class="over">{{ event.name }}</div>
-  <h1>Compare two teams</h1>
-  <p class="lede">Side by side: what each one is, Arbiter's six answers, every score (Arbiter's and yours), and what to weigh.</p>
+{% set tone = {'good': 'ok', 'mixed': 'warn', 'bad': 'bad'} %}
+<div class="page-hero">
+  <div class="lbl"><b>§ 05</b> &nbsp;{{ event.name }}</div>
+  <h1>Compare two teams, <span class="serif">side by side.</span></h1>
+  <p>What each one is, Arbiter's six answers, every score (Arbiter's and yours), and what to weigh.</p>
 </div>
-<form method="get" class="panel cmp-pick">
+<form method="get" class="spot cmp-pick">
   {% for key, val, label in [('a', a, 'First team'), ('b', b, 'Second team')] %}
   <div class="field"><label for="cmp-{{ key }}">{{ label }}</label>
     <select id="cmp-{{ key }}" name="{{ key }}"><option value="">Choose a team</option>
@@ -16,38 +20,34 @@
   {% endfor %}
   <button class="btn" type="submit">Compare</button>
 </form>
-{% if picked|length == 2 %}
+{% if picked | length == 2 %}
 {% set A, B = picked[0], picked[1] %}
-<div class="table-wrap">
-<table class="cmp">
-  <thead><tr><th scope="col"></th>
-    {% for x in picked %}<th scope="col"><h2>{{ x.team.project_name or x.team.name }}</h2><p>{{ x.s.one_line or x.team.tagline or '' }}</p>
-      <p style="margin-top:8px"><a href="/judge/{{ event.slug }}/t/{{ x.team.slug }}">Open the full page →</a></p></th>{% endfor %}</tr></thead>
-  <tbody>
-    <tr><th scope="row">Place</th>{% for x in picked %}<td>{% if x.v.place %}<span class="big">{{ x.v.place.rank }}</span> of {{ x.v.total }}{% else %}—{% endif %}</td>{% endfor %}</tr>
-    <tr><th scope="row">Arbiter's score</th>{% for x in picked %}<td><span class="big">{{ x.v.report.score if x.v.report else '—' }}</span> / 100</td>{% endfor %}</tr>
-    <tr><th scope="row">Your score</th>{% for x in picked %}<td>{% if x.my_total is not none %}<span class="big">{{ x.my_total }}</span> / 100{% else %}<span class="muted">Not scored yet</span>{% endif %}</td>{% endfor %}</tr>
-    {% set glA = (A.s.at_a_glance or []) %}{% set glB = (B.s.at_a_glance or []) %}
-    {% if glA or glB %}
-    <tr class="sec"><th scope="row" colspan="3">Arbiter's six answers</th></tr>
-    {% for g in (glA if glA|length >= glB|length else glB) %}
-    <tr><th scope="row">{{ g.label }}</th>
-      {% for gl in (glA, glB) %}{% set hit = gl|selectattr('label', 'equalto', g.label)|list %}
-      <td>{% if hit %}<b class="tone-{{ hit[0].tone }}">{{ hit[0].answer }}</b><br><span class="small muted">{{ hit[0].why }}</span>{% else %}—{% endif %}</td>{% endfor %}</tr>
-    {% endfor %}{% endif %}
-    {% if criteria %}
-    <tr class="sec"><th scope="row" colspan="3">Each part, out of 10 (Arbiter · you)</th></tr>
-    {% for c in criteria %}
-    <tr><th scope="row">{{ c.name }}</th>
-      {% for x in picked %}{% set row = (x.v.breakdown.rows if x.v.breakdown else [])|selectattr('name', 'equalto', c.name)|list %}
-      <td>Arbiter <b>{{ row[0].score_txt if row else '—' }}</b> · you <b>{{ x.mine.get(c.id, '—') }}</b></td>{% endfor %}</tr>
-    {% endfor %}{% endif %}
-    <tr class="sec"><th scope="row" colspan="3">To weigh</th></tr>
-    <tr><th scope="row">Strengths</th>{% for x in picked %}<td><ul>{% for y in (x.s.strengths or x.v.brief.what_works or [])[:4] %}<li>{{ y }}</li>{% endfor %}</ul></td>{% endfor %}</tr>
-    <tr><th scope="row">Concerns</th>{% for x in picked %}<td><ul>{% for y in (x.s.concerns or x.v.brief.what_doesnt or [])[:4] %}<li>{{ y }}</li>{% endfor %}</ul></td>{% endfor %}</tr>
-    <tr><th scope="row">Links</th>{% for x in picked %}<td>{% if x.team.live_url %}<a href="{{ x.team.live_url }}" target="_blank" rel="noopener">Live site ↗</a><br>{% endif %}{% if x.team.repo_url %}<a href="{{ x.team.repo_url }}" target="_blank" rel="noopener">GitHub ↗</a>{% endif %}</td>{% endfor %}</tr>
-  </tbody>
-</table>
+<div class="cmp-grid" style="margin-top:18px">
+  <div class="h rh"></div>
+  {% for x in picked %}<div class="h"><h2>{{ x.team.project_name or x.team.name }}</h2><p class="muted small" style="margin-top:6px">{{ x.s.one_line or x.team.tagline or '' }}</p>
+    <p class="small" style="margin-top:10px"><a href="/judge/{{ event.slug }}/t/{{ x.team.slug }}">Open the full page →</a></p></div>{% endfor %}
+  <div class="rh">Place</div>{% for x in picked %}<div>{% if x.v.place %}<span class="big">#{{ x.v.place.rank }}</span> <span class="faint">of {{ x.v.total }}</span>{% else %}—{% endif %}</div>{% endfor %}
+  <div class="rh">Arbiter's score</div>{% for x in picked %}<div style="display:flex; gap:10px; align-items:center">{{ arc(x.v.report.score if x.v.report else none) }} <span class="faint">out of 100</span></div>{% endfor %}
+  <div class="rh">Your score</div>{% for x in picked %}<div>{% if x.my_total is not none %}<span class="big">{{ x.my_total }}</span> <span class="faint">/ 100</span>{% else %}<span class="muted">Not scored yet</span>{% endif %}</div>{% endfor %}
+  {% set glA = (A.s.at_a_glance or []) %}{% set glB = (B.s.at_a_glance or []) %}
+  {% if glA or glB %}
+  <div class="cmp-sec">Arbiter's six answers</div>
+  {% for g in (glA if glA | length >= glB | length else glB) %}
+  <div class="rh">{{ g.label }}</div>
+  {% for gl in (glA, glB) %}{% set hit = gl | selectattr('label', 'equalto', g.label) | list %}
+  <div>{% if hit %}<b class="tone-{{ tone.get(hit[0].tone, 'unk') }}">{{ hit[0].answer }}</b><br><span class="small muted">{{ hit[0].why }}</span>{% else %}—{% endif %}</div>{% endfor %}
+  {% endfor %}{% endif %}
+  {% if criteria %}
+  <div class="cmp-sec">Each part, out of 10 (Arbiter · you)</div>
+  {% for c in criteria %}
+  <div class="rh">{{ c.name }}</div>
+  {% for x in picked %}{% set row = (x.v.breakdown.rows if x.v.breakdown else []) | selectattr('name', 'equalto', c.name) | list %}
+  <div>Arbiter <b>{{ row[0].score_txt if row else '—' }}</b> · you <b>{{ x.mine.get(c.id, '—') }}</b></div>{% endfor %}
+  {% endfor %}{% endif %}
+  <div class="cmp-sec">To weigh</div>
+  <div class="rh">Strengths</div>{% for x in picked %}<div><ul>{% for y in (x.s.strengths or x.v.brief.what_works or [])[:4] %}<li>{{ y }}</li>{% endfor %}</ul></div>{% endfor %}
+  <div class="rh">Concerns</div>{% for x in picked %}<div><ul>{% for y in (x.s.concerns or x.v.brief.what_doesnt or [])[:4] %}<li>{{ y }}</li>{% endfor %}</ul></div>{% endfor %}
+  <div class="rh">Links</div>{% for x in picked %}<div>{% if x.team.live_url %}<a href="{{ x.team.live_url }}" target="_blank" rel="noopener">Live site ↗</a><br>{% endif %}{% if x.team.repo_url %}<a href="{{ x.team.repo_url }}" target="_blank" rel="noopener">GitHub ↗</a>{% endif %}</div>{% endfor %}
 </div>
 {% elif a or b %}<div class="panel empty"><p>Choose two different teams to compare.</p></div>{% endif %}
 {% endblock %}

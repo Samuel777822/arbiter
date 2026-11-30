@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="en" data-accent="oxblood" data-font="geist" data-mark="c">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arbiter · redesign demo (Phase 0 + Phase 3)</title>
+<script>
+/* Theme before first paint: saved choice, else the system's. No flash. */
+(function () {
+  var t = localStorage.getItem("arb-theme");
+  if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  document.documentElement.dataset.theme = t;
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:"ArbiterDisplay"; src:url("fonts/ArbiterDisplay.woff2") format("woff2"); font-display:swap}
+
+/* ───────── 1. TOKENS ───────── */
+:root{
+  --r-sm:6px; --r:10px; --r-lg:14px;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px;
+  --t-xs:12px; --t-sm:13px; --t-base:14px; --t-md:16px; --t-lg:20px; --t-xl:28px; --t-2xl:40px;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --mono:"Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+[data-font="geist"]{--sans:"Geist", system-ui, sans-serif}
+[data-font="inter"]{--sans:"Inter", system-ui, sans-serif}
+[data-font="jakarta"]{--sans:"Plus Jakarta Sans", system-ui, sans-serif}
+
+[data-theme="light"]{
+  color-scheme:light;
+  --bg:#ffffff; --bg-2:#fafafa; --bg-3:#f3f3f3; --panel:#ffffff;
+  --line:#ebebeb; --line-2:#dedede;
+  --fg:#0a0a0a; --fg-2:#4a4a4a; --fg-3:#6b6b6b;
+  --ok:#0b7a43; --ok-bg:#e9f7ef; --warn:#9a4d00; --warn-bg:#fff4e5; --bad:#c0141c; --bad-bg:#fdecec; --unk:#5b5b5b; --unk-bg:#f1f1f1;
+  --shadow:0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
+  --shadow-lg:0 12px 40px rgba(0,0,0,.12);
+}
+[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#08090a; --bg-2:#0f1011; --bg-3:#17181a; --panel:#0f1011;
+  --line:#1f2124; --line-2:#2b2d31;
+  --fg:#ededed; --fg-2:#a8a8a8; --fg-3:#8a8a8a;
+  --ok:#3dd68c; --ok-bg:rgba(61,214,140,.1); --warn:#f5a524; --warn-bg:rgba(245,165,36,.1); --bad:#ff6369; --bad-bg:rgba(255,99,105,.1); --unk:#a1a1a1; --unk-bg:rgba(255,255,255,.06);
+  --shadow:0 0 0 1px rgba(255,255,255,.02);
+  --shadow-lg:0 16px 48px rgba(0,0,0,.6);
+}
+/* one accent, three candidates */
+[data-theme="light"][data-accent="oxblood"]{--accent:#8a1c2c; --accent-fg:#8a1c2c; --on-accent:#fff; --accent-soft:rgba(138,28,44,.08)}
+[data-theme="dark"][data-accent="oxblood"]{--accent:#b3263a; --accent-fg:#f2808f; --on-accent:#fff; --accent-soft:rgba(242,128,143,.12)}
+[data-theme="light"][data-accent="ink"]{--accent:#0a0a0a; --accent-fg:#0a0a0a; --on-accent:#fff; --accent-soft:rgba(0,0,0,.05)}
+[data-theme="dark"][data-accent="ink"]{--accent:#ededed; --accent-fg:#ededed; --on-accent:#0a0a0a; --accent-soft:rgba(255,255,255,.07)}
+[data-theme="light"][data-accent="blue"]{--accent:#0059e0; --accent-fg:#0059e0; --on-accent:#fff; --accent-soft:rgba(0,89,224,.07)}
+[data-theme="dark"][data-accent="blue"]{--accent:#2f7cf6; --accent-fg:#6ea8ff; --on-accent:#fff; --accent-soft:rgba(110,168,255,.12)}
+
+/* ───────── 2. BASE ───────── */
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:400 var(--t-base)/1.55 var(--sans); background:var(--bg); color:var(--fg); -webkit-font-smoothing:antialiased;
+  transition:background-color .25s var(--ease), color .25s var(--ease)}
+h1,h2,h3,h4{margin:0; font-weight:600; letter-spacing:-.02em; line-height:1.2}
+h1{font-size:var(--t-xl)} h2{font-size:var(--t-lg)} h3{font-size:var(--t-md)}
+p{margin:0}
+a{color:inherit; text-decoration:none}
+button{font:inherit; color:inherit}
+:focus-visible{outline:2px solid var(--accent-fg); outline-offset:2px; border-radius:6px}
+.muted{color:var(--fg-2)} .faint{color:var(--fg-3)} .mono{font-family:var(--mono)}
+.small{font-size:var(--t-sm)} .xs{font-size:var(--t-xs)}
+.eyebrow{font:500 var(--t-xs)/1 var(--mono); text-transform:uppercase; letter-spacing:.08em; color:var(--fg-3)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important; animation:none!important}}
+
+/* ───────── 3. COMPONENTS ───────── */
+.btn{display:inline-flex; align-items:center; gap:8px; height:34px; padding:0 14px; border-radius:var(--r-sm); border:1px solid var(--line-2);
+  background:var(--panel); font-weight:500; font-size:var(--t-sm); cursor:pointer; white-space:nowrap;
+  transition:background .15s, border-color .15s, transform .1s}
+.btn:hover{background:var(--bg-3)} .btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--accent); color:var(--on-accent); border-color:transparent}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{border-color:transparent; background:transparent} .btn.ghost:hover{background:var(--bg-3)}
+.btn.sm{height:28px; padding:0 10px; font-size:var(--t-xs)}
+.btn.icon{width:34px; padding:0; justify-content:center}
+.kbd{display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 5px; border:1px solid var(--line-2); border-bottom-width:2px;
+  border-radius:5px; font:500 11px/1 var(--mono); color:var(--fg-2); background:var(--bg-2)}
+.pill{display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 8px; border-radius:999px; font-size:var(--t-xs); font-weight:500;
+  background:var(--unk-bg); color:var(--unk); white-space:nowrap}
+.pill::before{content:""; width:6px; height:6px; border-radius:50%; background:currentColor}
+.pill.ok{background:var(--ok-bg); color:var(--ok)} .pill.warn{background:var(--warn-bg); color:var(--warn)}
+.pill.bad{background:var(--bad-bg); color:var(--bad)} .pill.accent{background:var(--accent-soft); color:var(--accent-fg)}
+.pill.plain::before{display:none}
+.card{background:var(--panel); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:var(--shadow)}
+.input{height:36px; width:100%; padding:0 12px; border:1px solid var(--line-2); border-radius:var(--r-sm); background:var(--bg); color:var(--fg); font:inherit}
+.input:focus{outline:none; border-color:var(--accent-fg); box-shadow:0 0 0 3px var(--accent-soft)}
+.bar{height:6px; border-radius:99px; background:var(--bg-3); overflow:hidden}
+.bar > i{display:block; height:100%; background:var(--accent); border-radius:99px; transition:width .4s var(--ease)}
+.ring{--v:50; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; font:600 13px/1 var(--mono);
+  background:conic-gradient(var(--accent) calc(var(--v)*1%), var(--bg-3) 0); position:relative}
+.ring::before{content:""; position:absolute; inset:4px; border-radius:50%; background:var(--panel)}
+.ring > b{position:relative}
+.ring.lg{width:96px; height:96px; font-size:28px} .ring.lg::before{inset:7px}
+.seg{display:inline-flex; padding:3px; border:1px solid var(--line); border-radius:8px; background:var(--bg-2); gap:2px}
+.seg button{border:0; background:transparent; height:26px; padding:0 10px; border-radius:6px; font-size:var(--t-xs); font-weight:500; color:var(--fg-2); cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--panel); color:var(--fg); box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.mark{width:22px; height:22px; color:var(--fg); flex:none}
+.mark svg{width:100%; height:100%; display:block}
+
+/* ───────── 4. APP SHELL ───────── */
+.app{display:grid; grid-template-columns:232px minmax(0,1fr); min-height:100vh}
+.app > main, .room-grid > *, .tp > *{min-width:0}
+.side{position:sticky; top:0; height:100vh; border-right:1px solid var(--line); background:var(--bg-2); display:flex; flex-direction:column; padding:12px 10px}
+.brand{display:flex; align-items:center; gap:10px; padding:6px 8px 12px}
+.brand .word{font-weight:600; font-size:15px; letter-spacing:-.02em}
+.evt{display:flex; align-items:center; justify-content:space-between; width:100%; border:1px solid var(--line); background:var(--panel); border-radius:8px;
+  padding:7px 10px; font-size:var(--t-sm); cursor:pointer; margin-bottom:8px}
+.search{display:flex; align-items:center; gap:8px; width:100%; height:32px; border:1px solid var(--line); background:var(--panel); border-radius:8px;
+  padding:0 8px 0 10px; color:var(--fg-3); font-size:var(--t-sm); cursor:pointer; margin-bottom:14px}
+.search .kbd{margin-left:auto}
+.navlabel{padding:4px 10px 6px; font-size:11px; color:var(--fg-3); font-weight:500}
+.nav a{display:flex; align-items:center; gap:10px; height:32px; padding:0 10px; border-radius:7px; color:var(--fg-2); font-size:var(--t-sm); font-weight:500}
+.nav a:hover{background:var(--bg-3); color:var(--fg)}
+.nav a[aria-current="page"]{background:var(--bg-3); color:var(--fg)}
+.nav a svg{width:16px; height:16px; flex:none; opacity:.85}
+.nav .count{margin-left:auto; font:500 11px/1 var(--mono); color:var(--fg-3)}
+.nav .count.hot{color:var(--accent-fg)}
+.side-foot{margin-top:auto; border-top:1px solid var(--line); padding-top:10px; display:flex; align-items:center; gap:10px}
+.avatar{width:28px; height:28px; border-radius:50%; background:var(--accent); color:var(--on-accent); display:grid; place-items:center; font-weight:600; font-size:12px; flex:none}
+.side-foot .who{min-width:0; font-size:var(--t-sm); line-height:1.3}
+.side-foot .who span{display:block; color:var(--fg-3); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.top{position:sticky; top:0; z-index:10; height:52px; display:flex; align-items:center; gap:12px; padding:0 28px; border-bottom:1px solid var(--line);
+  background:color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter:blur(10px)}
+.crumbs{display:flex; align-items:center; gap:8px; font-size:var(--t-sm); color:var(--fg-3)}
+.crumbs b{color:var(--fg); font-weight:500}
+.crumbs a:hover{color:var(--fg)}
+.top-r{margin-left:auto; display:flex; align-items:center; gap:8px}
+.role{font:500 11px/1 var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--fg-3); border:1px solid var(--line); padding:5px 8px; border-radius:6px}
+.page{max-width:1180px; margin:0 auto; padding:28px 28px 120px}
+.view{display:none} body[data-view="design"] #v-design, body[data-view="room"] #v-room, body[data-view="team"] #v-team{display:block}
+.reveal{animation:rise .45s var(--ease) both}
+@keyframes rise{from{opacity:0; transform:translateY(6px)}}
+
+/* ───────── 5. JUDGING ROOM ───────── */
+.room-head{display:flex; align-items:flex-end; justify-content:space-between; gap:24px; margin-bottom:22px; flex-wrap:wrap}
+.room-head h1{font-size:var(--t-xl)}
+.room-head p{max-width:60ch; margin-top:6px}
+.next{display:grid; grid-template-columns:1fr auto; gap:20px; align-items:center; padding:18px 20px; margin-bottom:22px}
+.next .prog{display:flex; align-items:center; gap:12px; margin-top:10px}
+.next .prog .bar{width:220px}
+.next .nm{font-size:var(--t-lg); font-weight:600; letter-spacing:-.02em}
+.room-grid{display:grid; grid-template-columns:1fr 300px; gap:22px; align-items:start}
+.listhead{display:flex; align-items:center; justify-content:space-between; padding:0 4px 10px; gap:12px; flex-wrap:wrap}
+.list{list-style:none; margin:0; padding:0; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--panel); overflow:visible}
+.row{display:grid; grid-template-columns:22px 34px 1fr auto auto auto; align-items:center; gap:14px; padding:12px 14px 12px 8px;
+  border-top:1px solid var(--line); background:var(--panel); position:relative; transition:background .15s, box-shadow .2s}
+.row:first-child{border-top:0; border-radius:var(--r-lg) var(--r-lg) 0 0} .row:last-child{border-radius:0 0 var(--r-lg) var(--r-lg)}
+.row:hover, .row.kfocus{background:var(--bg-2)}
+.row.kfocus{box-shadow:inset 2px 0 0 var(--accent)}
+.row.dragging{z-index:5; box-shadow:var(--shadow-lg); border-radius:10px; background:var(--panel); transition:box-shadow .2s}
+.row.flash{animation:flash 1.2s var(--ease)}
+@keyframes flash{0%{background:var(--accent-soft)}100%{background:var(--panel)}}
+.grip{width:22px; height:36px; display:grid; place-items:center; color:var(--fg-3); cursor:grab; border:0; background:none; border-radius:6px; touch-action:none}
+.grip:hover{color:var(--fg); background:var(--bg-3)} .grip:active{cursor:grabbing}
+.rk{font:600 15px/1 var(--mono); text-align:center}
+.rk small{display:block; font-size:10px; color:var(--fg-3); margin-top:4px; font-weight:500}
+.tm{min-width:0}
+.tm .n{display:flex; align-items:baseline; gap:8px; flex-wrap:wrap}
+.tm .n b{font-weight:600; font-size:15px; letter-spacing:-.01em}
+.tm .n span{font-size:var(--t-sm); color:var(--fg-3)}
+.tm .l{color:var(--fg-2); font-size:var(--t-sm); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:56ch}
+.tm .tags{display:flex; gap:6px; margin-top:7px; flex-wrap:wrap}
+.delta{font:500 11px/1 var(--mono); padding:4px 7px; border-radius:6px; background:var(--bg-3); color:var(--fg-2); white-space:nowrap}
+.delta.up{background:var(--ok-bg); color:var(--ok)} .delta.down{background:var(--bad-bg); color:var(--bad)}
+.state{font-size:var(--t-xs); font-weight:500; color:var(--fg-3); width:76px}
+.state.done{color:var(--ok)}
+.acts{display:flex; align-items:center; gap:6px}
+.updown{display:flex; flex-direction:column; gap:2px; opacity:0; transition:opacity .15s}
+.row:hover .updown, .row:focus-within .updown, .row.kfocus .updown{opacity:1}
+.updown button{width:24px; height:16px; border:1px solid var(--line-2); background:var(--panel); border-radius:4px; font-size:9px; line-height:1; cursor:pointer; color:var(--fg-2)}
+.updown button:hover{color:var(--fg); border-color:var(--fg-3)}
+.side-panel{position:sticky; top:72px; display:flex; flex-direction:column; gap:16px}
+.side-panel .card{padding:16px}
+.tl{list-style:none; margin:12px 0 0; padding:0; position:relative}
+.tl li{position:relative; padding:0 0 14px 18px; font-size:var(--t-sm)}
+.tl li::before{content:""; position:absolute; left:4px; top:7px; width:7px; height:7px; border-radius:50%; background:var(--accent)}
+.tl li::after{content:""; position:absolute; left:7px; top:16px; bottom:2px; width:1px; background:var(--line-2)}
+.tl li:last-child::after{display:none}
+.tl .when{display:block; color:var(--fg-3); font-size:11px; font-family:var(--mono); margin-top:2px}
+.stat{display:flex; justify-content:space-between; font-size:var(--t-sm); padding:6px 0; border-top:1px solid var(--line)}
+.stat:first-of-type{border-top:0}
+.toast{position:fixed; left:50%; bottom:76px; transform:translate(-50%, 20px); opacity:0; pointer-events:none; z-index:60;
+  display:flex; align-items:center; gap:14px; padding:10px 10px 10px 16px; border-radius:10px; background:var(--fg); color:var(--bg);
+  font-size:var(--t-sm); box-shadow:var(--shadow-lg); transition:opacity .2s, transform .25s var(--ease)}
+.toast.on{opacity:1; transform:translate(-50%,0); pointer-events:auto}
+.toast .btn{height:28px; background:transparent; color:inherit; border-color:color-mix(in srgb, var(--bg) 30%, transparent)}
+.toast .ok{color:var(--ok); font-family:var(--mono); font-size:11px}
+
+/* ───────── 6. TEAM PAGE ───────── */
+.tp{display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:28px; align-items:start}
+.tp-head{display:flex; gap:24px; align-items:flex-start; justify-content:space-between; padding-bottom:22px; border-bottom:1px solid var(--line)}
+.tp-head h1{font-size:var(--t-2xl); letter-spacing:-.035em}
+.tp-head .by{color:var(--fg-3); margin-top:4px}
+.tp-head .sum{color:var(--fg-2); max-width:68ch; margin-top:12px; font-size:15px}
+.tp-links{display:flex; gap:8px; margin-top:16px; flex-wrap:wrap}
+.callout{display:flex; gap:12px; padding:12px 14px; margin-top:16px; border-radius:var(--r); background:var(--warn-bg); color:var(--fg); font-size:var(--t-sm); max-width:68ch}
+.callout b{color:var(--warn)}
+.score-big{text-align:center; flex:none}
+.score-big .xs{margin-top:8px}
+.verdicts{display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; margin:22px 0}
+.vd{background:var(--panel); padding:14px 16px}
+.vd .q{font-size:11px; color:var(--fg-3); font-weight:500; margin-bottom:8px}
+.vd p{font-size:var(--t-sm); color:var(--fg-2); margin-top:8px; line-height:1.5}
+.sec{border-top:1px solid var(--line)}
+.sec summary{list-style:none; cursor:pointer; display:flex; align-items:center; gap:10px; padding:16px 2px; font-weight:600; font-size:var(--t-md)}
+.sec summary::-webkit-details-marker{display:none}
+.sec summary .chev{margin-left:auto; color:var(--fg-3); transition:transform .2s var(--ease)}
+.sec[open] summary .chev{transform:rotate(90deg)}
+.sec summary .faint{font-weight:400; font-size:var(--t-sm)}
+.prose{max-width:68ch; padding:0 2px 22px; font-size:15px; line-height:1.7; color:var(--fg)}
+.prose p + p{margin-top:12px}
+.two{display:grid; grid-template-columns:1fr 1fr; gap:14px; padding-bottom:22px}
+.two .card{padding:16px}
+.two ul{margin:10px 0 0; padding-left:18px; font-size:var(--t-sm); color:var(--fg-2); line-height:1.6}
+.two li + li{margin-top:6px}
+.qs{list-style:none; margin:0; padding:0 0 22px}
+.qs li{display:flex; gap:12px; align-items:flex-start; padding:12px 0; border-top:1px solid var(--line); font-size:var(--t-sm)}
+.qs li:first-child{border-top:0}
+.qs .good{color:var(--fg-3); font-size:var(--t-xs); margin-top:4px}
+.qs .btn{margin-left:auto}
+.score{position:sticky; top:72px; padding:18px}
+.score h3{display:flex; align-items:center; justify-content:space-between}
+.crit{padding:12px 0; border-top:1px solid var(--line)}
+.crit:first-of-type{border-top:0}
+.crit .h{display:flex; justify-content:space-between; font-size:var(--t-sm); font-weight:500}
+.crit .h span{font:400 11px/1.6 var(--mono); color:var(--fg-3)}
+.dots{display:grid; grid-template-columns:repeat(11,1fr); gap:3px; margin-top:8px}
+.dots button{height:28px; border:1px solid var(--line-2); background:var(--panel); border-radius:5px; font:500 11px/1 var(--mono); cursor:pointer; color:var(--fg-2); padding:0}
+.dots button:hover{border-color:var(--fg-3); color:var(--fg)}
+.dots button.ai{box-shadow:inset 0 -2px 0 var(--fg-3)}
+.dots button[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:var(--on-accent)}
+.total{display:flex; align-items:baseline; justify-content:space-between; margin:14px 0; padding-top:14px; border-top:1px solid var(--line)}
+.total b{font:600 28px/1 var(--mono)}
+.tp-nav{display:flex; align-items:center; gap:6px}
+.tp-nav .pos{font:500 12px/1 var(--mono); color:var(--fg-3); padding:0 6px}
+
+/* ───────── 7. DESIGN SYSTEM PAGE ───────── */
+.ds h2{margin:44px 0 6px} .ds h2:first-of-type{margin-top:8px}
+.ds .intro{color:var(--fg-2); max-width:70ch}
+.marks{display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:16px}
+.mk{padding:0; overflow:hidden; cursor:pointer; text-align:left; border:1px solid var(--line); transition:border-color .2s, transform .2s var(--ease)}
+.mk:hover{transform:translateY(-2px)}
+.mk[aria-pressed="true"]{border-color:var(--accent-fg); box-shadow:0 0 0 3px var(--accent-soft)}
+.mk .stage{display:grid; grid-template-columns:1fr 1fr}
+.mk .stage > div{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; height:170px}
+.mk .lt{background:#fff; color:#0a0a0a} .mk .dk{background:#08090a; color:#ededed}
+.mk .big{width:56px; height:56px}
+.mk .lock{display:flex; align-items:center; gap:8px; font-weight:600; letter-spacing:-.02em}
+.mk .lock .mark{width:18px; height:18px; color:inherit}
+.mk .info{padding:14px 16px; border-top:1px solid var(--line)}
+.mk .info b{font-size:var(--t-md)}
+.mk .info p{font-size:var(--t-sm); color:var(--fg-2); margin-top:4px}
+.mk .tiny{display:flex; gap:10px; align-items:center}
+.mk .tiny .mark{width:16px; height:16px; color:inherit}
+.words{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px}
+.words .card{padding:28px; display:flex; flex-direction:column; gap:8px; align-items:flex-start}
+.w-display{font-family:"ArbiterDisplay", serif; font-size:44px; letter-spacing:.02em; line-height:1}
+.w-sans{font-weight:600; font-size:44px; letter-spacing:-.045em; line-height:1}
+.swatches{display:grid; grid-template-columns:repeat(auto-fill, minmax(150px,1fr)); gap:10px; margin-top:16px}
+.sw{border:1px solid var(--line); border-radius:var(--r); overflow:hidden; font-size:var(--t-xs)}
+.sw i{display:block; height:56px; border-bottom:1px solid var(--line)}
+.sw div{padding:8px 10px} .sw span{display:block; color:var(--fg-3); font-family:var(--mono)}
+.choices{display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:16px}
+.choice{padding:18px; cursor:pointer; text-align:left; border:1px solid var(--line); background:var(--panel)}
+.choice[aria-pressed="true"]{border-color:var(--accent-fg); box-shadow:0 0 0 3px var(--accent-soft)}
+.choice .t1{font-size:26px; font-weight:600; letter-spacing:-.03em}
+.choice .t2{font-size:var(--t-sm); color:var(--fg-2); margin-top:8px}
+.choice .dots3{display:flex; gap:6px; margin-top:14px}
+.choice .dots3 i{width:22px; height:22px; border-radius:6px; border:1px solid var(--line)}
+.scale{margin-top:16px; border-top:1px solid var(--line)}
+.scale > div{display:grid; grid-template-columns:120px 1fr; align-items:baseline; gap:16px; padding:12px 0; border-bottom:1px solid var(--line)}
+.scale span{font:400 var(--t-xs)/1 var(--mono); color:var(--fg-3)}
+.comp{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:16px}
+.compgrid{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px}
+.compgrid .card{padding:20px}
+
+/* ───────── 8. DEMO BAR + PALETTE ───────── */
+.demobar{position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:50; display:flex; gap:8px; align-items:center; padding:6px;
+  border:1px solid var(--line-2); border-radius:12px; background:color-mix(in srgb, var(--panel) 88%, transparent); backdrop-filter:blur(12px); box-shadow:var(--shadow-lg)}
+.demobar .lbl{font:500 10px/1 var(--mono); text-transform:uppercase; letter-spacing:.08em; color:var(--fg-3); padding:0 4px 0 8px}
+.pal{position:fixed; inset:0; z-index:80; display:none; align-items:flex-start; justify-content:center; padding-top:14vh; background:rgba(0,0,0,.35)}
+.pal.on{display:flex}
+.pal .box{width:min(560px, 92vw); padding:0; overflow:hidden; animation:rise .18s var(--ease)}
+.pal input{border:0; border-bottom:1px solid var(--line); border-radius:0; height:52px; font-size:15px; padding:0 18px; box-shadow:none!important}
+.pal ul{list-style:none; margin:0; padding:6px; max-height:340px; overflow:auto}
+.pal li{display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:8px; font-size:var(--t-sm); cursor:pointer}
+.pal li[aria-selected="true"]{background:var(--bg-3)}
+.pal li .faint{margin-left:auto; font-family:var(--mono); font-size:11px}
+
+/* ───────── 9. PHONE ───────── */
+.phone-nav{display:none}
+@media (max-width:1100px){
+  .room-grid, .tp{grid-template-columns:minmax(0,1fr)}
+  .side-panel, .score{position:static}
+}
+@media (max-width:860px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .next{grid-template-columns:minmax(0,1fr)}
+  .side{display:none}
+  .phone-nav{display:flex; position:sticky; top:0; z-index:20; align-items:center; gap:10px; height:52px; padding:0 14px; border-bottom:1px solid var(--line); background:var(--bg)}
+  .phone-nav .word{font-weight:600}
+  .phone-nav .r{margin-left:auto; display:flex; gap:6px}
+  .top{display:none}
+  .page{padding:18px 14px 120px}
+  .next{grid-template-columns:1fr} .next .btn{width:100%; justify-content:center; height:44px}
+  .next .prog .bar{flex:1; width:auto}
+  .row{grid-template-columns:22px 18px minmax(0,1fr) auto auto; gap:8px; padding:12px 8px 12px 2px}
+  .listhead .xs{display:none}
+  .tm .n .delta{order:3}
+  .row .state, .row .open{display:none}
+  .row .ring{width:38px; height:38px; font-size:12px}
+  .updown{opacity:1}
+  .updown{gap:4px}
+  .updown button{width:34px; height:26px; font-size:11px}
+  .tm .l{white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical}
+  .tp-head{flex-direction:column-reverse}
+  .tp-head h1{font-size:30px}
+  .verdicts{grid-template-columns:1fr 1fr}
+  .two{grid-template-columns:1fr}
+  .dots button{height:36px}
+  .marks, .choices, .words, .compgrid{grid-template-columns:1fr}
+  .demobar{left:8px; right:8px; transform:none; overflow-x:auto; bottom:8px}
+  .demobar .lbl, .demobar .hide-sm{display:none}
+}
+</style>
+</head>
+<body data-view="room">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="m-a" viewBox="0 0 32 32"><path fill="currentColor" d="M15 8.6C10.4 8.3 5.5 6.5 2 3c.6 5.7 4.5 10.5 13 11.3z"/><path fill="currentColor" d="M17 8.6c4.6-.3 9.5-2.1 13-5.6-.6 5.7-4.5 10.5-13 11.3z"/><path fill="currentColor" opacity=".5" d="M15 16c-4.6-.3-8.2-2-10.4-4.6 1 4.4 4.6 7.7 10.4 8zM17 16c4.6-.3 8.2-2 10.4-4.6-1 4.4-4.6 7.7-10.4 8z"/><rect x="15" y="5.5" width="2" height="21.5" rx="1" fill="currentColor"/><rect x="10.5" y="27" width="11" height="2.2" rx="1.1" fill="currentColor"/></symbol>
+  <symbol id="m-b" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4.5 9 28M16 4.5 23 28"/><path d="M4.5 14.5h23"/><path d="M5 14.5V19M27 14.5V19" stroke-width="1.4"/></g><path fill="currentColor" d="M1.5 19.5h7a3.5 3.5 0 0 1-7 0zM23.5 19.5h7a3.5 3.5 0 0 1-7 0z"/><circle cx="16" cy="4.5" r="2" fill="currentColor"/></symbol>
+  <symbol id="m-c" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M9 24.5 16 7.5l7 17" fill="none" stroke="var(--on-accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m12 18.6 2.7 2.5 5.5-5.4" fill="none" stroke="var(--on-accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-rank" viewBox="0 0 16 16"><path d="M3 4h10M3 8h7M3 12h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></symbol>
+  <symbol id="i-teams" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2" width="5" height="5" rx="1.2"/><rect x="9" y="2" width="5" height="5" rx="1.2"/><rect x="2" y="9" width="5" height="5" rx="1.2"/><rect x="9" y="9" width="5" height="5" rx="1.2"/></g></symbol>
+  <symbol id="i-compare" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3" width="5" height="10" rx="1.2"/><rect x="9" y="3" width="5" height="10" rx="1.2"/></g></symbol>
+  <symbol id="i-flag" viewBox="0 0 16 16"><path d="M8 2.5 14 13H2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.5v3M8 11.3v.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-prog" viewBox="0 0 16 16"><path d="M2 9h3l2-5 2 8 2-4h3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-ds" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="5" cy="5" r="2.5"/><circle cx="11" cy="11" r="2.5"/><path d="M9 3h5v5M2 9h5v5"/></g></symbol>
+  <symbol id="i-sun" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1"/></g></symbol>
+  <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13.5 9.5A6 6 0 0 1 6.5 2.5a6 6 0 1 0 7 7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></g></symbol>
+  <symbol id="i-grip" viewBox="0 0 10 16"><g fill="currentColor"><circle cx="3" cy="3" r="1.3"/><circle cx="7" cy="3" r="1.3"/><circle cx="3" cy="8" r="1.3"/><circle cx="7" cy="8" r="1.3"/><circle cx="3" cy="13" r="1.3"/><circle cx="7" cy="13" r="1.3"/></g></symbol>
+</svg>
+
+<div class="phone-nav">
+  <span class="mark"><svg><use href="#m-c"/></svg></span><span class="word">Arbiter</span>
+  <div class="r"><button class="btn icon" data-open-pal aria-label="Search teams"><svg width="16" height="16"><use href="#i-search"/></svg></button>
+  <button class="btn icon" data-theme-toggle aria-label="Switch theme"><svg width="16" height="16"><use href="#i-moon"/></svg></button></div>
+</div>
+
+<div class="app">
+  <aside class="side">
+    <div class="brand"><span class="mark"><svg><use href="#m-c"/></svg></span><span class="word">Arbiter</span></div>
+    <button class="evt" type="button"><span><span class="faint xs" style="display:block">Judging</span>Critic Test Hackathon</span><span class="faint">⌄</span></button>
+    <button class="search" type="button" data-open-pal><svg width="14" height="14"><use href="#i-search"/></svg>Find a team<span class="kbd">⌘K</span></button>
+    <div class="navlabel">Judging room</div>
+    <nav class="nav" aria-label="Main">
+      <a href="#room" data-go="room"><svg><use href="#i-rank"/></svg>Ranking<span class="count" id="nav-count">8</span></a>
+      <a href="#team" data-go="team"><svg><use href="#i-teams"/></svg>Teams<span class="count" id="nav-left">5 left</span></a>
+      <a href="#room"><svg><use href="#i-compare"/></svg>Compare</a>
+      <a href="#room"><svg><use href="#i-flag"/></svg>Flags<span class="count hot">3</span></a>
+      <a href="#room"><svg><use href="#i-prog"/></svg>Progress</a>
+    </nav>
+    <div class="navlabel" style="margin-top:18px">Demo only</div>
+    <nav class="nav"><a href="#design" data-go="design"><svg><use href="#i-ds"/></svg>Design system</a></nav>
+    <div class="side-foot">
+      <span class="avatar">J</span><span class="who">Judge One<span>judge1@test-college.example</span></span>
+      <button class="btn icon ghost" data-theme-toggle aria-label="Switch theme" style="margin-left:auto"><svg width="16" height="16"><use href="#i-moon"/></svg></button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="top">
+      <div class="crumbs" id="crumbs"></div>
+      <div class="top-r" id="top-r"><span class="role">Judge</span></div>
+    </div>
+
+    <!-- ═════════ JUDGING ROOM ═════════ -->
+    <section class="view" id="v-room"><div class="page">
+      <div class="room-head reveal">
+        <div>
+          <div class="eyebrow">Critic Test Hackathon · Judging</div>
+          <h1 style="margin-top:10px">Good afternoon, Judge One.</h1>
+          <p class="muted">Arbiter read, ran and checked all 8 projects and suggests an order. <b style="color:var(--fg); font-weight:500">Your order decides.</b></p>
+        </div>
+        <div class="seg" role="group" aria-label="Show"><button aria-pressed="true">All 8</button><button aria-pressed="false">To score 5</button><button aria-pressed="false">Flagged 3</button></div>
+      </div>
+
+      <div class="card next reveal">
+        <div>
+          <div class="eyebrow">Next to score</div>
+          <div class="nm" id="next-name" style="margin-top:8px">—</div>
+          <div class="prog"><div class="bar"><i id="prog-bar" style="width:0"></i></div><span class="small muted" id="prog-txt"></span></div>
+        </div>
+        <button class="btn primary" id="next-btn" style="height:40px; padding:0 18px">Open and score <span aria-hidden="true">→</span></button>
+      </div>
+
+      <div class="room-grid">
+        <div>
+          <div class="listhead">
+            <h2 style="font-size:var(--t-md)">Ranking <span class="faint small" style="font-weight:400" id="order-kind"></span></h2>
+            <span class="xs faint">Drag <span class="kbd">⋮⋮</span> to reorder · <span class="kbd">j</span><span class="kbd">k</span> to move · <span class="kbd">↵</span> to open</span>
+          </div>
+          <ol class="list" id="list" aria-label="Ranking. Drag a team or use its up and down buttons to change its place."></ol>
+        </div>
+        <div class="side-panel">
+          <div class="card">
+            <div style="display:flex; align-items:center; justify-content:space-between"><h3 style="font-size:var(--t-sm)">Changes vs Arbiter</h3><span class="pill accent plain" id="moved-n">0 moved</span></div>
+            <ol class="tl" id="tl"></ol>
+            <button class="btn sm" id="reset" style="width:100%; justify-content:center">Back to Arbiter's order</button>
+          </div>
+          <div class="card">
+            <h3 style="font-size:var(--t-sm); margin-bottom:8px">This room</h3>
+            <div class="stat"><span class="muted">Judges</span><span>3</span></div>
+            <div class="stat"><span class="muted">Your scores</span><span id="stat-mine">3 of 8</span></div>
+            <div class="stat"><span class="muted">Scoring closes</span><span class="mono">17:30</span></div>
+          </div>
+        </div>
+      </div>
+    </div></section>
+
+    <!-- ═════════ TEAM PAGE ═════════ -->
+    <section class="view" id="v-team"><div class="page" id="team-page"></div></section>
+
+    <!-- ═════════ DESIGN SYSTEM ═════════ -->
+    <section class="view" id="v-design"><div class="page ds">
+      <div class="eyebrow">Phase 0 · Foundation</div>
+      <h1 style="margin-top:10px; font-size:var(--t-2xl); letter-spacing:-.035em">The Arbiter design system</h1>
+      <p class="intro" style="margin-top:10px">One set of tokens drives both themes. Pick a mark, an accent and a typeface below — the whole demo updates live, including the judging room.</p>
+
+      <h2>1 · The mark <span class="faint small" style="font-weight:400">pick one</span></h2>
+      <div class="marks" id="marks"></div>
+
+      <h2>2 · The wordmark</h2>
+      <div class="words">
+        <div class="card"><span class="w-display">ARBITER</span><span class="xs faint">Arbiter Display, today's lettering · kept for the wordmark only</span></div>
+        <div class="card"><span class="w-sans">Arbiter</span><span class="xs faint">UI typeface, tight tracking · the Linear / Vercel way</span></div>
+      </div>
+
+      <h2>3 · Accent colour</h2>
+      <div class="choices" id="accents">
+        <button class="choice card" data-accent-pick="oxblood"><div class="t1" style="color:#8a1c2c">Oxblood</div><div class="t2">Arbiter's heritage, now a single precise accent on a black-and-white base.</div><div class="dots3"><i style="background:#8a1c2c"></i><i style="background:#f2808f"></i><i style="background:#fff"></i><i style="background:#08090a"></i></div></button>
+        <button class="choice card" data-accent-pick="ink"><div class="t1">Ink</div><div class="t2">Pure Vercel: black on white, white on black. Status colours carry all the meaning.</div><div class="dots3"><i style="background:#0a0a0a"></i><i style="background:#ededed"></i><i style="background:#fff"></i><i style="background:#08090a"></i></div></button>
+        <button class="choice card" data-accent-pick="blue"><div class="t1" style="color:#0059e0">Signal blue</div><div class="t2">Cooler and more "tool-like". Breaks with the old wine identity.</div><div class="dots3"><i style="background:#0059e0"></i><i style="background:#6ea8ff"></i><i style="background:#fff"></i><i style="background:#08090a"></i></div></button>
+      </div>
+
+      <h2>4 · Typeface</h2>
+      <div class="choices" id="fonts">
+        <button class="choice card" data-font-pick="geist"><div class="t1" style="font-family:Geist">Geist</div><div class="t2" style="font-family:Geist">Vercel's grotesk. Sharp, technical, very even at small sizes.</div></button>
+        <button class="choice card" data-font-pick="inter"><div class="t1" style="font-family:Inter">Inter</div><div class="t2" style="font-family:Inter">Linear's workhorse. Slightly warmer, superb for dense lists.</div></button>
+        <button class="choice card" data-font-pick="jakarta"><div class="t1" style="font-family:'Plus Jakarta Sans'">Plus Jakarta</div><div class="t2" style="font-family:'Plus Jakarta Sans'">Today's UI font. Friendlier and rounder, less precise.</div></button>
+      </div>
+      <div class="scale">
+        <div><span>40 · Display</span><b style="font-size:40px; letter-spacing:-.035em; font-weight:600">StudyBuddy</b></div>
+        <div><span>28 · Title</span><b style="font-size:28px; letter-spacing:-.02em; font-weight:600">Welcome, Judge One.</b></div>
+        <div><span>16 · Heading</span><b style="font-size:16px; font-weight:600">What they built</b></div>
+        <div><span>15 · Reading</span><span style="font:400 15px/1.7 var(--sans); color:var(--fg)">The submission describes StudyBuddy, a tool that turns lecture notes into quizzes before exams.</span></div>
+        <div><span>13 · UI</span><span style="font:500 13px/1.5 var(--sans); color:var(--fg)">Open and score → · 3 of 8 scored</span></div>
+        <div><span>12 · Mono</span><span style="font:400 12px/1.5 var(--mono); color:var(--fg)">Arbiter #3 → now #1 · 14:02</span></div>
+      </div>
+
+      <h2>5 · Colour tokens <span class="faint small" style="font-weight:400">switch the theme to see both</span></h2>
+      <div class="swatches" id="swatches"></div>
+
+      <h2>6 · Components</h2>
+      <div class="compgrid">
+        <div class="card"><div class="eyebrow">Buttons</div>
+          <div class="comp"><button class="btn primary">Save my scores</button><button class="btn">Compare</button><button class="btn ghost">Cancel</button><button class="btn sm">Small</button></div>
+          <div class="eyebrow" style="margin-top:22px">Status</div>
+          <div class="comp"><span class="pill ok">Works</span><span class="pill warn">Partly</span><span class="pill bad">Not shown</span><span class="pill">Unknown</span><span class="pill accent">Arbiter's pick</span></div>
+          <div class="eyebrow" style="margin-top:22px">Keys</div>
+          <div class="comp small muted"><span class="kbd">⌘K</span> search <span class="kbd">j</span><span class="kbd">k</span> next / previous <span class="kbd">↵</span> open</div>
+        </div>
+        <div class="card"><div class="eyebrow">Form</div>
+          <label class="small" style="display:block; margin:14px 0 6px; font-weight:500">Your note</label><input class="input" placeholder="Why? (optional, only you and the organizers see it)">
+          <div class="eyebrow" style="margin-top:22px">Score</div>
+          <div style="display:flex; align-items:center; gap:16px; margin-top:12px"><span class="ring" style="--v:82"><b>82</b></span><span class="ring" style="--v:48"><b>48</b></span><div style="flex:1"><div class="bar"><i style="width:38%"></i></div><span class="xs faint">3 of 8 scored</span></div></div>
+          <div class="eyebrow" style="margin-top:22px">Segmented</div>
+          <div class="seg" style="margin-top:10px"><button aria-pressed="true">All</button><button aria-pressed="false">To score</button><button aria-pressed="false">Flagged</button></div>
+        </div>
+      </div>
+    </div></section>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-txt"></span><span class="ok">● saved</span><button class="btn sm" id="undo">Undo</button></div>
+
+<div class="pal" id="pal" role="dialog" aria-label="Find a team"><div class="card box">
+  <input class="input" id="pal-in" placeholder="Find a team, project or member…" autocomplete="off"><ul id="pal-list" role="listbox"></ul>
+</div></div>
+
+<div class="demobar" role="toolbar" aria-label="Demo controls">
+  <span class="lbl">Demo</span>
+  <div class="seg" id="viewseg"><button data-v="design">Design system</button><button data-v="room">Judging room</button><button data-v="team">Team page</button></div>
+  <div class="seg hide-sm" id="accseg"><button data-a="oxblood">Oxblood</button><button data-a="ink">Ink</button><button data-a="blue">Blue</button></div>
+  <button class="btn icon" data-theme-toggle aria-label="Switch theme"><svg width="16" height="16"><use href="#i-moon"/></svg></button>
+</div>
+
+<script>
+(function () {
+"use strict";
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+var root = document.documentElement;
+
+/* ── demo data (from the local test event + invented neighbours) ── */
+var Q = ["Does it work?", "Built during the event?", "Fits the brief?", "Quality of the build", "Do its claims hold up?", "Ready for real people?"];
+var CRIT = [["It works", 25], ["Fits the brief", 20], ["Technical quality", 20], ["Originality", 15], ["Completeness and polish", 10], ["Presentation", 10]];
+var TEAMS = [
+  {id:"campusride", name:"CampusRide", team:"Null Pointers", score:82, line:"Shared auto-rickshaw booking for campus routes; the live app works on phone and desktop.", flags:[],
+   v:[["ok","Works","Opened on desktop and phone; booking flow completes."],["ok","Yes","All 61 commits fall inside the 48 hours."],["ok","On brief","Directly answers the campus-mobility track."],["ok","Clean, tested","42 tests pass in the build."],["ok","Yes","Live tracking and fare split both confirmed."],["warn","Almost","Sign-up needs a college email; no fallback."]]},
+  {id:"medimap", name:"MediMap", team:"Stack Smashers", score:79, line:"Finds the nearest pharmacy with a medicine in stock, from shop-owner updates.", flags:[],
+   v:[["ok","Works","Search and map load in under two seconds."],["ok","Yes","Started at 10:04 on day one."],["ok","On brief","Health-access track."],["warn","Good, few tests","Three tests; the stock sync is untested."],["ok","Yes","Stock updates appear live."],["warn","Almost","Only seeded data for one city."]]},
+  {id:"lablens", name:"LabLens", team:"Kernel Panic", score:74, line:"Reads lab-report photos and explains each value in plain language.", flags:["Uses a paid API key in the code"],
+   v:[["ok","Works","Upload and explanation work end to end."],["ok","Yes","Inside the event window."],["ok","On brief","Health-access track."],["warn","Mixed","An API key is committed to the repo."],["warn","Mostly","Handwritten reports fail."],["unk","Unknown","No privacy note for medical data."]]},
+  {id:"gatehub", name:"GateHub", team:"TechGates Trio", score:71, line:"GATE CS past papers with timed mocks, worked answers and an offline mode.", flags:[],
+   v:[["ok","Works","Fast, works offline after the first visit."],["warn","Partly","Core built earlier; mocks added during the event."],["ok","On brief","Education track."],["ok","Solid","Well organised, careful with user input."],["ok","Yes","Offline caching confirmed."],["ok","Yes","Usable today by a real participant."]]},
+  {id:"queueless", name:"QueueLess", team:"Async Await", score:66, line:"Canteen pre-ordering with pickup slots, so lunch queues disappear.", flags:[],
+   v:[["ok","Works","Ordering works; payments are mocked."],["ok","Yes","Inside the event window."],["ok","On brief","Campus-life track."],["warn","Rushed","Big last-hour commits, no tests."],["warn","Mostly","Slot limits are not enforced."],["warn","Almost","Needs real payments first."]]},
+  {id:"farmpulse", name:"FarmPulse", team:"Root Access", score:63, line:"SMS crop-price alerts for farmers, in Kannada and English.", flags:[],
+   v:[["warn","Partly","The SMS part was shown only in a video."],["ok","Yes","Inside the event window."],["ok","On brief","Rural tech track."],["warn","Mixed","Prices are scraped from one site."],["warn","Mostly","Kannada alerts confirmed; voice not."],["unk","Unknown","Not tested with real phones."]]},
+  {id:"echonotes", name:"EchoNotes", team:"Off By One", score:58, line:"Records a lecture and gives a searchable transcript with timestamps.", flags:["Demo video missing"],
+   v:[["warn","Partly","Upload works; live recording fails."],["ok","Yes","Inside the event window."],["warn","Loosely","Close to the education track."],["warn","Basic","One large file, no tests."],["bad","No","Claimed summaries are not in the code."],["unk","Unknown","No demo video."]]},
+  {id:"studybuddy", name:"StudyBuddy", team:"Byte Bandits", score:48, line:"Pitched as lecture-notes-to-quizzes; the code reviewed is a different product, GateHub.", flags:["Built before the event?","A claim doesn't match the code"],
+   v:[["bad","Not shown","The submitted web address could not be found from either a desktop or a phone, so the live app could not be used."],["bad","No, predates it","All 14 saved changes are dated 14 November, thirteen days before the event opened on 27 November."],["warn","Useful, wrong project","GateHub is a real study tool for participants, but it is not the notes-to-quiz product the team described."],["warn","Solid code, no tests","The code is well organised and careful with user input, but there are no automated tests and no build could be run."],["warn","Mostly no","The notes-to-quiz feature and the React and Firebase stack were not found; offline use was confirmed in the code."],["unk","Unknown","Nothing could be seen running, so it is not possible to tell whether a real participant could use it."]]}
+];
+var byId = {}; TEAMS.forEach(function (t, i) { t.ai = i + 1; byId[t.id] = t; });
+
+var order = TEAMS.map(function (t) { return t.id; });
+var moves = [];
+var scored = {campusride:1, medimap:1, lablens:1};
+var myScores = {};
+var undoStack = null;
+var current = "studybuddy";
+
+/* one move already made by another judge, so the history isn't empty */
+moveTo("queueless", 3, "Judge Two", "11:42", true);
+
+/* ── theme / accent / font / mark ── */
+function setTheme(t) {
+  var go = function () { root.dataset.theme = t; localStorage.setItem("arb-theme", t); syncIcons(); paintSwatches(); };
+  if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(go); else go();
+}
+function syncIcons() { $$("[data-theme-toggle] use").forEach(function (u) { u.setAttribute("href", root.dataset.theme === "dark" ? "#i-sun" : "#i-moon"); }); }
+$$("[data-theme-toggle]").forEach(function (b) { b.addEventListener("click", function () { setTheme(root.dataset.theme === "dark" ? "light" : "dark"); }); });
+function setAccent(a) { root.dataset.accent = a; pressed("#accseg button", function (b) { return b.dataset.a === a; }); pressed("[data-accent-pick]", function (b) { return b.dataset.accentPick === a; }); paintSwatches(); }
+function setFont(f) { root.dataset.font = f; pressed("[data-font-pick]", function (b) { return b.dataset.fontPick === f; }); }
+function setMark(m) { root.dataset.mark = m; $$(".brand use, .phone-nav use").forEach(function (u) { if (u.closest(".mark")) u.setAttribute("href", "#m-" + m); }); pressed(".mk", function (b) { return b.dataset.m === m; }); }
+function pressed(sel, fn) { $$(sel).forEach(function (b) { b.setAttribute("aria-pressed", fn(b) ? "true" : "false"); }); }
+$$("#accseg button").forEach(function (b) { b.onclick = function () { setAccent(b.dataset.a); }; });
+$$("[data-accent-pick]").forEach(function (b) { b.onclick = function () { setAccent(b.dataset.accentPick); }; });
+$$("[data-font-pick]").forEach(function (b) { b.onclick = function () { setFont(b.dataset.fontPick); }; });
+
+var MARKS = [["a", "A · Wings, refined", "Today's winged emblem, redrawn as a clean geometric mark: wings, the upright of judgement, a base."],
+             ["b", "B · The balance A", "An A whose crossbar is a balance beam: fair weighing, read at a glance."],
+             ["c", "C · The verdict tile", "An A with a tick for a crossbar, set in the accent tile. Strongest as an app icon."]];
+$("#marks").innerHTML = MARKS.map(function (m) {
+  var s = '<svg><use href="#m-' + m[0] + '"/></svg>';
+  return '<button class="card mk" data-m="' + m[0] + '"><div class="stage"><div class="lt"><span class="mark big">' + s + '</span><span class="lock"><span class="mark">' + s + '</span>Arbiter</span></div>' +
+    '<div class="dk"><span class="mark big">' + s + '</span><span class="tiny"><span class="mark">' + s + '</span><span class="xs" style="opacity:.6">16 px</span></span></div></div>' +
+    '<div class="info"><b>' + m[1] + '</b><p>' + m[2] + '</p></div></button>';
+}).join("");
+$$(".mk").forEach(function (b) { b.onclick = function () { setMark(b.dataset.m); }; });
+
+var TOK = ["--bg", "--bg-2", "--panel", "--line", "--fg", "--fg-2", "--fg-3", "--accent", "--accent-fg", "--ok", "--warn", "--bad"];
+function paintSwatches() {
+  var cs = getComputedStyle(root);
+  $("#swatches").innerHTML = TOK.map(function (k) { var v = cs.getPropertyValue(k).trim(); return '<div class="sw"><i style="background:' + v + '"></i><div>' + k + '<span>' + v + '</span></div></div>'; }).join("");
+}
+
+/* ── views ── */
+function show(v) {
+  document.body.dataset.view = v;
+  pressed("#viewseg button", function (b) { return b.dataset.v === v; });
+  $$(".nav a").forEach(function (a) { a.removeAttribute("aria-current"); });
+  var nav = $('.nav a[data-go="' + v + '"]'); if (nav) nav.setAttribute("aria-current", "page");
+  var c = $("#crumbs");
+  if (v === "room") c.innerHTML = '<span>Critic Test Hackathon</span><span>/</span><b>Ranking</b>';
+  if (v === "design") c.innerHTML = '<span>Arbiter</span><span>/</span><b>Design system</b>';
+  if (v === "team") renderTeam();
+  if (v !== "team") $("#top-r").innerHTML = '<span class="role">Judge</span>';
+  window.scrollTo(0, 0);
+  if (location.hash.slice(1) !== v) history.replaceState(null, "", "#" + v);
+}
+$$("#viewseg button").forEach(function (b) { b.onclick = function () { show(b.dataset.v); }; });
+$$("[data-go]").forEach(function (a) { a.addEventListener("click", function (e) { e.preventDefault(); show(a.dataset.go); }); });
+
+/* ── ranking ── */
+function rankOf(id) { return order.indexOf(id) + 1; }
+function moveTo(id, to, who, when, quiet) {
+  var from = rankOf(id); if (from === to) return;
+  if (!quiet) undoStack = {order: order.slice(), moves: moves.length};
+  order.splice(from - 1, 1); order.splice(to - 1, 0, id);
+  moves.unshift({id: id, from: from, to: to, who: who || "You", when: when || clock()});
+  if (!quiet) { render(id); toast(byId[id].name + " moved #" + from + " → #" + to); }
+}
+function clock() { var d = new Date(); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+function pillsFor(t) {
+  var p = "";
+  if (t.ai === 1) p += '<span class="pill accent plain">Arbiter\'s pick</span>';
+  t.flags.forEach(function (f) { p += '<span class="pill bad">' + f + '</span>'; });
+  return p;
+}
+function deltaFor(t) {
+  var now = rankOf(t.id);
+  if (now === t.ai) return '<span class="delta" title="Same place as Arbiter">Arbiter #' + t.ai + '</span>';
+  return '<span class="delta ' + (now < t.ai ? "up" : "down") + '" title="Arbiter placed it #' + t.ai + '; now #' + now + '">Arbiter #' + t.ai + ' → #' + now + '</span>';
+}
+function render(flashId) {
+  var list = $("#list");
+  list.innerHTML = order.map(function (id, i) {
+    var t = byId[id], done = scored[id];
+    return '<li class="row" data-id="' + id + '" tabindex="-1">' +
+      '<button class="grip" aria-label="Drag ' + t.name + ' to a new place"><svg width="10" height="16"><use href="#i-grip"/></svg></button>' +
+      '<div class="rk">' + (i + 1) + '</div>' +
+      '<div class="tm"><div class="n"><b>' + t.name + '</b><span>' + t.team + '</span>' + deltaFor(t) + '</div><div class="l">' + t.line + '</div>' +
+      (pillsFor(t) ? '<div class="tags">' + pillsFor(t) + '</div>' : '') + '</div>' +
+      '<span class="ring" style="--v:' + t.score + '" title="Arbiter\'s score"><b>' + t.score + '</b></span>' +
+      '<span class="state' + (done ? " done" : "") + '">' + (done ? "✓ Scored" : "Not scored") + '</span>' +
+      '<div class="acts"><div class="updown"><button data-up aria-label="Move ' + t.name + ' up">▲</button><button data-down aria-label="Move ' + t.name + ' down">▼</button></div>' +
+      '<button class="btn sm open" data-open>' + (done ? "Open" : "Score") + ' →</button></div></li>';
+  }).join("");
+  if (flashId) { var r = $('.row[data-id="' + flashId + '"]'); if (r) r.classList.add("flash"); }
+  var n = Object.keys(scored).length, next = order.filter(function (id) { return !scored[id]; })[0];
+  $("#prog-bar").style.width = (n / order.length * 100) + "%";
+  $("#prog-txt").textContent = n + " of " + order.length + " scored";
+  $("#stat-mine").textContent = n + " of " + order.length;
+  $("#nav-left").textContent = (order.length - n) + " left";
+  $("#next-name").innerHTML = next ? byId[next].name + ' <span class="faint" style="font-weight:400; font-size:var(--t-sm)">· #' + rankOf(next) + ' · ' + byId[next].team + '</span>' : "All scored. Nice work.";
+  $("#next-btn").onclick = function () { if (next) openTeam(next); };
+  var movedTeams = TEAMS.filter(function (t) { return rankOf(t.id) !== t.ai; }).length;
+  $("#moved-n").textContent = movedTeams + " moved";
+  $("#order-kind").textContent = moves.length ? "· the judges' order" : "· Arbiter's order";
+  $("#tl").innerHTML = moves.length ? moves.slice(0, 6).map(function (m) {
+    return m.id ? '<li><b>' + byId[m.id].name + '</b> #' + m.from + ' → #' + m.to + '<span class="when">' + m.who + ' · ' + m.when + '</span></li>'
+                : '<li><b>Back to Arbiter\'s order</b><span class="when">' + m.who + ' · ' + m.when + '</span></li>';
+  }).join("") : '<li class="muted">No changes yet. Arbiter\'s order stands.</li>';
+}
+$("#reset").onclick = function () {
+  undoStack = {order: order.slice(), moves: moves.length};
+  order = TEAMS.map(function (t) { return t.id; });
+  moves.unshift({id: "", who: "You", when: clock()});
+  render(); toast("Back to Arbiter's order");
+};
+$("#undo").onclick = function () {
+  if (!undoStack) return;
+  order = undoStack.order; moves = moves.slice(moves.length - undoStack.moves); undoStack = null;
+  render(); $("#toast").classList.remove("on");
+};
+var tt;
+function toast(msg) { $("#toast-txt").textContent = msg; $("#toast").classList.add("on"); clearTimeout(tt); tt = setTimeout(function () { $("#toast").classList.remove("on"); }, 5000); }
+
+/* click: open / up / down */
+$("#list").addEventListener("click", function (e) {
+  var row = e.target.closest(".row"); if (!row) return;
+  var id = row.dataset.id, r = rankOf(id);
+  if (e.target.closest("[data-up]") && r > 1) return moveTo(id, r - 1);
+  if (e.target.closest("[data-down]") && r < order.length) return moveTo(id, r + 1);
+  if (e.target.closest("[data-open]") || e.target.closest(".tm")) openTeam(id);
+});
+
+/* drag-and-drop: pointer events cover mouse, pen and touch in one path */
+$("#list").addEventListener("pointerdown", function (e) {
+  var grip = e.target.closest(".grip"); if (!grip) return;
+  e.preventDefault();
+  var list = $("#list"), row = grip.closest(".row"), startY = e.clientY, startIdx = rankOf(row.dataset.id);
+  row.classList.add("dragging");   /* listen on window: moving the row in the DOM would drop pointer capture on the grip */
+  function move(ev) {
+    row.style.transform = "translateY(" + (ev.clientY - startY) + "px)";
+    var before = null, rows = $$(".row", list).filter(function (r) { return r !== row; });
+    for (var i = 0; i < rows.length; i++) { var b = rows[i].getBoundingClientRect(); if (ev.clientY < b.top + b.height / 2) { before = rows[i]; break; } }
+    if (before === row.nextElementSibling || (!before && !row.nextElementSibling)) return;
+    var oldTop = row.offsetTop; list.insertBefore(row, before);
+    startY += row.offsetTop - oldTop;
+    row.style.transform = "translateY(" + (ev.clientY - startY) + "px)";
+    $$(".row", list).forEach(function (r, i) { $(".rk", r).textContent = i + 1; });
+  }
+  function up() {
+    window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+    row.classList.remove("dragging"); row.style.transform = "";
+    var to = $$(".row", list).indexOf(row) + 1;
+    if (to !== startIdx) moveTo(row.dataset.id, to); else render();
+  }
+  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+});
+
+/* ── team page ── */
+function openTeam(id) { current = id; show("team"); }
+function aiGave(t, i) { var base = Math.round(t.score / 10); var adj = [0, 1, 1, 0, 0, -1][i]; if (t.id === "studybuddy") return [4, 5, 6, 5, 5, 3][i]; return Math.max(0, Math.min(10, base + adj)); }
+function renderTeam() {
+  var t = byId[current], pos = rankOf(t.id), prev = order[pos - 2], next = order[pos];
+  var mine = myScores[t.id] || (myScores[t.id] = {});
+  $("#crumbs").innerHTML = '<a href="#room" data-back>Ranking</a><span>/</span><b>' + t.name + '</b>';
+  $("[data-back]").onclick = function (e) { e.preventDefault(); show("room"); };
+  $("#top-r").innerHTML = '<div class="tp-nav"><button class="btn sm" id="tp-prev"' + (prev ? "" : " disabled") + '><span class="kbd">k</span> Previous</button><span class="pos">#' + pos + ' of ' + order.length + '</span><button class="btn sm" id="tp-next"' + (next ? "" : " disabled") + '>Next <span class="kbd">j</span></button></div>';
+  $("#tp-prev").onclick = function () { if (prev) openTeam(prev); };
+  $("#tp-next").onclick = function () { if (next) openTeam(next); };
+  var sb = t.id === "studybuddy";
+  var V = t.v.map(function (v, i) { return '<div class="vd"><div class="q">' + Q[i] + '</div><span class="pill ' + (v[0] === "unk" ? "" : v[0]) + '">' + v[1] + '</span><p>' + v[2] + '</p></div>'; }).join("");
+  var C = CRIT.map(function (c, i) {
+    var ai = aiGave(t, i), b = "";
+    for (var s = 0; s <= 10; s++) b += '<button data-c="' + i + '" data-s="' + s + '" class="' + (s === ai ? "ai" : "") + '" aria-pressed="' + (mine[i] === s) + '" aria-label="' + c[0] + ' ' + s + '">' + s + '</button>';
+    return '<div class="crit"><div class="h">' + c[0] + '<span>×' + c[1] + ' · Arbiter ' + ai + '</span></div><div class="dots" role="group" aria-label="' + c[0] + '">' + b + '</div></div>';
+  }).join("");
+  $("#team-page").innerHTML =
+    '<div class="tp reveal"><div>' +
+      '<div class="tp-head"><div><div style="display:flex; gap:8px; flex-wrap:wrap">' + deltaFor(t) + (t.flags.length ? '<span class="pill bad">' + t.flags.length + ' flag' + (t.flags.length > 1 ? "s" : "") + '</span>' : '<span class="pill ok">No flags</span>') + '</div>' +
+        '<h1 style="margin-top:14px">' + t.name + '</h1><div class="by">by ' + t.team + (sb ? " · Kavya Iyer" : "") + '</div>' +
+        '<p class="sum">' + (sb ? "StudyBuddy is pitched as a tool that turns lecture notes into quizzes for first-year engineering participants. The code Arbiter reviewed is a different product, GateHub, a practice site for an Indian postgraduate computer-science exam." : t.line) + '</p>' +
+        (sb ? '<div class="callout"><span>⚠</span><div><b>Ask about this first.</b> All 14 saved changes are dated 14 November, thirteen days before the event opened on 27 November. Arbiter\'s place and score assume the team can explain it.</div></div>' : '') +
+        '<div class="tp-links"><a class="btn sm" href="#">Live site ↗</a><a class="btn sm" href="#">Code on GitHub ↗</a><a class="btn sm" href="#">Demo video ↗</a></div></div>' +
+        '<div class="score-big"><span class="ring lg" style="--v:' + t.score + '"><b>' + t.score + '</b></span><div class="xs faint">Arbiter\'s score<br>a recommendation</div></div></div>' +
+      '<div class="verdicts">' + V + '</div>' +
+      '<details class="sec" open><summary>Overview <span class="faint">2 min read</span><span class="chev">›</span></summary><div class="prose">' +
+        (sb ? '<p>The submission describes StudyBuddy, a tool that turns lecture notes into quizzes before exams. The repository the team linked is GateHub, a separate study website for the GATE CS exam, written and dated before the hackathon by people other than the submitting member.</p><p>The submitted web address did not open when Arbiter tried it, so nothing could be run or seen. The strongest point is the quality of the GateHub code itself, which is organised, loads quickly, works offline and handles user input carefully. The biggest open question is which project the team actually entered, and whether any work was done during the 48 hours.</p>'
+            : '<p>' + t.line + ' Arbiter opened the app, read the code and checked the history; the verdicts above summarise what it found.</p><p>The full findings below list every check with the evidence behind it.</p>') + '</div></details>' +
+      '<details class="sec"><summary>Strengths and what to weigh <span class="chev">›</span></summary><div class="two">' +
+        '<div class="card"><span class="pill ok">Strengths</span><ul><li>The code is substantial and well organised, with clear parts for practice, testing and the home page.</li><li>Thoughtful offline setup: different caching rules for app files, data and images.</li><li>User input is cleaned before it is shown, which protects against injected code.</li></ul></div>' +
+        '<div class="card"><span class="pill warn">What to weigh</span><ul><li>The submission and the repository describe two different products.</li><li>The live address did not open on a desktop or a phone.</li><li>No automated tests and no build could be run.</li></ul></div></div></details>' +
+      '<details class="sec"><summary>Questions to ask at the demo <span class="faint">15</span><span class="chev">›</span></summary><ul class="qs">' +
+        '<li><div><b>Which project did you build this weekend?</b><div class="good">Strong answer: names the exact commits made after 27 Nov.</div></div><button class="btn sm">+ My list</button></li>' +
+        '<li><div><b>Can you show the notes-to-quiz feature running?</b><div class="good">Strong answer: a live upload that produces ten questions.</div></div><button class="btn sm">+ My list</button></li>' +
+        '<li><div><b>Why is there no automated test?</b><div class="good">Strong answer: a clear testing plan and what they would test first.</div></div><button class="btn sm">+ My list</button></li></ul></details>' +
+      '<details class="sec"><summary>How it works <span class="chev">›</span></summary><div class="prose"><p>Architecture diagram, stack and data flow sit here, collapsed until needed.</p></div></details>' +
+      '<details class="sec"><summary>Checks <span class="faint">build · tests · links · screenshots</span><span class="chev">›</span></summary><div class="prose"><p>Every check Arbiter ran, with its evidence.</p></div></details>' +
+      '<details class="sec" style="border-bottom:1px solid var(--line)"><summary>Full findings <span class="chev">›</span></summary><div class="prose"><p>The complete report, unchanged, for judges who want every detail.</p></div></details>' +
+    '</div>' +
+    '<aside class="card score" id="score"><h3>Your scores <span class="xs faint" id="sc-n"></span></h3><p class="xs faint" style="margin-top:4px">0–10 each. The underline marks Arbiter\'s score. Only you and the organizers see yours.</p>' + C +
+      '<div class="total"><span class="small muted">Your total</span><b id="sc-total">—</b></div>' +
+      '<input class="input" placeholder="A note (optional)">' +
+      '<div style="display:flex; gap:8px; margin-top:12px"><button class="btn" id="sc-save" style="flex:1; justify-content:center">Save</button><button class="btn primary" id="sc-next" style="flex:1.4; justify-content:center">Save and next →</button></div>' +
+    '</aside></div>';
+  $$("#score .dots button").forEach(function (b) { b.onclick = function () { mine[+b.dataset.c] = +b.dataset.s; pressed('#score .dots button[data-c="' + b.dataset.c + '"]', function (x) { return +x.dataset.s === mine[+b.dataset.c]; }); totals(); }; });
+  function totals() {
+    var n = 0, sum = 0; CRIT.forEach(function (c, i) { if (mine[i] != null) { n++; sum += mine[i] * c[1] / 10; } });
+    $("#sc-n").textContent = n + " of 6"; $("#sc-total").textContent = n ? Math.round(sum) : "—";
+  }
+  totals();
+  function save(goNext) {
+    if (Object.keys(mine).length) scored[t.id] = 1;
+    render(); toast("Scores saved for " + t.name);
+    $("#undo").style.display = "none"; setTimeout(function () { $("#undo").style.display = ""; }, 5200);
+    var nxt = order.filter(function (id) { return !scored[id]; })[0];
+    if (goNext && nxt) openTeam(nxt); else if (goNext) show("room");
+  }
+  $("#sc-save").onclick = function () { save(false); };
+  $("#sc-next").onclick = function () { save(true); };
+}
+
+/* ── ⌘K palette ── */
+var palSel = 0;
+function openPal() { $("#pal").classList.add("on"); $("#pal-in").value = ""; palSel = 0; palList(); $("#pal-in").focus(); }
+function closePal() { $("#pal").classList.remove("on"); }
+function palItems() { var q = $("#pal-in").value.toLowerCase(); return order.filter(function (id) { var t = byId[id]; return (t.name + " " + t.team).toLowerCase().indexOf(q) > -1; }); }
+function palList() {
+  var it = palItems(); palSel = Math.min(palSel, Math.max(0, it.length - 1));
+  $("#pal-list").innerHTML = it.map(function (id, i) { var t = byId[id]; return '<li role="option" data-id="' + id + '" aria-selected="' + (i === palSel) + '"><span class="ring" style="--v:' + t.score + '; width:28px; height:28px; font-size:10px"><b>' + t.score + '</b></span><b>' + t.name + '</b><span class="muted">' + t.team + '</span><span class="faint">#' + rankOf(id) + (scored[id] ? " · scored" : "") + '</span></li>'; }).join("") || '<li class="muted">No team matches.</li>';
+}
+$$("[data-open-pal]").forEach(function (b) { b.onclick = openPal; });
+$("#pal-in").addEventListener("input", function () { palSel = 0; palList(); });
+$("#pal").addEventListener("click", function (e) { var li = e.target.closest("li[data-id]"); if (li) { closePal(); openTeam(li.dataset.id); } else if (e.target === $("#pal")) closePal(); });
+$("#pal-in").addEventListener("keydown", function (e) {
+  var it = palItems();
+  if (e.key === "ArrowDown") { palSel = Math.min(it.length - 1, palSel + 1); palList(); e.preventDefault(); }
+  if (e.key === "ArrowUp") { palSel = Math.max(0, palSel - 1); palList(); e.preventDefault(); }
+  if (e.key === "Enter" && it[palSel]) { closePal(); openTeam(it[palSel]); }
+});
+
+/* ── keyboard: ⌘K, j/k, Enter, Esc ── */
+var kIdx = -1;
+document.addEventListener("keydown", function (e) {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); return openPal(); }
+  if (e.key === "Escape") return closePal();
+  if (/INPUT|TEXTAREA/.test(document.activeElement.tagName) || $("#pal").classList.contains("on")) return;
+  var v = document.body.dataset.view;
+  if (v === "team" && (e.key === "j" || e.key === "k")) { var p = rankOf(current) + (e.key === "j" ? 1 : -1); if (order[p - 1]) openTeam(order[p - 1]); return; }
+  if (v === "room" && (e.key === "j" || e.key === "k" || e.key === "Enter")) {
+    var rows = $$("#list .row");
+    if (e.key === "Enter" && rows[kIdx]) return openTeam(rows[kIdx].dataset.id);
+    kIdx = Math.max(0, Math.min(rows.length - 1, kIdx + (e.key === "j" ? 1 : -1)));
+    rows.forEach(function (r, i) { r.classList.toggle("kfocus", i === kIdx); });
+    rows[kIdx].scrollIntoView({block: "nearest"});
+  }
+});
+
+/* ── start ── */
+syncIcons(); setAccent(root.dataset.accent); setFont(root.dataset.font); setMark(root.dataset.mark);
+render();
+var start = location.hash.slice(1); show(["design", "room", "team"].indexOf(start) > -1 ? start : "room");
+window.addEventListener("hashchange", function () { var h = location.hash.slice(1); if (h && h !== document.body.dataset.view && ["design", "room", "team"].indexOf(h) > -1) show(h); });
+})();
+</script>
+</body>
+</html>

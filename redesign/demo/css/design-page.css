@@ -1,0 +1,77 @@
+/* Arbiter design system · 5. Pages: the /design style guide. */
+/* ═════════ DESIGN PAGE ═════════ */
+.cover{padding:60px 56px 0; min-height:560px; display:flex; flex-direction:column}
+.cover .big{font-family:"ArbiterDisplay", var(--serif); font-size:clamp(80px, 17vw, 260px); line-height:.8; letter-spacing:.01em; margin-top:auto;
+  background:linear-gradient(180deg, #fff 30%, color-mix(in srgb, #fff 20%, var(--b1))); -webkit-background-clip:text; background-clip:text; color:transparent; transform:translateY(.1em)}
+.cover p{max-width:52ch; color:#b9b4bd; font-size:16px; margin-top:16px}
+.cover h1{font-size:clamp(36px, 4.4vw, 64px); letter-spacing:-.045em; margin-top:22px; max-width:16ch}
+.cover h1 .serif{color:var(--b2)}
+.marks{display:grid; grid-template-columns:repeat(3, 1fr); gap:12px}
+.mk{padding:0; overflow:hidden; cursor:pointer; text-align:left}
+.mk[aria-pressed="true"]{box-shadow:0 0 0 2px var(--a), 0 0 40px -10px var(--b1)}
+.mk .art{height:220px; display:grid; place-items:center; position:relative; overflow:hidden; background:#070508; border-radius:var(--r-lg) var(--r-lg) 0 0}
+.mk .art::before{content:""; position:absolute; width:220px; height:220px; border-radius:50%; background:radial-gradient(circle, color-mix(in srgb, var(--b1) 55%, transparent), transparent 65%); filter:blur(20px)}
+.mk .art svg{position:relative; width:84px; height:84px; color:#fff; transition:transform .6s var(--spring)}
+.mk:hover .art svg{transform:scale(1.1) rotate(-4deg)}
+.mk .info{padding:18px 20px}
+.mk .info b{font-size:16px} .mk .info p{font-size:13px; color:var(--fg-2); margin-top:4px}
+.mk .sizes{display:flex; gap:14px; align-items:center; margin-top:14px; color:var(--fg)}
+.pal{display:grid; grid-template-columns:repeat(3, 1fr); gap:12px}
+.pc{padding:0; overflow:hidden; cursor:pointer; text-align:left}
+.pc[aria-pressed="true"]{box-shadow:0 0 0 2px var(--a)}
+.pc .sw{height:140px; position:relative; overflow:hidden; background:#070508}
+.pc .sw i{position:absolute; inset:-60%; transform:rotate(-28deg); background:repeating-linear-gradient(90deg, transparent 0 40px, var(--c1) 70px, var(--c2) 80px, var(--c1) 90px, transparent 120px 160px); filter:blur(14px); opacity:.9}
+.pc .info{padding:16px 20px} .pc .info b{font-size:16px} .pc .info p{font-size:13px; color:var(--fg-2); margin-top:4px}
+.types{display:grid; grid-template-columns:1.2fr 1fr; gap:12px}
+.types .spot{padding:32px}
+.specimen{font-size:96px; font-weight:600; letter-spacing:-.06em; line-height:.9}
+.specimen .serif{font-weight:400; color:var(--a)}
+.comps{display:grid; grid-template-columns:repeat(3, 1fr); gap:12px}
+.comps .spot{padding:24px; display:flex; flex-direction:column; gap:14px; align-items:flex-start}
+
+/* ── § 02 accent comparison: one band per accent = info · dark hero · dark row · light row ── */
+.acmp{display:flex; flex-direction:column; gap:12px}
+.aband{display:grid; grid-template-columns:200px minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr); gap:12px; align-items:stretch;
+  padding:12px; border-radius:var(--r-xl); border:1px solid var(--line); background:var(--bg-2)}
+.ainfo{padding:10px 8px; display:flex; flex-direction:column; gap:8px; align-items:flex-start}
+.ainfo b{font-size:18px; letter-spacing:-.02em}
+.ainfo p{font-size:12.5px; color:var(--fg-2); line-height:1.5}
+.ainfo .btn{margin-top:auto}
+.sw2{width:40px; height:40px; border-radius:12px; box-shadow:0 8px 24px -8px rgba(0,0,0,.5)}
+.mstage{padding:20px 20px 18px; border-radius:var(--r-lg); min-height:230px; display:flex; flex-direction:column; gap:10px}
+.mstage .mh{font-size:26px; font-weight:600; letter-spacing:-.04em; line-height:1}
+.mstage .mh .serif{font-size:24px; color:transparent; background:linear-gradient(100deg, #fff 10%, var(--b2) 45%, var(--b1) 85%); -webkit-background-clip:text; background-clip:text}
+.mstage .segs{margin:auto 0 0}
+.mstage .segs i{height:14px}
+.mstage .btn{align-self:flex-start}
+.pv{padding:16px; border-radius:var(--r-lg); background:var(--bg); color:var(--fg); border:1px solid var(--line); display:flex; flex-direction:column; gap:12px; font-family:var(--sans)}
+.mrow{display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px; align-items:center; padding:14px}
+.mrow .mnum{font:400 44px/.8 var(--serif); font-style:italic; color:transparent; background:linear-gradient(180deg, var(--b2), var(--b1)); -webkit-background-clip:text; background-clip:text}
+.mrow .tm .n b{font-size:16px}
+.mrow .tm .n span:not(.delta){display:none}
+.mrow .tags{margin-top:8px}
+.mrow .arc{width:44px; height:44px}
+.mdots{margin:0}
+.mdots button{height:26px; font-size:10px; pointer-events:none}
+
+/* ── § 03 type comparison: same content set in each pairing ── */
+.fcmp{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px}
+.fcard{padding:24px; display:flex; flex-direction:column; gap:16px}
+.fhead{display:flex; justify-content:space-between; align-items:flex-start; gap:12px}
+.fname{display:block; font-size:17px; margin-top:8px; letter-spacing:-.02em}
+.fhead .btn[aria-pressed="true"]{border-color:var(--a); color:var(--a)}
+.fspec{font-size:88px; font-weight:600; letter-spacing:-.05em; line-height:.9; padding:10px 0 14px; border-bottom:1px solid var(--line)}
+.fspec .serif{font-weight:400; color:var(--a); margin-left:10px}
+.fword{display:flex; align-items:baseline; gap:10px}
+.fword span:first-child{font-size:30px; font-weight:600; letter-spacing:-.045em}
+.fword .faint{font-size:11px; font-family:var(--mono)}
+.fh1{font-size:46px; font-weight:600; letter-spacing:-.05em; line-height:1}
+.fser{font-size:24px; line-height:1.2; color:var(--fg)}
+.fbody{font-size:15px; line-height:1.65; color:var(--fg-2)}
+.fnums{display:flex; gap:16px; flex-wrap:wrap; font-size:13px; color:var(--fg-3); font-variant-numeric:tabular-nums}
+.fnums b{font-size:30px; color:var(--fg); letter-spacing:-.04em; font-weight:600}
+.fnums span{display:flex; align-items:baseline; gap:2px}
+.fui{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.frank{display:flex; gap:18px; font-size:64px; line-height:.9; color:transparent; -webkit-text-stroke:1px color-mix(in srgb, var(--fg) 45%, transparent); margin-top:auto}
+.frank span:first-child{-webkit-text-stroke:0; background:linear-gradient(180deg, var(--b2), var(--b1)); -webkit-background-clip:text; background-clip:text}
+.mrow .mnum, .frank span, .specimen .serif, .fspec .serif{padding:.1em .06em 0 0}

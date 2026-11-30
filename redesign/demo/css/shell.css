@@ -1,0 +1,29 @@
+/* Arbiter design system · 4. Shell — icon rail, top bar, ticker, page frame. */
+/* ═════════ SHELL ═════════ */
+.app{display:grid; grid-template-columns:76px minmax(0,1fr); min-height:100vh}
+.rail{position:sticky; top:0; height:100vh; display:flex; flex-direction:column; align-items:center; gap:6px; padding:16px 0; border-right:1px solid var(--line); background:var(--bg); z-index:30}
+.rail .logo{width:40px; height:40px; margin-bottom:14px; filter:drop-shadow(0 6px 18px color-mix(in srgb, var(--b1) 60%, transparent))}
+.rail .logo svg{width:100%; height:100%}
+.rail a, .rail button.ic{position:relative; width:44px; height:44px; display:grid; place-items:center; border-radius:12px; color:var(--fg-3); border:0; background:none; cursor:pointer; transition:color .2s, background .2s}
+.rail a:hover, .rail button.ic:hover{color:var(--fg); background:var(--panel-2)}
+.rail a[aria-current]{color:var(--fg); background:var(--panel-2)}
+.rail a[aria-current]::before{content:""; position:absolute; left:-16px; top:12px; bottom:12px; width:3px; border-radius:0 3px 3px 0; background:var(--a); box-shadow:0 0 12px var(--a)}
+.rail svg{width:20px; height:20px}
+.rail .tip{position:absolute; left:54px; white-space:nowrap; padding:6px 10px; border-radius:8px; background:var(--fg); color:var(--bg); font-size:12px; font-weight:500;
+  opacity:0; transform:translateX(-6px); pointer-events:none; transition:.2s var(--ease)}
+.rail a:hover .tip, .rail button.ic:hover .tip{opacity:1; transform:none}
+.rail .badge{position:absolute; top:6px; right:6px; min-width:16px; height:16px; padding:0 4px; border-radius:8px; background:var(--a); color:var(--bg); font:600 9.5px/16px var(--mono); text-align:center}
+.rail .sp{flex:1}
+.rail .me{width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font-weight:600; font-size:13px; color:var(--on); background:linear-gradient(135deg, var(--b1), var(--b2))}
+
+.top{position:sticky; top:0; z-index:25; display:flex; align-items:center; gap:16px; height:60px; padding:0 32px; background:color-mix(in srgb, var(--bg) 75%, transparent); backdrop-filter:blur(16px) saturate(1.4); border-bottom:1px solid var(--line)}
+.crumbs{display:flex; align-items:center; gap:10px; font-size:13px; color:var(--fg-3)}
+.crumbs b{color:var(--fg); font-weight:500} .crumbs a:hover{color:var(--fg)}
+.find{margin-left:auto; display:flex; align-items:center; gap:10px; height:36px; width:260px; padding:0 8px 0 14px; border-radius:999px; border:1px solid var(--line-2); background:var(--panel); color:var(--fg-3); font-size:13px; cursor:pointer}
+.find .kbd{margin-left:auto}
+.ticker{overflow:hidden; border-bottom:1px solid var(--line); height:34px; display:flex; align-items:center; -webkit-mask:linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent)}
+.ticker div{display:flex; gap:48px; white-space:nowrap; animation:tick 40s linear infinite; font:400 11.5px/1 var(--mono); color:var(--fg-3); padding-left:48px}
+.ticker span b{color:var(--fg-2); font-weight:500} .ticker em{font-style:normal; color:var(--a)}
+@keyframes tick{to{transform:translateX(-50%)}}
+.page{max-width:1280px; margin:0 auto; padding:28px 32px 140px}
+.view{display:none} body[data-view="design"] #v-design, body[data-view="room"] #v-room, body[data-view="team"] #v-team{display:block}

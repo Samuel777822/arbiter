@@ -1,114 +1,104 @@
 {% extends "base.html" %}
+{% from "_blackhole.html" import blackhole %}
+{% from "_brand.html" import mark %}
+{% from "judge/_parts.html" import arc %}
 {% block layout %}site{% endblock %}
+{% block look %}new{% endblock %}
 {% block title %}Arbiter · every hackathon project read, tested and explained{% endblock %}
 {% block content %}
-<div class="hero hero-home hero-split">
-  <div class="hs-left">
-    <div class="over">For hackathon organizers and judges</div>
-    <h1>Every project, read.<br>Every app, tested.</h1>
-  </div>
-  <div class="hs-right">
-    <p class="lede">Arbiter reads each team's code, opens their app on a computer and a phone, and gives your judges
-      <span class="accent">a ranked shortlist, the reasons, and the questions worth asking.</span></p>
-    <div class="cta-row">
-      <a class="btn" href="{{ '/organize' if me else '/login?next=/organize' }}">{{ 'Host a hackathon' if me else 'Sign in to get started' }}</a>
-      <a class="btn quiet" href="/demo">▶ Watch the demo</a>
-    </div>
-    {% if me %}<p class="door-line">You're signed in. <a href="/home">Open Arbiter →</a></p>
-    {% else %}<p class="door-line"><b>Taking part?</b> <a href="/login?next=/welcome">Enter your hackathon code →</a>
-      <br><b>Judge or organizer?</b> <a href="/login">Sign in →</a></p>{% endif %}
-  </div>
-</div>
+{% set go = '/organize' if me else '/login?next=/organize' %}
 
-<section class="hero-frame" aria-label="What an organizer sees: an example hackathon">
-  <img class="hf-emblem" src="{{ url_for('static', filename='art/emblem.webp') }}?v=9" alt="" aria-hidden="true">
-  <div class="app-win">
-    <div class="aw-bar"><i></i><i></i><i></i><span>Arbiter · Hack One 2026 · an example hackathon</span></div>
-    <div class="aw-body">
-      <aside class="aw-side" aria-hidden="true">
-        <img src="{{ url_for('static', filename='art/emblem.webp') }}?v=9" alt=""><img class="aw-word" src="{{ url_for('static', filename='art/arbiter-word-ink.svg') }}?v=1" alt="">
-        <span class="on">Overview</span><span>Teams</span><span>Progress</span><span>Results</span><span>Leaderboard</span><span>Certificates</span>
-      </aside>
-      <div class="aw-main">
-        <div class="aw-title"><b>Overview</b><span class="pill ok">Judging open</span></div>
-  <div class="show-grid">
-        <div class="show-stat s-accent"><span class="ss-l">Projects read</span><span class="ss-sub">code, app and live site</span><b>200</b><i class="ss-bars" aria-hidden="true"></i></div>
-        <div class="show-stat s-slate"><span class="ss-l">Judges</span><span class="ss-sub">each with a five-minute brief per team</span><b>5</b><i class="ss-dots" aria-hidden="true"></i></div>
-        <div class="panel show-chart">
-          <div class="chart-head"><div><h3 style="margin:0">Scores by team</h3><p class="small muted" style="margin:2px 0 0">Out of 100</p></div>
-            <div class="legend"><span class="lg-ai">Arbiter's score</span><span class="lg-jd">Judges' average</span></div></div>
-          <div class="hchart" style="height:150px" aria-hidden="true">
-            <div class="hc-axis"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div>
-            <div class="hc-cols">
-            <div class="hc-col"><div class="hc-bars"><i class="hb ai" style="height:88%"></i><i class="hb jd" style="height:84%"></i></div><span class="hc-label">Team 1</span></div>
-            <div class="hc-col"><div class="hc-bars"><i class="hb ai" style="height:81%"></i><i class="hb jd" style="height:86%"></i></div><span class="hc-label">Team 2</span></div>
-            <div class="hc-col"><div class="hc-bars"><i class="hb ai" style="height:76%"></i><i class="hb jd" style="height:71%"></i></div><span class="hc-label">Team 3</span></div>
-            <div class="hc-col"><div class="hc-bars"><i class="hb ai" style="height:70%"></i><i class="hb jd" style="height:74%"></i></div><span class="hc-label">Team 4</span></div>
-            <div class="hc-col"><div class="hc-bars"><i class="hb ai" style="height:64%"></i><i class="hb jd" style="height:58%"></i></div><span class="hc-label">Team 5</span></div>
-            <div class="hc-col"><div class="hc-bars"><i class="hb ai" style="height:55%"></i><i class="hb jd" style="height:61%"></i></div><span class="hc-label">Team 6</span></div>
-            </div>
-          </div>
-        </div>
-        <div class="panel show-table">
-          <h3 style="margin:0 0 6px">Ready for the judges</h3>
-          <table class="plain"><thead><tr><th>Team</th><th>Live site</th><th>Report</th></tr></thead><tbody>
-            <tr><td><b>Team 1</b></td><td><span class="pill ok">Opens</span></td><td><span class="pill ok">Ready</span></td></tr>
-            <tr><td><b>Team 2</b></td><td><span class="pill ok">Opens</span></td><td><span class="pill next">Writing</span></td></tr>
-            <tr><td><b>Team 3</b></td><td><span class="pill wait">Slow on phones</span></td><td><span class="pill wait">Waiting</span></td></tr>
-          </tbody></table>
-        </div>
-      </div>
-    
-      </div>
+{# ── the portal: one black hole, Arbiter's mark in the dark ── #}
+<section class="lp-hero" aria-label="Arbiter">
+  <div class="beams" aria-hidden="true">
+    <i style="--x:8%; --w:80px; --t:15s; --o:.5"></i><i style="--x:20%; --w:140px; --t:19s; --dl:-6s; --o:.7"></i><i style="--x:33%; --w:70px; --t:13s; --dl:-3s; --o:.55"></i>
+    <i style="--x:47%; --w:170px; --t:21s; --dl:-9s; --o:.85"></i><i style="--x:60%; --w:90px; --t:16s; --dl:-2s; --o:.7"></i><i style="--x:72%; --w:150px; --t:18s; --dl:-11s; --o:.6"></i>
+    <i style="--x:85%; --w:75px; --t:14s; --dl:-5s; --o:.5"></i><i style="--x:95%; --w:120px; --t:20s; --dl:-8s; --o:.45"></i>
+  </div>
+  <div class="lp-grid" aria-hidden="true"></div>
+  <a class="lp-hole" href="{{ go }}" data-fall aria-label="{{ 'Host a hackathon' if me else 'Sign in to get started' }}">{% call blackhole('arbiter', 'big', 22) %}{{ mark() }}{% endcall %}</a>
+  <div class="lp-copy">
+    <div class="lbl rv"><b>§ 00</b> &nbsp;For hackathon organizers, judges and participants</div>
+    <h1 class="rv" style="--d:1">Every project, read.<br><span class="serif">Every app, tested.</span></h1>
+    <p class="lp-lede rv" style="--d:2">Arbiter reads each team's code, opens their app on a computer and a phone, and gives your judges
+      <b>a ranked shortlist, the reasons, and the questions worth asking.</b> Judges decide; Arbiter recommends.</p>
+    <div class="cta-row rv" style="--d:3">
+      <a class="btn big" data-fall href="{{ go }}">{{ 'Host a hackathon' if me else 'Sign in to get started' }}</a>
+      <a class="btn big glass" href="/demo">▶ Watch the demo</a>
     </div>
+    {% if me %}<p class="lp-door rv" style="--d:4">You're signed in. <a href="/home">Open Arbiter →</a></p>
+    {% else %}<p class="lp-door rv" style="--d:4"><b>Taking part?</b> <a href="/login?next=/welcome">Enter your hackathon code →</a>
+      &nbsp;·&nbsp; <b>Judge or organizer?</b> <a href="/login">Sign in →</a></p>{% endif %}
   </div>
 </section>
 
-<section class="band-dark" aria-label="What every team gets">
-  <div class="bd-head"><div class="over">Before your judges sit down</div><h2>Every team, read and tested the same way</h2></div>
-  <div class="bd-figs">
-    <div><b>Every</b><span>repository read, file by file, with its commits during the event</span></div>
-    <div><b>2</b><span>screens for every app: opened on a computer and on a phone, with screenshots</span></div>
-    <div><b>0–100</b><span>on your own criteria and weights, with the reason for every point</span></div>
-    <div><b>5 min</b><span>a brief per team for judges, with the questions worth asking</span></div>
-  </div>
+{# ── what every team gets, as figures ── #}
+<section class="lp-figs" aria-label="What every team gets">
+  <div><b>Every</b><span>repository read, file by file, with its commits during the event</span></div>
+  <div><b>2</b><span>screens for every app: opened on a computer and on a phone</span></div>
+  <div><b>0–100</b><span>on your own criteria and weights, with the reason for every point</span></div>
+  <div><b>5 min</b><span>a brief per team for judges, with the questions worth asking</span></div>
 </section>
 
-<section class="sec">
-  <div class="sec-head"><div class="over">How it works</div><h2>From the last commit to a calm judging room</h2>
-    <p class="lede">Arbiter does the reading and the checking. Your judges make every decision.</p></div>
-  <ol class="steps big">
-    <li><div><b>Teams join and submit</b><span class="muted">Participants sign in with Google, join with your code, and add their GitHub repository and live link. Arbiter watches their commits during the event.</span></div></li>
-    <li><div><b>Arbiter reads and tests every team</b><span class="muted">At the deadline it reads the code, builds and runs the app, and opens the live site on a computer and a phone, with screenshots.</span></div></li>
-    <li><div><b>Every team is ranked, with reasons</b><span class="muted">Each team gets a score on your own criteria, with the reason for every point. The strongest teams get a deeper review and questions to ask.</span></div></li>
-    <li><div><b>Judges decide</b><span class="muted">Judges open their room, read a five-minute brief on each team, move any team up or down, and score. Results go out when you publish them.</span></div></li>
+<section class="lp-sec">
+  <div class="sechead"><div><div class="lbl"><b>§ 01</b> &nbsp;How it works</div>
+    <h2>From the last commit <span class="serif">to a calm judging room.</span></h2></div>
+    <a class="btn quiet" href="/how-it-works">See it step by step →</a></div>
+  <ol class="lp-steps">
+    <li class="spot"><b>Teams join and submit</b><p>Participants sign in with Google, join with your code, and add their GitHub repository and live link. Arbiter watches their commits during the event.</p></li>
+    <li class="spot"><b>Arbiter reads and tests every team</b><p>At the deadline it reads the code, builds and runs the app, and opens the live site on a computer and a phone, with screenshots.</p></li>
+    <li class="spot"><b>Every team is ranked, with reasons</b><p>Each team gets a score on your own criteria, with the reason for every point. The strongest teams get a deeper review and questions to ask.</p></li>
+    <li class="spot"><b>Judges decide</b><p>Judges open their room, read a five-minute brief on each team, drag any team up or down, and score. Results go out when you publish them.</p></li>
   </ol>
-  <p style="margin-top:18px"><a class="btn quiet" href="/how-it-works">See it step by step →</a></p>
 </section>
 
-<section class="sec">
-  <div class="sec-head"><div class="over">Who it's for</div><h2>One place for everyone in the room</h2></div>
-  <div class="who-dark">
-    <a class="wd" href="{{ '/organize' if me else '/login?next=/organize' }}"><small>Sign up</small><h3>For organizers</h3>
-      <p>Register your college, company or club with your judges' emails. Set up rounds, criteria and prizes, share a join code, and watch every team live.</p><span class="wd-go">Host a hackathon →</span></a>
-    <a class="wd" href="/how-it-works"><small>No sign-up</small><h3>For judges</h3>
-      <p>Your organizer adds your email. Sign in with Google and your judging room opens: every team ranked, a short brief on each, and the questions to ask.</p><span class="wd-go">See the judging room →</span></a>
-    <a class="wd" href="/login?next=/welcome"><small>Join code</small><h3>For participants</h3>
-      <p>Sign in with Google, join your hackathon, build your team and submit each round. After the results, your project gets its own page and certificate.</p><span class="wd-go">Join with your code →</span></a>
+{# ── a look inside the judging room (an example, drawn with the real components) ── #}
+<section class="lp-sec">
+  <div class="sechead"><div><div class="lbl"><b>§ 02</b> &nbsp;The judging room</div>
+    <h2>Arbiter's recommendation, <span class="serif">reordered by people.</span></h2></div></div>
+  <div class="lp-room" aria-label="An example judging room">
+    <div class="lp-win"><i></i><i></i><i></i><span>Arbiter · Hack One 2026 · an example hackathon</span></div>
+    <ol class="rk-list" aria-hidden="true">
+      {% for n, name, team, line, score, ai, tag in [
+        (1, 'CampusRide', 'Null Pointers', 'Shared auto-rickshaw booking for campus routes; the live app works on phone and desktop.', 82, 1, 'pick'),
+        (2, 'QueueLess', 'Async Await', 'Canteen pre-ordering with pickup slots, so lunch queues disappear.', 66, 5, ''),
+        (3, 'MediMap', 'Stack Smashers', 'Finds the nearest pharmacy with a medicine in stock, from shop-owner updates.', 79, 2, '')] %}
+      <li class="spot rk-row feat"><span class="rk-grip"><svg><use href="#i-grip"/></svg></span><span class="rk-num">{{ '%02d' % n }}</span>
+        <span class="rk-tm"><span class="rk-n"><b>{{ name }}</b><span class="team">{{ team }}</span><span class="delta{{ ' up' if ai > n else (' down' if ai < n else '') }}">Arbiter #{{ ai }}{% if ai != n %} → #{{ n }}{% endif %}</span></span>
+          <span class="rk-l">{{ line }}</span>{% if tag %}<span class="rk-tags"><span class="chip a"><i></i>Arbiter's pick</span></span>{% endif %}</span>
+        {{ arc(score) }}<span class="rk-st{{ ' done' if n != 2 }}"><i></i>{{ 'Scored' if n != 2 else 'To score' }}</span></li>
+      {% endfor %}
+    </ol>
   </div>
 </section>
 
-<section class="sec">
-  <div class="sec-head"><div class="over">Fair by design</div><h2>Arbiter recommends. Judges decide.</h2></div>
-  <div class="grid3 tones">
-    <div class="panel"><h3>Your criteria, your weights</h3><p class="muted">Scores use the criteria you set. The 0–100 total is worked out from your weights, never invented by a model.</p></div>
-    <div class="panel"><h3>Evidence for every claim</h3><p class="muted">Every point in a report points at what it saw: a file, a commit, a screenshot, a check that passed or failed.</p></div>
-    <div class="panel"><h3>Judges have the last word</h3><p class="muted">Any judge or organizer can move any team. Each move is saved with who and when, and the final order is the judges'.</p></div>
+<section class="lp-sec">
+  <div class="sechead"><div><div class="lbl"><b>§ 03</b> &nbsp;Who it's for</div><h2>One place for everyone <span class="serif">in the room.</span></h2></div></div>
+  <div class="lp-who">
+    <a class="spot" href="{{ go }}"><span class="lp-ic"><svg><use href="#i-calendar"/></svg></span><small>Sign up</small><h3>For organizers</h3>
+      <p>Register your college, company or club with your judges' emails. Set up rounds, criteria and prizes, share a join code, and watch every team live.</p><span class="lp-go">Host a hackathon →</span></a>
+    <a class="spot lit" href="/how-it-works"><span class="lp-ic"><svg><use href="#i-scale"/></svg></span><small>No sign-up</small><h3>For judges</h3>
+      <p>Your organizer adds your email. Sign in with Google and your judging room opens: every team ranked, a short brief on each, and the questions to ask.</p><span class="lp-go">See the judging room →</span></a>
+    <a class="spot" href="/login?next=/welcome"><span class="lp-ic"><svg><use href="#i-code"/></svg></span><small>Join code</small><h3>For participants</h3>
+      <p>Sign in with Google, join your hackathon, build your team and submit each round. After the results, your project gets its own page and certificate.</p><span class="lp-go">Join with your code →</span></a>
   </div>
 </section>
 
-<section class="sec cta-band cta-dark">
-  <div><h2>Running a hackathon soon?</h2><p class="muted">Free for organizers: each team pays a small fee when it joins. Sign in, set up your hackathon, and we send you the fee to accept.</p></div>
-  <div class="cta-row"><a class="btn" href="{{ '/organize' if me else '/login?next=/organize' }}">{{ 'Host a hackathon' if me else 'Sign in to get started' }}</a><a class="btn quiet" href="/pricing">See pricing</a></div>
+<section class="lp-sec">
+  <div class="sechead"><div><div class="lbl"><b>§ 04</b> &nbsp;Fair by design</div><h2>Arbiter recommends. <span class="serif">Judges decide.</span></h2></div></div>
+  <div class="lp-fair">
+    <div class="spot"><span class="mono faint">01</span><h3>Your criteria, your weights</h3><p>Scores use the criteria you set. The 0–100 total is worked out from your weights, never invented by a model.</p></div>
+    <div class="spot"><span class="mono faint">02</span><h3>Evidence for every claim</h3><p>Every point in a report points at what it saw: a file, a commit, a screenshot, a check that passed or failed.</p></div>
+    <div class="spot"><span class="mono faint">03</span><h3>Judges have the last word</h3><p>Any judge or organizer can move any team. Each move is saved with who and when, and the final order is the judges'.</p></div>
+  </div>
+</section>
+
+<section class="lp-end stage">
+  <a class="lp-end-hole" href="{{ go }}" data-fall aria-hidden="true" tabindex="-1">{% call blackhole('arbiter', 'small', 8) %}{{ mark() }}{% endcall %}</a>
+  <div><div class="lbl"><b>§ 05</b> &nbsp;Running a hackathon soon?</div>
+    <h2>Step through. <span class="serif">We'll do the reading.</span></h2>
+    <p>Free for organizers: each team pays a small fee when it joins. Sign in, set up your hackathon, and we send you the fee to accept.</p></div>
+  <div class="cta-row"><a class="btn big" data-fall href="{{ go }}">{{ 'Host a hackathon' if me else 'Sign in to get started' }}</a><a class="btn big glass" href="/pricing">See pricing</a></div>
 </section>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/blackhole.js') }}?v=1" defer></script>{% endblock %}

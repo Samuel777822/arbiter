@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% from "_blackhole.html" import blackhole %}
+{% from "judge/_parts.html" import arc %}
+{% block layout %}site{% endblock %}
+{% block look %}new{% endblock %}
+{% block title %}Design system · Arbiter{% endblock %}
+{% block head %}
+<style>
+/* the three drafts of Arbiter's own display face, loaded only on this page */
+@font-face{font-family:"AD beam"; src:url("{{ url_for('static', filename='fonts/drafts/ArbiterDisplay-beam.woff2') }}") format("woff2")}
+@font-face{font-family:"AD verdict"; src:url("{{ url_for('static', filename='fonts/drafts/ArbiterDisplay-verdict.woff2') }}") format("woff2")}
+@font-face{font-family:"AD ledger"; src:url("{{ url_for('static', filename='fonts/drafts/ArbiterDisplay-ledger.woff2') }}") format("woff2")}
+</style>
+{% endblock %}
+{% block content %}
+{% set faces = [('beam', 'A · Beam', "Monoline and geometric. The A's crossbar overhangs like the balance beam of the mark. Pairs with Space Grotesk."),
+                ('verdict', 'B · Verdict', 'High contrast, thick and thin. Pairs with the Newsreader italic moments.'),
+                ('ledger', 'C · Ledger', 'Squircle rounds, engineered. Pairs with Geist Mono labels and numbers.')] %}
+{% set marks = [('m-b1', 'B1 · Refined line', 'A pivot ring at the apex, the beam overhanging the legs, pans hung on fine cords. The calm, precise one.'),
+                ('m-b2', 'B2 · Lit tile', 'The balance A in white on a Crimson tile. Built to read at 16 px: favicon, app icon, avatar.'),
+                ('m-b3', 'B3 · Lit beam', 'A quiet thin A; the beam and pans carry the light. The most striking, best large.')] %}
+
+<section class="stage ds-cover">
+  <div class="beams" aria-hidden="true"><i style="--x:30%; --w:90px; --t:14s; --o:.6"></i><i style="--x:40%; --w:140px; --t:18s; --dl:-5s"></i><i style="--x:52%; --w:80px; --t:13s; --dl:-9s"></i>
+    <i style="--x:63%; --w:160px; --t:20s; --dl:-3s; --o:.75"></i><i style="--x:75%; --w:70px; --t:12s; --dl:-7s; --o:.5"></i></div>
+  <div class="grid-lines"></div>
+  <div class="lbl rv"><b>Phase 0</b> &nbsp;· The Arbiter design system · v2 · localhost only</div>
+  <h1 class="rv" style="--d:1">Precise enough to trust. <span class="serif">Striking enough to remember.</span></h1>
+  <p class="rv" style="--d:2">One set of tokens, two themes, one signature: the light beam. Below are the choices still open: the mark and Arbiter's own typeface.</p>
+  <div class="big rv" style="--d:3">ARBITER</div>
+</section>
+
+<div class="sechead"><div><div class="lbl"><b>§ 01</b> &nbsp;The mark</div><h2>Three refinements of the balance A. <span class="g">Pick one.</span></h2></div></div>
+<div class="ds-grid3">
+  {% for id, name, what in marks %}
+  <div class="spot ds-mk">
+    <div class="art"><svg viewBox="0 0 32 32"><use href="#{{ id }}"/></svg></div>
+    <div class="info"><b>{{ name }}</b><p>{{ what }}</p>
+      <div class="ds-sizes"><svg width="32" height="32" viewBox="0 0 32 32"><use href="#{{ id }}"/></svg><svg width="20" height="20" viewBox="0 0 32 32"><use href="#{{ id }}"/></svg><svg width="16" height="16" viewBox="0 0 32 32"><use href="#{{ id }}"/></svg>
+        <span class="lt"><svg width="32" height="32" viewBox="0 0 32 32"><use href="#{{ id }}"/></svg><svg width="20" height="20" viewBox="0 0 32 32"><use href="#{{ id }}"/></svg><svg width="16" height="16" viewBox="0 0 32 32"><use href="#{{ id }}"/></svg></span></div></div>
+  </div>
+  {% endfor %}
+</div>
+<p class="ds-note" style="margin-top:12px">Sizes: 96 · 32 · 20 · 16 px, on the dark and on the light theme. The favicon uses B2 (a tile reads best in a browser tab).</p>
+
+<div class="sechead"><div><div class="lbl"><b>§ 02</b> &nbsp;The typeface</div><h2>Arbiter's own lettering. <span class="g">Three drafts.</span></h2></div></div>
+<div class="ds-grid3">
+  {% for key, name, what in faces %}
+  <div class="spot ds-face" style="font-family:'AD {{ key }}', var(--sans)">
+    <div class="lbl"><b>{{ name }}</b></div>
+    <div class="spec">ARBITER</div>
+    <div class="abc">Arbiter · Judges decide</div>
+    <div class="abc" style="font-size:20px">ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789</div>
+    <div class="nums"><span>01</span><span>02</span><span>03</span></div>
+    <p class="muted small" style="font-family:var(--sans)">{{ what }}</p>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="sechead"><div><div class="lbl"><b>§ 03</b> &nbsp;Colour</div><h2>Crimson light <span class="g">on a calm canvas.</span></h2></div></div>
+<div class="ds-swatches">
+  {% for name, var, hex in [('Beam', '--b1', '#ff2d4a'), ('Core', '--b2', '#ffb35c'), ('Shadow', '--b3', '#5c0a1c'), ('Accent', '--a', 'theme'), ('Good', '--ok', 'theme'), ('Weigh it', '--warn', 'theme')] %}
+  <div class="ds-sw"><i style="background:var({{ var }})"></i><div><b>{{ name }}</b><span>{{ var }} · {{ hex }}</span></div></div>
+  {% endfor %}
+</div>
+
+<div class="sechead"><div><div class="lbl"><b>§ 04</b> &nbsp;Type</div><h2>Space Grotesk, <span class="serif">with Newsreader moments.</span></h2></div></div>
+<div class="spot" style="padding:8px 24px">
+  <div class="ds-types">
+    <div><span class="lbl">Display</span><h1 style="margin:0">Every project, read. <span class="serif" style="color:var(--a)">Every app, tested.</span></h1></div>
+    <div><span class="lbl">Section</span><h2 style="margin:0">Arbiter's recommendation, <span class="serif" style="color:var(--a)">reordered by people.</span></h2></div>
+    <div><span class="lbl">Card</span><h3 style="margin:0">Strengths &amp; what to weigh</h3></div>
+    <div><span class="lbl">Reading</span><p class="prose" style="margin:0">Arbiter reads each team's code, opens their app on a computer and a phone, and gives judges a calm report on every team.</p></div>
+    <div><span class="lbl">Label</span><span class="lbl"><b>§ 01</b> &nbsp;The verdict · FIG 2.1</span></div>
+    <div><span class="lbl">Numbers</span><span class="mono" style="font-size:28px; letter-spacing:-.04em">82/100 · #3 → #1 · 17:30</span></div>
+  </div>
+</div>
+
+<div class="sechead"><div><div class="lbl"><b>§ 05</b> &nbsp;Components</div><h2>The pieces every page is built from.</h2></div></div>
+<div class="ds-grid2">
+  <div class="spot ds-card"><div class="lbl">Buttons</div>
+    <div class="ds-row"><button class="btn">Start scoring <span class="arr">→</span></button><button class="btn quiet">Save</button><button class="btn sm">Small</button><button class="btn link">Link</button><button class="btn danger">Remove</button></div></div>
+  <div class="spot ds-card"><div class="lbl">Status</div>
+    <div class="ds-row"><span class="chip ok"><i></i>Scored</span><span class="chip warn"><i></i>Weigh it</span><span class="chip bad"><i></i>A secret key in the code</span><span class="chip a"><i></i>Arbiter's pick</span><span class="chip"><i></i>Unknown</span></div>
+    <div class="ds-row"><span class="delta">Arbiter #3</span><span class="delta up">Arbiter #5 → #1</span><span class="delta down">Arbiter #1 → #4</span></div></div>
+  <div class="spot ds-card"><div class="lbl">Scores</div>
+    <div class="ds-row">{{ arc(82) }}{{ arc(66) }}{{ arc(48, 'lg') }}{{ arc(none) }}</div>
+    <div class="segs" style="--n:8; width:100%"><i class="done"></i><i class="done"></i><i class="done"></i><i class="next"></i><i></i><i></i><i></i><i></i></div></div>
+  <div class="spot ds-card"><div class="lbl">Forms</div>
+    <div class="field" style="width:100%; margin:0"><label for="ds-in">Hackathon name</label><input id="ds-in" type="text" placeholder="e.g. RevHack 2026"></div>
+    <fieldset class="dots" style="width:100%"><label><input type="radio" name="ds-d"><span>0</span></label>{% for k in range(1, 11) %}<label><input type="radio" name="ds-d"{{ ' checked' if k == 7 }}><span>{{ k }}</span></label>{% endfor %}</fieldset></div>
+  <div class="spot ds-card" style="grid-column:1 / -1"><div class="lbl">Messages</div>
+    <div class="flash" style="width:100%; margin:0">Your scores for this team are saved.</div>
+    <div class="coach" style="width:100%; margin:0"><span class="coach-ic"><svg><use href="#i-grip"/></svg></span><p><b>This order is yours to change.</b> Drag any team up or down.</p><button class="btn sm quiet" type="button">Got it</button></div></div>
+</div>
+
+<div class="sechead"><div><div class="lbl"><b>§ 06</b> &nbsp;The portal</div><h2>The black hole. <span class="serif">One per gate.</span></h2></div></div>
+<div class="spot" style="display:flex; gap:40px; align-items:center; justify-content:center; padding:48px 24px; overflow:hidden">
+  {% call blackhole('arbiter', 'small', 8) %}<svg class="mark" viewBox="0 0 32 32"><use href="#m-b1"/></svg>{% endcall %}
+  {% call blackhole('daemon', 'small', 8) %}{% endcall %}
+  {% call blackhole('gatehub', 'small', 8) %}{% endcall %}
+</div>
+
+<div class="sechead"><div><div class="lbl"><b>§ 07</b> &nbsp;Both themes</div><h2>Dark by default. <span class="g">Light, first-class.</span></h2></div></div>
+<div class="ds-themes">
+  {% for th in ['dark', 'light'] %}
+  <div data-theme="{{ th }}"><div class="lbl"><b>{{ th | capitalize }}</b></div>
+    <ol class="rk-list"><li class="spot rk-row feat"><span class="rk-grip"><svg><use href="#i-grip"/></svg></span><span class="rk-num">01</span>
+      <span class="rk-tm"><span class="rk-n"><b>CampusRide</b><span class="team">Null Pointers</span><span class="delta up">Arbiter #2 → #1</span></span><span class="rk-l">Shared auto-rickshaw booking for campus routes.</span></span>
+      {{ arc(82) }}<span class="rk-st done"><i></i>Scored</span></li></ol>
+    <div class="ds-row"><button class="btn sm">Primary</button><button class="btn sm quiet">Quiet</button><span class="chip ok"><i></i>Good</span><span class="chip bad"><i></i>Problem</span></div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

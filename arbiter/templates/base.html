@@ -1,70 +1,83 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Arbiter{% endblock %}</title>
 <meta name="description" content="Arbiter reads every hackathon submission, tests every app and gives judges a calm, clear report on each team.">
-<link rel="icon" href="{{ url_for('static', filename='art/emblem.webp') }}">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Crimson+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
-<link rel="preload" href="{{ url_for('static', filename='fonts/ArbiterDisplay.woff2') }}?v=2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="{{ url_for('static', filename='fonts/TechGatesDisplay.woff2') }}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=109">
+{# The saved theme is applied before the first paint, so the page never flashes the wrong colours. Dark is the default. #}
+<script>(function(){var t;try{t=localStorage.getItem("arb-theme")}catch(e){}document.documentElement.setAttribute("data-theme",t==="light"?"light":"dark")})()</script>
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="{{ url_for('static', filename='art/mark.svg') }}?v=1" type="image/svg+xml">
+<link rel="preload" href="{{ url_for('static', filename='fonts/SpaceGrotesk.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=201">
+{% if false %}{% block look %}{% endblock %}{% endif %}
+{% set new_look = (self.look() | trim) == "new" %}
+{% if not new_look %}<link rel="stylesheet" href="{{ url_for('static', filename='legacy.css') }}?v=201">{% endif %}
+{% block head %}{% endblock %}
 </head>
-<body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="diamond" viewBox="0 0 46 12"><g fill="none" stroke="currentColor"><path d="M23 1l5 5-5 5-5-5z"/><circle cx="9" cy="6" r="1.4" fill="currentColor"/><circle cx="37" cy="6" r="1.4" fill="currentColor"/></g></symbol>
-</svg>
-
-{% if false %}{% block layout %}{% endblock %}{% endif %}
+{% from "_brand.html" import mark, wordmark %}
+{% if false %}{% block layout %}{% endblock %}{% block nav %}{% endblock %}{% block content %}{% endblock %}{% endif %}
 {% set layout_kind = self.layout() | trim %}
 {% set site = layout_kind == "site" %}
-{% if site %}{% include "_site_header.html" %}{% endif %}
-<div class="app {{ layout_kind }}">
-  {% if not site %}
-  {% block side %}
-  <aside class="side">
-    <a class="brand" href="/home"><img class="mark" src="{{ url_for('static', filename='art/emblem.webp') }}?v=9" alt=""><b><img class="arb-word" src="{{ url_for('static', filename='art/arbiter-word-ink.svg') }}?v=1" alt="Arbiter"></b><span>{% block subtitle %}by <img class="tg-word" src="{{ url_for('static', filename='art/techgates-word.svg') }}" alt="TechGates">{% endblock %}</span></a>
-    <nav class="nav" aria-label="Main">{% block nav %}{% endblock %}</nav>
-    {% if me %}
-    {% macro brk(s) %}{% if "@" in s %}{{ s.split("@", 1)[0] }}@<wbr>{{ s.split("@", 1)[1] }}{% else %}{{ s }}{% endif %}{% endmacro %}<div class="who"><b>{{ brk(me.name or me.email) }}</b>{% if me.name %}{{ brk(me.email) }}{% endif %}
-      <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn link" type="submit">Sign out</button></form>
-    </div>
-    {% endif %}
-  </aside>
-  {% endblock %}
-  {% endif %}
-  <main>
-    <img class="page-art art-{{ here.art }}{% if here.quiet %} quiet{% endif %}{% if here.big %} big{% endif %}" src="{{ url_for('static', filename='art/' ~ here.art ~ '.webp') }}?v=9" alt="" aria-hidden="true">
-    {% if not site %}
-    <div class="topbar">
-      {% if here.back %}<a class="back" href="{{ here.back.url }}"><span aria-hidden="true">←</span> {{ here.back.label }}</a>{% else %}<span></span>{% endif %}
-      <div class="topbar-r">
-        {% if here.role_label %}<span class="viewer">{{ here.role_label }}</span>{% endif %}
-        {% if me %}{% include "_account.html" %}{% endif %}
-      </div>
-    </div>
-    {% elif here.back %}
-    <div class="topbar"><a class="back" href="{{ here.back.url }}"><span aria-hidden="true">←</span> {{ here.back.label }}</a><span></span></div>
-    {% endif %}
-    {% with messages = get_flashed_messages() %}{% for m in messages %}<div class="flash">{{ m }}</div>{% endfor %}{% endwith %}
-    <section class="view">{% block content %}{% endblock %}</section>
-  </main>
-</div>
+{% set navhtml = self.nav() | trim %}
+<body class="{{ 'look-new' if new_look else 'look-legacy' }}{{ ' has-tabnav' if navhtml and not site }}">
+{% include "_sprite.html" %}
+<a class="skip sr-only" href="#main">Skip to content</a>
+
+{% if site %}
+{% include "_site_header.html" %}
+<main><div class="site-main" id="main">
+  {% if here.back %}<div class="topbar"><a class="back" href="{{ here.back.url }}"><span aria-hidden="true">←</span> {{ here.back.label }}</a></div>{% endif %}
+  {% with messages = get_flashed_messages() %}{% for m in messages %}<div class="flash" role="status">{{ m }}</div>{% endfor %}{% endwith %}
+  <section class="view">{{ self.content() }}</section>
+</div></main>
 {% include "_footer.html" %}
+
+{% else %}
+<div class="app">
+  <aside class="rail" aria-label="Main menu">
+    <a class="rail-logo" href="/home" aria-label="Arbiter home">{{ mark("mark-lit") }}</a>
+    <nav class="rail-nav" aria-label="{{ here.role_label or 'Pages' }}">{{ navhtml | railnav }}</nav>
+    <span class="rail-sp"></span>
+    <button class="ri" type="button" data-tt aria-label="Switch between light and dark"><svg class="tt-dark" aria-hidden="true"><use href="#i-sun"/></svg><svg class="tt-light" aria-hidden="true"><use href="#i-moon"/></svg><span class="tip">Light / dark</span></button>
+  </aside>
+  <div class="mainc">
+    <header class="topbar">
+      <div class="pbar">
+        {% if here.back %}<a class="pback" href="{{ here.back.url }}"><span aria-hidden="true">←</span><b>{{ here.back.label }}</b></a>
+        {% else %}<a class="home" href="/home" aria-label="Arbiter home">{{ mark() }}{{ wordmark() }}</a>{% endif %}
+      </div>
+      {% if here.back %}<a class="back" href="{{ here.back.url }}"><span aria-hidden="true">←</span> {{ here.back.label }}</a>{% endif %}
+      <nav class="crumbs" aria-label="You are here">{% block crumbs %}{% endblock %}</nav>
+      <div class="topbar-r">
+        <button class="find" type="button" data-pal aria-label="Find a team or a page"><svg aria-hidden="true"><use href="#i-search"/></svg>{% block find_label %}Find…{% endblock %}<span class="kbd">⌘K</span></button>
+        {% if here.role_label %}<span class="viewer">{{ here.role_label }}</span>{% endif %}
+        <button class="icon-btn tt-ph" type="button" data-tt aria-label="Switch between light and dark"><svg class="tt-dark" aria-hidden="true"><use href="#i-sun"/></svg><svg class="tt-light" aria-hidden="true"><use href="#i-moon"/></svg></button>
+        {% if me %}{% include "_account.html" %}{% else %}<a class="btn sm" href="/login">Sign in</a>{% endif %}
+      </div>
+    </header>
+    {% block ticker %}{% endblock %}
+    <main><div class="page" id="main">
+      {% with messages = get_flashed_messages() %}{% for m in messages %}<div class="flash" role="status">{{ m }}</div>{% endfor %}{% endwith %}
+      <section class="view">{{ self.content() }}</section>
+    </div></main>
+    {% include "_footer.html" %}
+  </div>
+</div>
+{% if navhtml %}<nav class="tabnav" aria-label="{{ here.role_label or 'Pages' }}">{{ navhtml | railnav(phone=True) }}</nav>{% endif %}
+{% endif %}
+
+{# ⌘K: find a team or a page. Rail links + the account menu are collected by shell.js; a page can add items as JSON in #pal-data. #}
+<div class="pal" id="pal" role="dialog" aria-modal="true" aria-label="Find">
+  <div class="pal-box">
+    <input type="search" id="pal-q" placeholder="Find a team or a page…" autocomplete="off" aria-controls="pal-list">
+    <ul id="pal-list" role="listbox"></ul>
+    <div class="pal-foot"><span><span class="kbd">↑</span> <span class="kbd">↓</span> move</span><span><span class="kbd">↵</span> open</span><span><span class="kbd">esc</span> close</span></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-txt"></span><span class="sv" id="toast-sv">● saved</span><button class="btn sm" type="button" id="toast-undo">Undo</button></div>
+<script src="{{ url_for('static', filename='js/shell.js') }}?v=1" defer></script>
 {% block scripts %}{% endblock %}
-<script>
-/* menus: close when you click elsewhere or press Escape, and only one open at a time */
-document.addEventListener("click", function (e) {
-  document.querySelectorAll("details.drop[open], details.acct[open], details.site-menu[open]").forEach(function (d) {
-    if (!d.contains(e.target) && !(d.classList.contains("drop") && d.closest(".site-menu"))) d.removeAttribute("open");
-  });
-});
-document.addEventListener("keydown", function (e) {
-  if (e.key === "Escape") document.querySelectorAll("details.drop[open], details.acct[open], details.site-menu[open]").forEach(function (d) { d.removeAttribute("open"); });
-});
-</script>
 </body>
 </html>

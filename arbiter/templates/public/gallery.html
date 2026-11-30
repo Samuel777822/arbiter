@@ -1,9 +1,10 @@
 {% extends "base.html" %}
+{% from "_brand.html" import mark, wordmark %}
 {% block title %}Projects · {{ event.name }}{% endblock %}
 {% block subtitle %}{{ event.org_name }}{% endblock %}
 {% block nav %}<a href="/g/{{ event.slug }}" class="on">Projects <small>{{ cards|length }}</small></a>{% endblock %}
 {% block content %}
-<div class="hero" style="min-height:240px">
+<div class="hero">
   <div class="over">{{ event.org_name }}</div>
   <h1>{{ event.name }}</h1>
   <p class="lede">{{ cards|length }} projects built {{ event.starts_at[:10] }}{% if event.tagline %} · {{ event.tagline }}{% endif %}</p>
@@ -13,7 +14,7 @@
   {% for c in cards %}
   <a class="gcard" href="/p/{{ event.slug }}/{{ c.slug }}">
     {% if c.has_shot %}<div class="cover" style="background-image:url('/g/{{ event.slug }}/shot/{{ c.id }}.png')"></div>
-    {% else %}<div class="cover"><img src="{{ url_for('static', filename='art/emblem.webp') }}" alt=""></div>{% endif %}
+    {% else %}<div class="cover">{{ mark("cover-mark") }}</div>{% endif %}
     <div class="body"><b>{{ c.project_name or c.name }}</b><span class="small muted">{{ c.name }}{% if c.track_name %} · {{ c.track_name }}{% endif %}</span>
       {% if c.tagline %}<p class="small" style="margin:6px 0 0; color:var(--ink-2)">{{ c.tagline }}</p>{% endif %}
       {% for a in c.awards %}<span class="award">{{ a }}</span>{% endfor %}</div>

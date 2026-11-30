@@ -1,0 +1,49 @@
+/* Arbiter design system · 1. Tokens
+   Every colour, font, radius and motion value lives here. A theme (data-theme), an accent (data-accent) or a type
+   pairing (data-font) only swaps these custom properties — no component CSS changes. They can be set on <html> for the
+   whole product, or on any element to preview a combination inside a page (the /design page does that). */
+
+@font-face{font-family:"ArbiterDisplay"; src:url("../fonts/ArbiterDisplay.woff2") format("woff2"); font-display:swap}
+
+/* ── constants ── */
+:root{
+  --mono:"Geist Mono", ui-monospace, monospace;
+  --ease:cubic-bezier(.2,.8,.2,1); --spring:cubic-bezier(.34,1.56,.64,1);
+  --r:12px; --r-lg:20px; --r-xl:28px;
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ── type pairings: a precise grotesk for UI + a human serif for moments ── */
+[data-font="geist"]{--sans:"Geist", system-ui, sans-serif; --serif:"Instrument Serif", Georgia, serif; --serif-style:italic}
+[data-font="inter"]{--sans:"Inter Tight", system-ui, sans-serif; --serif:"Fraunces", Georgia, serif; --serif-style:italic}
+[data-font="space"]{--sans:"Space Grotesk", system-ui, sans-serif; --serif:"Newsreader", Georgia, serif; --serif-style:italic}
+[data-font]{font-family:var(--sans)}
+
+/* ── themes ── */
+[data-theme="dark"]{color-scheme:dark;
+  --bg:#060608; --bg-2:#0c0c0f; --panel:#101014; --panel-2:#16161b; --line:rgba(255,255,255,.07); --line-2:rgba(255,255,255,.13);
+  --fg:#f4f1ec; --fg-2:#a3a0a8; --fg-3:#76737c;
+  --ok:#3ee08f; --warn:#ffb547; --bad:#ff5c6c; --unk:#9a97a0;
+}
+[data-theme="light"]{color-scheme:light;
+  --bg:#f3f0ea; --bg-2:#ebe7df; --panel:#fffdf9; --panel-2:#f8f5ef; --line:rgba(20,14,16,.08); --line-2:rgba(20,14,16,.15);
+  --fg:#141013; --fg-2:#55505a; --fg-3:#6f6a72;
+  --ok:#0b7a43; --warn:#9a4d00; --bad:#c0141c; --unk:#5f5a63;
+}
+
+/* ── accents: b1 = beam, b2 = beam core, b3 = beam shadow, on = text on a lit button, a = accent for text/lines (per theme, AA) ── */
+[data-accent="crimson"]{--b1:#ff2d4a; --b2:#ffb35c; --b3:#5c0a1c; --on:#fff}
+[data-accent="ember"]  {--b1:#ff6a00; --b2:#ffe08a; --b3:#5a1c00; --on:#fff}
+[data-accent="violet"] {--b1:#5b4bff; --b2:#4fe3ff; --b3:#140a5c; --on:#fff}
+[data-accent="gold"]   {--b1:#d99a1e; --b2:#fff0b3; --b3:#4a3000; --on:#1a1200}
+[data-accent="mono"]   {--b1:#c9c9d2; --b2:#ffffff; --b3:#26262c; --on:#0a0a0a}
+[data-theme="dark"][data-accent="crimson"], [data-theme="dark"] [data-accent="crimson"]{--a:#ff4d63}
+[data-theme="light"][data-accent="crimson"], [data-theme="light"] [data-accent="crimson"]{--a:#9b1b30}
+[data-theme="dark"][data-accent="ember"], [data-theme="dark"] [data-accent="ember"]{--a:#ff8a3d}
+[data-theme="light"][data-accent="ember"], [data-theme="light"] [data-accent="ember"]{--a:#b54400}
+[data-theme="dark"][data-accent="violet"], [data-theme="dark"] [data-accent="violet"]{--a:#8f9bff}
+[data-theme="light"][data-accent="violet"], [data-theme="light"] [data-accent="violet"]{--a:#3b2fd8}
+[data-theme="dark"][data-accent="gold"], [data-theme="dark"] [data-accent="gold"]{--a:#f0c24b}
+[data-theme="light"][data-accent="gold"], [data-theme="light"] [data-accent="gold"]{--a:#7d5600}
+[data-theme="dark"][data-accent="mono"], [data-theme="dark"] [data-accent="mono"]{--a:#f4f1ec}
+[data-theme="light"][data-accent="mono"], [data-theme="light"] [data-accent="mono"]{--a:#141013}

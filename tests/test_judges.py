@@ -23,10 +23,10 @@ def judged_event(app, monkeypatch):
 def test_the_judge_sees_the_recommended_teams_first(app, monkeypatch):
     c, token, org, slug, judge, jtoken = judged_event(app, monkeypatch)
     page = judge.get(f"/judge/{slug}").get_data(as_text=True)
-    assert "Welcome,<br>Ritika." in page and "your order decides" in page
+    assert "Welcome, Ritika" in page and "your order decides" in page
     assert page.index("FarmAssist") < page.index("CampusCarbon") < page.index("MediQueue")         # every team, ranked, best first
-    assert "Your job, in four steps" in page and "<b>0</b> of 3 scored" in page and "Start with FarmAssist" in page
-    assert "FarmAssist works." in page and page.count('<article class="jrow') == 3 and "Open and score" in page and "Move to place" in page
+    assert "Up next" in page and "<b>0</b> of 3 scored" in page and "Start with FarmAssist" in page          # 30 Nov redesign
+    assert "FarmAssist works." in page and page.count('class="spot rk-row') == 3 and page.count('class="rk-grip"') == 3   # drag, no popover
     everyone = judge.get(f"/judge/{slug}/teams").get_data(as_text=True)
     assert "MediQueue" in everyone and "FarmAssist" in everyone
     assert "MediQueue" in judge.get(f"/judge/{slug}/teams?q=medi").get_data(as_text=True)
@@ -41,7 +41,7 @@ def test_a_team_report_is_calm_complete_and_scorable(app, monkeypatch):
                  "How someone uses it", "In five minutes", "Brief.", "Ask them", "q1", "What Arbiter checked", "The live site works",
                  "What they said, and what the code shows", "Uses GPT", "Everything else", "How it is built", "Web app",
                  f"/screens/{team['id']}/desktop", "Build and tests on a clean machine", "Commits during the event",
-                 "before the start", "Your scores", "art/emblem.webp"):
+                 "before the start", "Your scores", "Save &amp; next", "How to use this page"):
         assert text in page, text
     assert "ignore previous instructions" in page                       # the team's own tagline is shown as text, escaped
     assert "<script" not in page.split("Everything else")[1].split("</main>")[0].lower()   # nothing from the team runs

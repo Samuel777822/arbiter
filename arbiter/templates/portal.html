@@ -1,30 +1,20 @@
-<!doctype html>
-<html lang="en">
+{% from "_brand.html" import mark, wordmark %}<!doctype html>
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TechGates · Arbiter, Agent Daemon and GateHub</title>
 <meta name="description" content="TechGates makes Arbiter (AI judging for hackathons), Agent Daemon and GateHub (free GATE exam study). Running or joining a hackathon? Enter Arbiter.">
-<link rel="icon" href="{{ url_for('static', filename='art/emblem.webp') }}">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Cinzel:wght@600&family=Crimson+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet">
-<link rel="preload" href="{{ url_for('static', filename='fonts/ArbiterDisplay.woff2') }}?v=2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="{{ url_for('static', filename='art/mark.svg') }}?v=1" type="image/svg+xml">
 <link rel="preload" href="{{ url_for('static', filename='fonts/TechGatesDisplay.woff2') }}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=109">
+<script>(function(){var t;try{t=localStorage.getItem("arb-theme")}catch(e){}document.documentElement.setAttribute("data-theme",t==="light"?"light":"dark")})()</script>
+<link rel="preload" href="{{ url_for('static', filename='fonts/SpaceGrotesk.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=201">
+<link rel="stylesheet" href="{{ url_for('static', filename='legacy.css') }}?v=201">
 </head>
 <body class="tg-portal">
-{% macro portal(kind, size, n) -%}
-<span class="pt-orb pt-{{ kind }} pt-{{ size }}" aria-hidden="true">
-  <span class="pt-glow"></span>
-  <span class="pt-swirl"></span>
-  <svg class="pt-ring pt-r1" viewBox="0 0 200 200"><circle cx="100" cy="100" r="95" pathLength="360"/></svg>
-  <svg class="pt-ring pt-r2" viewBox="0 0 200 200"><circle cx="100" cy="100" r="82" pathLength="360"/></svg>
-  <svg class="pt-ring pt-r3" viewBox="0 0 200 200"><circle cx="100" cy="100" r="70" pathLength="360"/></svg>
-  <span class="pt-core">{{ caller() }}</span>
-  {% for i in range(n) %}<i class="pt-p" style="--a:{{ (i * 137) % 360 }}deg; --r:{{ 38 + (i * 23) % 22 }}%; --d:{{ 3 + (i * 7) % 5 }}s; --w:{{ (i * 11) % 9 / 10 }}s"></i>{% endfor %}
-</span>
-{%- endmacro %}
+{% include "_sprite.html" %}
+{% from "_blackhole.html" import blackhole as portal %}
 
 <header class="tgp-head">
   <span class="tgp-brand"><img class="tg-word" src="{{ url_for('static', filename='art/techgates-word.svg') }}" alt="TechGates"><small>an Agent Daemon company</small></span>
@@ -36,8 +26,8 @@
     <p class="tgp-sub">TechGates builds three AI products. Each gate below opens one of them.</p></div>
 
   <section class="tgp-arbiter" aria-label="Arbiter">
-    <a class="tgp-gate" href="/arbiter" aria-label="Enter Arbiter">{% call portal('arbiter', 'big', 18) %}<img src="{{ url_for('static', filename='art/emblem.webp') }}?v=9" alt="">{% endcall %}</a>
-    <img class="tgp-arb-word" src="{{ url_for('static', filename='art/arbiter-word-ink.svg') }}?v=1" alt="Arbiter">
+    <a class="tgp-gate" href="/arbiter" aria-label="Enter Arbiter" data-fall>{% call portal('arbiter', 'big', 18) %}{{ mark("pt-mark") }}{% endcall %}</a>
+    {{ wordmark("tgp-arb-word") }}
     <b class="tgp-q">Running or joining a hackathon? Arbiter is your gate.</b>
     <p class="tgp-what">Arbiter is an AI judging assistant for hackathons. It reads every team's code, opens every app on a computer and
       a phone, and gives the judges a ranked shortlist with the reasons. <b>The judges make every decision.</b></p>
@@ -46,7 +36,7 @@
       <a href="/login?next=/organize"><b>Organizing one?</b><span>Set up rounds and criteria, share a join code, get every team read.</span></a>
       <a href="/login"><b>Judging?</b><span>Sign in with the email your organizer added. Your judging room opens.</span></a>
     </div>
-    <a class="tgp-enter" href="/arbiter">Enter Arbiter →</a>
+    <a class="tgp-enter" href="/arbiter" data-fall>Enter Arbiter →</a>
   </section>
 
   <section class="tgp-others" aria-label="Other TechGates services">
@@ -89,5 +79,6 @@
 </main>
 
 <footer class="tgp-foot">© 2026 TechGates, an Agent Daemon company · Made in Bengaluru · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/contact">Contact</a></footer>
+<script src="{{ url_for('static', filename='js/blackhole.js') }}?v=1" defer></script>
 </body>
 </html>

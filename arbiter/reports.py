@@ -10,7 +10,7 @@ from .db import DB
 
 
 
-def team_view(db: DB, event: dict, team: dict) -> dict:
+def team_view(db: DB, event: dict, team: dict, order: list | None = None) -> dict:
     rep = engine.latest_report(db, team["id"])
     data = (rep or {}).get("data") or {}
     answers = []
@@ -38,13 +38,13 @@ def team_view(db: DB, event: dict, team: dict) -> dict:
             "shots": sorted((engine.get_facts(db, team["id"], "browser").get("screens") or {}).keys()),
             "journey": journey(data, engine.get_facts(db, team["id"], "browser"), team["id"]),
             "glossary": [g for g in data.get("glossary") or [] if isinstance(g, dict) and g.get("term")][:8],
-            "place": _place(db, event, team),
+            "place": _place(db, event, team, order),
             "total": db.value("SELECT COUNT(*) AS n FROM teams WHERE event_id = ? AND status = 'active'", (event["id"],), 0)}
 
 
-def _place(db: DB, event: dict, team: dict) -> dict | None:
+def _place(db: DB, event: dict, team: dict, order: list | None = None) -> dict | None:
     from . import ranking
-    for r in ranking.order(db, event):
+    for r in (order if order is not None else ranking.order(db, event)):
         if r["team"]["id"] == team["id"]:
             return {"rank": r["rank"], "of": None, "g": r["g"]}
     return None

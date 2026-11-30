@@ -1,0 +1,39 @@
+{# Small pieces the judging room, the team page and the organizer's results share. #}
+
+{# A score ring: the lit arc is the score out of 100 (circumference 2πr = 97.4 for r = 15.5). #}
+{% macro arc(score, cls="") -%}
+{% if score is not none %}<span class="arc {{ cls }}" title="Arbiter's score: {{ score }} out of 100"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.5" stroke-width="3"/><circle class="fg" cx="18" cy="18" r="15.5" stroke-width="3" stroke-linecap="round" stroke-dasharray="{{ (97.4 * score / 100) | round(1) }} 97.4"/></svg><b>{{ score }}</b></span>
+{%- else %}<span class="arc {{ cls }}" title="Arbiter is still writing this report"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.5" stroke-width="3"/></svg><b>—</b></span>{% endif %}
+{%- endmacro %}
+
+{# Arbiter's place vs now: "Arbiter #5 → #1" once people moved it, else just "Arbiter #5". #}
+{% macro delta(r) -%}
+{% set ai = (r.g.ai_rank if r.g else 0) or 0 %}
+{% if ai and ai != r.rank %}<span class="delta {{ 'up' if r.rank < ai else 'down' }}" data-ai="{{ ai }}">Arbiter #{{ ai }} → #{{ r.rank }}</span>
+{%- elif ai %}<span class="delta" data-ai="{{ ai }}">Arbiter #{{ ai }}</span>{% endif %}
+{%- endmacro %}
+
+{# FIG: the slope chart of Arbiter's order (left) vs the order now (right). Server-drawn so it works without scripts; room.js redraws
+   it after every drop. Shows the first 12 places; a team moved in from further down starts at the bottom edge. #}
+{% macro slope(rows) -%}
+{% set n = [rows | length, 12] | min %}
+<svg class="slope" id="slope" viewBox="0 0 300 {{ 30 + (n - 1) * 30 }}" role="img" aria-label="Arbiter's order compared with the order now">
+<text x="0" y="8">ARBITER</text><text x="300" y="8" text-anchor="end">NOW</text>
+{% for r in rows %}{% set a = ((r.g.ai_rank if r.g else 0) or r.rank) - 1 %}{% set b = r.rank - 1 %}
+{% if a < n or b < n %}{% set ya = 18 + ([a, n - 1] | min) * 30 %}{% set yb = 18 + ([b, n - 1] | min) * 30 %}{% set cl = 'up' if b < a else ('down' if b > a else '') %}
+<path class="{{ cl }}" d="M30 {{ ya }} C100 {{ ya }}, 100 {{ yb }}, 170 {{ yb }}"/><circle class="{{ cl }}" cx="30" cy="{{ ya }}" r="3"/><circle class="{{ cl }}" cx="170" cy="{{ yb }}" r="3"/>
+{% if a < n %}<text x="12" y="{{ ya + 4 }}">{{ a + 1 }}</text>{% endif %}{% if b < n %}<text class="nm {{ cl }}" x="182" y="{{ yb + 4 }}">{{ (r.team.project_name or r.team.name) | truncate(18, true, '…') }}</text>{% endif %}
+{% endif %}{% endfor %}
+</svg>
+{%- endmacro %}
+
+{# The latest changes to the shared order. #}
+{% macro timeline(moves) -%}
+<ol class="tl" id="tl">
+{% for m in moves[:6] %}<li><span class="av" title="{{ m.who }}">{{ m.initials }}</span><div>
+  {% if m.team_id %}<b>{{ m.team }}</b> <span class="mv">#{{ m.from }} → #{{ m.to }}</span>
+  {% elif m.from == -1 %}<b>Ordered by the judges' scores</b>{% else %}<b>Back to Arbiter's order</b>{% endif %}
+  <span class="when">{{ m.who }} · {{ m.role }} · {{ m.at }}</span></div></li>
+{% else %}<li><span class="av">A</span><div class="muted">No changes yet. Arbiter's order stands.</div></li>{% endfor %}
+</ol>
+{%- endmacro %}

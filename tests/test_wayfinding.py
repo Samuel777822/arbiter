@@ -75,18 +75,18 @@ def test_every_page_has_a_sketch_a_way_back_and_says_whose_view_it_is(app, monke
                  f"/org/{org['slug']}/e/{slug}/results": "All teams"}
     for url, back in org_pages.items():
         page = c.get(url).get_data(as_text=True)
-        assert 'class="page-art art-' in page, url
+        assert 'class="rail"' in page and "page-art" not in page, url              # 30 Nov: the icon rail; page drawings dropped
         assert "Organizer view" in page, url
         if back:
             assert f'class="back"' in page and back in page, url
     judge = app.test_client()
     sign_in(judge, "ritika@judges.org", "Ritika")
     page = judge.get(f"/judge/{slug}").get_data(as_text=True)
-    assert "Judge view" in page and "What Arbiter did before you arrived" in page and "art/emblem.webp" in page
+    assert "Judge view" in page and "What Arbiter did before you arrived" in page and 'class="rail"' in page
     page = judge.get(f"/judge/{slug}/t/{team['slug']}").get_data(as_text=True)
-    assert "Judge view" in page and "The ranking" in page and f'href="/judge/{slug}#team-{team['slug']}"' in page and "art/emblem.webp" in page
+    assert "Judge view" in page and "The ranking" in page and f'href="/judge/{slug}#team-{team['slug']}"' in page and "art/emblem.webp" not in page
     for url in ("/arbiter", "/login"):
-        assert 'page-art art-emblem big' in app.test_client().get(url).get_data(as_text=True)          # first-look pages: the emblem, large
+        assert 'class="mark' in app.test_client().get(url).get_data(as_text=True)          # first-look pages: mark B
 
 
 def test_the_wayfinding_table_only_uses_real_sketches_and_routes(app):

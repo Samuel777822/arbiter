@@ -1,9 +1,11 @@
-{# The public top bar, like Agent Daemon's: logo, Product and Company menus, then sign in / your account. #}
+{# The public top bar: logo, Product and Company menus, theme, then sign in / your account. #}
+{% from "_brand.html" import mark, wordmark, tg_word %}
 <header class="site-head">
-  <a class="site-brand" href="/arbiter"><img class="mark" src="{{ url_for('static', filename='art/emblem.webp') }}?v=9" alt=""><span><b><img class="arb-word" src="{{ url_for('static', filename='art/arbiter-word-ink.svg') }}?v=1" alt="Arbiter"></b><i>by <img class="tg-word" src="{{ url_for('static', filename='art/techgates-word.svg') }}" alt="TechGates"></i></span></a>
+  <a class="site-brand" href="/arbiter" aria-label="Arbiter home">{{ mark() }}<span>{{ wordmark() }}<i>by {{ tg_word() }}</i></span></a>
   <div class="site-wide">{% include "_site_nav.html" %}</div>
+  <button class="icon-btn" type="button" data-tt aria-label="Switch between light and dark"><svg class="tt-dark" aria-hidden="true"><use href="#i-sun"/></svg><svg class="tt-light" aria-hidden="true"><use href="#i-moon"/></svg></button>
   <details class="site-menu">
-    <summary aria-label="Menu"><span class="burger" aria-hidden="true"></span><span class="menu-word">Menu</span></summary>
+    <summary aria-label="Menu"><svg aria-hidden="true"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></summary>
     {% with in_menu = true %}{% include "_site_nav.html" %}{% endwith %}
   </details>
 </header>

@@ -169,3 +169,51 @@ def test_the_deep_reviews_order_the_top_n_and_the_top_k_are_the_picks(app, monke
     rows = all_("SELECT g.*, t.project_name FROM ranking g JOIN teams t ON t.id = g.team_id WHERE g.event_id = ? ORDER BY g.ai_rank", (e["id"],))
     assert [r["project_name"] for r in rows] == ["MediQueue", "CampusCarbon", "FarmAssist"]
     assert [r["pick"] for r in rows] == [1, 0, 0] and all(r["deep"] for r in rows)
+
+
+def test_drag_and_drop_moves_save_as_json_for_judges_and_organizers(app, monkeypatch):
+    """Regression (30 Nov): with several ranked teams nobody could move one. The old popover sat under the next row (every row
+    was its own stacking context). The room is now a drag-and-drop list that saves each drop with fetch + the X-CSRF-Token header."""
+    from tests.test_judges import judged_event
+    c, token, org, slug, judge, jtoken = judged_event(app, monkeypatch)
+    e = one("SELECT * FROM events WHERE slug = ?", (slug,))
+    d = DB()
+    start = [r["team"]["id"] for r in ranking.order(d, e)]
+    d.close()
+    assert len(start) >= 3
+
+    room = judge.get(f"/judge/{slug}").get_data(as_text=True)
+    assert f'data-move-url="/judge/{slug}/move"' in room and "jr-move" not in room and "Move to place" not in room
+    assert room.count('class="rk-grip"') == len(start)                   # a drag handle on every team
+    assert "Changes the shared order that every judge and organizer sees" in room
+
+    # a judge drags the last team to the top: no csrf form field, only the header, JSON back
+    r = judge.post(f"/judge/{slug}/move", data={"team_id": start[-1], "to": "1"},
+                   headers={"X-CSRF-Token": jtoken, "Accept": "application/json"})
+    assert r.status_code == 200 and r.is_json
+    body = r.get_json()
+    assert body["ok"] and body["from"] == len(start) and body["to"] == 1 and body["moved"]
+    assert [o["id"] for o in body["order"]] == [start[-1]] + start[:-1]
+    assert body["order"][0]["ai_rank"] == len(start)                       # Arbiter's place stays known: "Arbiter #3 → #1"
+    assert body["moves"][0]["who"] == "Ritika Kapoor" and body["moves"][0]["role"] == "judge"
+    d = DB()
+    assert [r["team"]["id"] for r in ranking.order(d, e)] == [o["id"] for o in body["order"]]   # saved for everyone
+    d.close()
+
+    # undo = another move back (the history stays honest), then the organizer moves one from the results page
+    judge.post(f"/judge/{slug}/move", data={"team_id": start[-1], "to": str(len(start))}, headers={"X-CSRF-Token": jtoken})
+    r = c.post(f"/org/{org['slug']}/e/{slug}/move", data={"team_id": start[1], "to": "1"}, headers={"X-CSRF-Token": token})
+    assert r.is_json and r.get_json()["order"][0]["id"] == start[1]
+    assert [m["role"] for m in all_("SELECT role FROM rank_moves WHERE event_id = ? ORDER BY created_at", (e["id"],))] == \
+        ["judge", "judge", "organizer"]
+    results = c.get(f"/org/{org['slug']}/e/{slug}/results").get_data(as_text=True)
+    assert f'data-move-url="/org/{org["slug"]}/e/{slug}/move"' in results
+
+    # a wrong token is refused; reset goes back to Arbiter's order
+    assert judge.post(f"/judge/{slug}/move", data={"team_id": start[0], "to": "2"}, headers={"X-CSRF-Token": "nope"}).status_code in (400, 403)
+    r = judge.post(f"/judge/{slug}/move", data={"do": "reset"}, headers={"X-CSRF-Token": jtoken})
+    assert r.get_json()["reset"] and [o["id"] for o in r.get_json()["order"]] == start
+
+    c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish"})
+    r = judge.post(f"/judge/{slug}/move", data={"team_id": start[0], "to": "2"}, headers={"X-CSRF-Token": jtoken})
+    assert r.status_code == 403 and r.get_json()["ok"] is False             # results are out: the order is locked

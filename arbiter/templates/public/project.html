@@ -3,7 +3,7 @@
 {% block subtitle %}{{ event.org_name }}{% endblock %}
 {% block nav %}<a href="/g/{{ event.slug }}">All projects</a>{% endblock %}
 {% block content %}
-<div class="hero" style="min-height:280px">
+<div class="hero">
   <div class="over">Built at {{ event.name }} · {{ event.org_name }} · {{ event.starts_at[:10] }}</div>
   <h1>{{ c.project_name or c.name }}</h1>
   {% if c.tagline %}<p class="accent" style="font-size:21px; color:var(--ink-2); margin:4px 0 0">{{ c.tagline }}</p>{% endif %}

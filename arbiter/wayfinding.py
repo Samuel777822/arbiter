@@ -18,6 +18,7 @@ PLACES = {
     "portal": ("arbiter", None, None, None),
     "landing": ("arbiter", None, None, None),
     "how_it_works": ("arbiter", None, None, None),
+    "design_page": ("arbiter", None, None, None),
     "pricing": ("arbiter", None, None, None),
     "about": ("arbiter", None, None, None),
     "contact": ("arbiter", None, None, None),

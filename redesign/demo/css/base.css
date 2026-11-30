@@ -1,0 +1,20 @@
+/* Arbiter design system · 2. Base — elements, type defaults, focus, reduced motion, reveal animation. */
+/* ═════════ BASE ═════════ */
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:400 14px/1.55 var(--sans); background:var(--bg); color:var(--fg); -webkit-font-smoothing:antialiased; overflow-x:hidden}
+body::after{content:""; position:fixed; inset:0; pointer-events:none; z-index:100; background-image:var(--grain); opacity:.035; mix-blend-mode:overlay}
+h1,h2,h3{margin:0; font-weight:600; letter-spacing:-.03em; line-height:1.05}
+p{margin:0} a{color:inherit; text-decoration:none} button{font:inherit; color:inherit}
+:focus-visible{outline:2px solid var(--a); outline-offset:3px; border-radius:8px}
+.serif{font-family:var(--serif); font-weight:400; font-style:italic; letter-spacing:-.01em}
+.mono{font-family:var(--mono)}
+.lbl{font:500 11px/1 var(--mono); letter-spacing:.12em; text-transform:uppercase; color:var(--fg-3)}
+.lbl b{color:var(--a); font-weight:500}
+.muted{color:var(--fg-2)} .faint{color:var(--fg-3)}
+.dim{color:var(--fg-3)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important; transition:none!important}}
+
+/* reveal: staggered rise */
+.rv{animation:rise .8s var(--ease) both; animation-delay:calc(var(--d, 0) * 70ms)}
+@keyframes rise{from{opacity:0; transform:translateY(18px); filter:blur(6px)}}

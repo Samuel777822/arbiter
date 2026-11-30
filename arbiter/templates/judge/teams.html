@@ -1,24 +1,37 @@
 {% extends "base.html" %}
+{% from "judge/_parts.html" import arc %}
+{% block look %}new{% endblock %}
 {% block title %}{{ title }} · {{ event.name }}{% endblock %}
-{% block subtitle %}the judging room{% endblock %}
 {% block nav %}{% include "judge/_nav.html" %}{% endblock %}
+{% block crumbs %}<a href="/judge/{{ event.slug }}">{{ event.name }}</a><span aria-hidden="true">/</span><b>{{ 'Flags' if flags_only else 'All teams' }}</b>{% endblock %}
+{% block find_label %}Find a team…{% endblock %}
 {% block content %}
-<div class="hero" style="min-height:0">
-  <div class="over">{{ event.name }}</div>
-  <h1>{{ title }}</h1>
-  <p class="lede">{% if flags_only %}Teams where Arbiter noticed something worth knowing: code written before the event, claims it couldn't
-    find, a site that didn't load, keys committed by mistake. Facts, not accusations.{% else %}Every team, best score first. Each has its own report.{% endif %}</p>
+<div class="page-hero">
+  <div class="lbl"><b>§ {{ '04' if flags_only else '03' }}</b> &nbsp;{{ event.name }}</div>
+  {% if flags_only %}<h1>{{ title }}. <span class="serif">Facts, not accusations.</span></h1>
+  <p>Teams where Arbiter noticed something worth knowing: code written before the event, claims it couldn't find, a site that didn't load,
+    keys committed by mistake. Ask the team; they may have a good answer.</p>
+  {% else %}<h1>{{ title }}, <span class="serif">best score first.</span></h1>
+  <p>Every team, each with its own report. Search by team or project, or press <span class="kbd">⌘K</span> from anywhere.</p>{% endif %}
 </div>
 {% if not flags_only %}
-<form method="get" style="margin-bottom:18px; max-width:420px"><input type="text" name="q" value="{{ q }}" placeholder="Search by team or project" aria-label="Search"></form>
+<form method="get" class="tl-search" role="search"><input type="search" name="q" value="{{ q }}" placeholder="Search by team or project" aria-label="Search by team or project">
+  <button class="btn quiet" type="submit">Search</button></form>
 {% endif %}
 {% if rows %}
-<ul class="list">{% for t in rows %}
-  <li><a class="row" href="/judge/{{ event.slug }}/t/{{ t.slug }}"><span><b>{{ t.project_name or t.name }}</b>{% if not t.same_name %} <span class="meta">· {{ t.name }}</span>{% endif %}<br>
-    <span class="meta">{% if flags_only %}{% for f in t.flags %}<b>{{ t.flag_labels[loop.index0] if loop.index0 < t.flag_labels|length else '' }}</b>{{ ': ' if loop.index0 < t.flag_labels|length }}{{ f.detail }}{{ ' · ' if not loop.last }}{% endfor %}{% else %}{{ t.summary }}{% endif %}</span></span>
-    <span class="score"><b>{{ t.score if t.score is not none else '—' }}</b><small class="{{ 'done' if t.id in scored }}">{{ 'Scored' if t.id in scored else ('Deep review' if t.kind == 'deep' else '') }}</small></span></a></li>
-{% endfor %}</ul>
+<ol class="tlist">{% for t in rows %}{% set done = t.id in scored %}
+  <li class="spot"><a href="/judge/{{ event.slug }}/t/{{ t.slug }}">
+    <span><b>{{ t.project_name or t.name }}</b>{% if not t.same_name %} <span class="faint small">· {{ t.name }}</span>{% endif %}
+      <span class="meta" style="display:block">{% if flags_only %}{% for f in t.flags %}<b>{{ t.flag_labels[loop.index0] if loop.index0 < t.flag_labels | length else '' }}</b>{{ ': ' if loop.index0 < t.flag_labels | length }}{{ f.detail }}{{ ' · ' if not loop.last }}{% endfor %}
+      {% else %}{{ t.summary }}{% endif %}</span>
+      {% if not flags_only and t.flag_labels %}<span class="rk-tags">{% for w in t.flag_labels[:2] %}<span class="chip bad"><i></i>{{ w }}</span>{% endfor %}</span>{% endif %}</span>
+    {{ arc(t.score) }}
+    <span class="rk-st{{ ' done' if done }}"><i></i>{{ '✓ Scored' if done else ('Deep review' if t.kind == 'deep' else 'To score') }}</span>
+  </a></li>
+{% endfor %}</ol>
+{% set pal = [] %}{% for t in rows %}{% set _ = pal.append({'label': t.project_name or t.name, 'href': '/judge/' ~ event.slug ~ '/t/' ~ t.slug, 'hint': t.name}) %}{% endfor %}
+<script type="application/json" id="pal-data">{{ pal | tojson }}</script>
 {% else %}
-<div class="panel empty"><h3>{{ 'No flags' if flags_only else 'No teams yet' }}</h3></div>
+<div class="panel empty"><h3>{% if flags_only %}No flags. Nothing to look at twice.{% elif q %}No team matches “{{ q }}”{% else %}No teams yet{% endif %}</h3></div>
 {% endif %}
 {% endblock %}

@@ -1,0 +1,54 @@
+/* Arbiter design system · 6. Responsive — tablet and phone (390px). */
+/* ═════════ PHONE ═════════ */
+.pnav{display:none}
+@media (max-width:1100px){
+  .room-grid, .tp{grid-template-columns:minmax(0,1fr)}
+  .aside, .score{position:static}
+  .hero, .th{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:760px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .rail, .top{display:none}
+  .pnav{display:flex; position:sticky; top:0; z-index:30; align-items:center; gap:10px; height:56px; padding:0 14px; background:color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter:blur(14px); border-bottom:1px solid var(--line)}
+  .pnav svg.lg{width:30px; height:30px}
+  .pnav b{font-weight:600; letter-spacing:-.02em; font-size:16px}
+  .pnav .r{margin-left:auto; display:flex; gap:6px}
+  .pnav .r button{width:40px; height:40px; border-radius:12px; border:1px solid var(--line-2); background:var(--panel); display:grid; place-items:center}
+  .pnav .r svg{width:18px; height:18px}
+  .page{padding:14px 12px 140px}
+  .hero, .th, .cover{padding:32px 22px 26px; min-height:0; gap:26px}
+  .hero h1{font-size:clamp(32px, 10.5vw, 44px)}
+  .upnext .nm{font-size:34px}
+  .row, .row.feat{grid-template-columns:22px 34px minmax(0,1fr) auto; gap:8px; padding:14px 10px 14px 2px}
+  .row.feat .num{font-size:52px}
+  .row .num{font-size:16px}
+  .row.feat .tm .n b{font-size:19px}
+  .row .st{display:none}
+  .row .ra{display:none}
+  .row{cursor:default}
+  .grip{opacity:1; width:20px; height:52px; border:1px solid var(--line-2); background:var(--panel-2); touch-action:none}
+  .gtip, .sechead .keys{display:none}
+  .coach{grid-template-columns:auto minmax(0,1fr)} .coach .btn{grid-column:1 / -1; justify-self:start}
+  .arc, .row.feat .arc{width:46px; height:46px} .row.feat .arc b{font-size:14px}
+  .tm .l{white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical}
+  .th h1{font-size:60px}
+  .gauge{margin:0 auto}
+  .vgrid, .marks, .pal, .types, .comps, .two{grid-template-columns:minmax(0,1fr)}
+  .prose, .two, .qs{padding-left:4px}
+  .sec summary{grid-template-columns:40px 1fr auto}
+  .dots button{height:38px}
+  .sechead{margin-top:44px}
+  .specimen{font-size:64px}
+  .demobar{left:8px; right:8px; transform:none; overflow-x:auto; justify-content:space-between}
+  .demobar .hide-sm{display:none}
+  .demobar button{padding:0 10px}
+}
+
+@media (max-width:1100px){
+  .aband{grid-template-columns:repeat(2, minmax(0,1fr))}
+  .fcmp{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:760px){
+  .aband{grid-template-columns:minmax(0,1fr)}
+  .fspec{font-size:64px}
+}
