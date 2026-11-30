@@ -14,9 +14,9 @@
 {% endfor %}
 {% endblock %}
 {% block content %}
-<div class="hero" style="min-height:0; padding:24px 0 18px">
+<div class="hero">
   <div class="over">{{ event.name }}{% if section != 'overview' %} · step {{ ev.SECTION_KEYS.index(section) + 1 }} of {{ sections|length }}{% endif %}</div>
-  <h1 style="font-size:44px">{% block heading %}{% endblock %}</h1>
+  <h1>{% block heading %}{% endblock %}{% if section != 'overview' %} <span class="serif">step {{ ev.SECTION_KEYS.index(section) + 1 }} of {{ sections | length }}.</span>{% else %} <span class="serif">ten short steps.</span>{% endif %}</h1>
   <p class="lede">{% block lede %}{% endblock %}</p>
 </div>
 {% if locked and section != 'judges' %}<div class="flash">This hackathon has started, so its setup is shown but can no longer change.</div>{% endif %}

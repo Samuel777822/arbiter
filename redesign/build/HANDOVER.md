@@ -69,6 +69,8 @@ Nothing is committed. Ask the boss before any commit/push/prod.
    script, not in the repo). Notes: b3 is weak at 16–20 px (a big-size-only mark); b1/b2 hold at 16 px. Not wired into base.html yet (step 3).
 
 8. **Scope change (boss, 30 Nov): "every single thing redesigned" = all 65 pages, not only Phase 0 + 3.**
+8b. **Phase 8 done**: cards.py share card + certificate in v2 (stage_background, draw_mark, wordmark, Space Grotesk / Newsreader / Geist
+   Mono TTFs in cardkit/), mail.html_of → Brevo htmlContent (branded, escaped), old wine assets removed.
 9. **Step 2 done**: `arbiter/railnav.py` + Jinja filter `railnav` (icon by href pattern, `class="on"` → aria-current, `<small>` → badge,
    "3. Rounds" → numbered chip, ↗ → external); `tests/test_railnav.py` (4 tests).
 10. **Step 3 done**: new `base.html` (theme script before paint, 1 preload, `arbiter.css?v=200`, legacy.css unless `{% block look %}new`,
@@ -107,11 +109,20 @@ Nothing is committed. Ask the boss before any commit/push/prod.
    look): black hole in a field of Crimson `.beams`, figures strip, steps, judging-room preview, who/fair, closing band (`.lp-*`).
 17. **Tests: 167 passed** (old design assertions rewritten to the new identity: rail, mark B, sprite wordmark, Space Grotesk +
    Newsreader, Crimson, no !important rules, no Google Fonts).
+18. **Proof + push round (boss, 30 Nov)**: `redesign/build/proof.py` re-shoots all 65 pages of `redesign/current/pages.json`
+   (before | dark | light | phone) into `redesign/after/` (index.html + sheet-<role>.png; gitignored). Merged origin/main (Pranav's
+   AgentDaemon support widget + analytics beacon: kept in base.html + portal.html, CSP + `support_api_base` context).
+   Hand polish: two-tone serif headline on 34 pages + setup ("step N of 10"), how-it-works steps, FAQ, gallery cards, project pitch,
+   founders blocks (`.block-title`, stat row, org cards), black hole tilted (`--tilt:-14deg`), aurora everywhere (`html::after`
+   bottom glow + scroll-driven hue turn). Port script: ink-filled blocks → accent with white text (`inkvar`), dead-CSS drop by usage
+   (legacy.css 78 KB). Boss records the demo video himself. Generated images (share card, certificate) still old look = Phase 8.
 **Still to do**: /design page (typeface + mark pick), hand-polish login/welcome/choose/organize, participant pages, gallery/
 project/leaderboard/progress, organizer pages + setup, founders; sweep all 65 pages (both themes, 1440 + 390); perf numbers;
 fix ranking.order() N+1; ask the boss to pick typeface + mark.
 
 ## Decisions (boss)
+- **Mark: B1, the refined line (boss, 30 Nov, final).** Used everywhere (rail, header, footer, cards via cards.draw_mark). The favicon
+  stays the B2 Crimson tile (reads best at 16 px). Typeface: **Beam** (boss, 30 Nov, final; CHOSEN = "beam" in tools/make_arbiter_font.py).
 - **Home page signature (boss, 30 Nov): "something extraordinarily cool… black holes like portal, very attractive".** CSS-only (no WebGL):
   event horizon, spinning Crimson/amber accretion disk (conic-gradient), lensed photon ring, particles spiralling in; "Enter Arbiter" goes through it.
   Do it on the home page after the judging room; show the boss before rolling out.

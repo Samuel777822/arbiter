@@ -48,6 +48,43 @@ def brevo_events(email: str, days: int = 7) -> dict:
     return {"events": events}
 
 
+def html_of(subject: str, body: str) -> str:
+    """The same email as HTML, in Arbiter's look (30 Nov redesign): a light card with a Crimson light bar, the wordmark, the text
+    as paragraphs and every link that stands on its own line as a button. Inline styles only, because mail apps drop <style>.
+    The plain text stays the real message; this is how it looks in mail apps that show HTML."""
+    import html as _h
+    import re as _re
+    paras = []
+    for block in _re.split(r"\n\s*\n", (body or "").strip()):
+        lines = [ln.rstrip() for ln in block.splitlines()]
+        if len(lines) == 1 and _re.fullmatch(r"https?://\S+", lines[0].strip()):
+            url = _h.escape(lines[0].strip(), quote=True)
+            paras.append(f'<p style="margin:22px 0"><a href="{url}" style="display:inline-block;background:#9b1b30;'
+                         f'background-image:linear-gradient(135deg,#ff2d4a,#e8513f);color:#ffffff;text-decoration:none;'
+                         f'font-weight:600;padding:12px 22px;border-radius:999px">Open in Arbiter &rarr;</a><br>'
+                         f'<span style="font-size:12px;color:#67626b;word-break:break-all">{url}</span></p>')
+            continue
+        text = "<br>".join(_h.escape(ln) for ln in lines)
+        text = _re.sub(r"(https?://[^\s<]+)", lambda m: f'<a href="{m.group(1)}" style="color:#9b1b30">{m.group(1)}</a>', text)
+        paras.append(f'<p style="margin:0 0 16px">{text}</p>')
+    return (
+        '<!doctype html><html><body style="margin:0;padding:0;background:#f3f0ea">'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f0ea;padding:28px 12px">'
+        '<tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+        'style="max-width:600px;background:#fffdf9;border-radius:18px;overflow:hidden;border:1px solid #e6dfd6">'
+        '<tr><td style="height:6px;background:#ff2d4a;background-image:linear-gradient(90deg,#5c0a1c,#ff2d4a,#ffb35c,#ff2d4a,#5c0a1c)"></td></tr>'
+        '<tr><td style="padding:26px 32px 6px;font-family:Arial,Helvetica,sans-serif">'
+        '<div style="font-size:20px;font-weight:700;letter-spacing:.06em;color:#141013">ARBITER '
+        '<span style="font-size:11px;font-weight:500;letter-spacing:.12em;color:#9b1b30">BY TECHGATES</span></div>'
+        f'<div style="margin-top:18px;font-size:22px;line-height:1.3;font-weight:700;color:#141013">{_h.escape(subject)}</div></td></tr>'
+        '<tr><td style="padding:14px 32px 8px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.65;color:#2a2530">'
+        + "".join(paras) +
+        '</td></tr><tr><td style="padding:18px 32px 26px;border-top:1px solid #efe8df;font-family:Arial,Helvetica,sans-serif;'
+        'font-size:12px;color:#67626b">Arbiter recommends; judges decide. &middot; '
+        f'<a href="{base_url()}" style="color:#9b1b30">arbiter.agentdaemon.xyz</a></td></tr>'
+        '</table></td></tr></table></body></html>')
+
+
 def send(db: DB, to: str, subject: str, body: str, *, kind: str = "", org_id: str = "", event_id: str = "") -> dict:
     row = db.insert("outbox", {"id": new_id(), "to_email": to.strip().lower(), "subject": subject[:200], "body": body[:20000],
                                "kind": kind, "org_id": org_id, "event_id": event_id, "status": "queued", "error": "",
@@ -60,7 +97,8 @@ def send(db: DB, to: str, subject: str, body: str, *, kind: str = "", org_id: st
         resp = httpx.post("https://api.brevo.com/v3/smtp/email", timeout=15,
                           headers={"api-key": key, "accept": "application/json", "content-type": "application/json"},
                           json={"sender": {"email": sender, "name": "Arbiter"}, "to": [{"email": row["to_email"]}],
-                                "subject": row["subject"], "textContent": row["body"]})
+                                "subject": row["subject"], "textContent": row["body"],
+                                "htmlContent": html_of(row["subject"], row["body"])})
         ok = resp.status_code in (200, 201, 202)
         ref = ""
         if ok:

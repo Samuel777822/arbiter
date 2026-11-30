@@ -1,4 +1,4 @@
-"""Images for students: the share card (with a QR code to the team's project page) and certificates (on the organizer's own
+"""Images for participants: the share card (with a QR code to the team's project page) and certificates (on the organizer's own
 template, or on Arbiter's), each with a code anyone can check at /c/<code>. Drawn with Pillow from fonts and marks in cardkit/."""
 from __future__ import annotations
 
@@ -12,11 +12,85 @@ from PIL import Image, ImageDraw, ImageFont
 KIT = Path(__file__).resolve().parent / "cardkit"
 ART = Path(__file__).resolve().parent / "static" / "art"
 CREAM, PAPER, INK, INK2, MUTED, WINE, BRASS = "#F6F0E6", "#FCF9F4", "#16181D", "#3B3F47", "#767B85", "#7A1E2C", "#B8913A"
+# 30 Nov redesign (v2): the dark stage with Crimson light. B1 beam, B2 core, B3 shadow; FG text on the stage.
+STAGE, FG, FG2, FG3, B1, B2, B3, ACC = "#070508", "#F4F1EC", "#C2BDC6", "#9A95A0", "#FF2D4A", "#FFB35C", "#5C0A1C", "#FF4D63"
+# the names the drawing code uses → the font files in cardkit/ (Space Grotesk, Newsreader italic, Geist Mono, Arbiter Display v2;
+# TechGates Display stays the TechGates brand's own)
+FONT_FILES = {"TextMedium": "SpaceGrotesk-Medium", "TextBold": "SpaceGrotesk-Bold", "ArbiterDisplay": "ArbiterDisplay-v2",
+              "Serif": "Newsreader-Italic", "Mono": "GeistMono-Medium", "TechGatesDisplay": "TechGatesDisplay"}
 
 
 @lru_cache(maxsize=64)
 def font(name: str, size: int) -> ImageFont.FreeTypeFont:
-    return ImageFont.truetype(str(KIT / f"{name}.ttf"), size)
+    return ImageFont.truetype(str(KIT / f"{FONT_FILES.get(name, name)}.ttf"), size)
+
+
+@lru_cache(maxsize=16)
+def draw_mark(height: int, colour: str = FG) -> Image.Image:
+    """Mark B, the balance A (the B1 drawing in templates/_sprite.html), drawn at 6x and scaled down for smooth edges."""
+    k = 6 * height / 32
+    big = Image.new("RGBA", (round(32 * k), round(32 * k)), (0, 0, 0, 0))
+    d = ImageDraw.Draw(big)
+
+    def line(x1, y1, x2, y2, w):
+        w = max(1, round(w * k))
+        d.line((x1 * k, y1 * k, x2 * k, y2 * k), fill=colour, width=w)
+        for x, y in ((x1, y1), (x2, y2)):                         # round caps
+            d.ellipse((x * k - w / 2, y * k - w / 2, x * k + w / 2, y * k + w / 2), fill=colour)
+    r, w = 2.1 * k, 1.8 * k
+    d.ellipse((16 * k - r, 5 * k - r, 16 * k + r, 5 * k + r), outline=colour, width=max(1, round(w)))   # the pivot ring
+    line(15.2, 7, 9.4, 28, 2.3); line(16.8, 7, 22.6, 28, 2.3)       # the legs of the A
+    line(4, 14.2, 28, 14.2, 2.3)                                    # the beam
+    for cx in (4.6, 27.4):
+        line(cx, 14.2, cx - 2, 20, 1.1); line(cx, 14.2, cx + 2, 20, 1.1)   # the cords
+        d.pieslice(((cx - 3) * k, 17 * k, (cx + 3) * k, 23 * k), 0, 180, fill=colour)   # the pan
+    line(7.6, 28, 11.6, 28, 1.8); line(20.4, 28, 24.4, 28, 1.8)     # the feet
+    return big.resize((height, height), Image.LANCZOS)
+
+
+def wordmark(height: int, colour: str = FG) -> Image.Image:
+    """The word "Arbiter" in Arbiter Display (as static/art/arbiter-word.svg), tightly cropped."""
+    f = font("ArbiterDisplay", round(height * 1.45))
+    tmp = Image.new("RGBA", (round(f.getlength("Arbiter")) + 40, round(height * 2.6)), (0, 0, 0, 0))
+    ImageDraw.Draw(tmp).text((20, 10), "Arbiter", font=f, fill=colour)
+    return tmp.crop(tmp.getbbox() or (0, 0, 1, 1))
+
+
+def stage_background(W: int, H: int, beams_from: float = 0.45) -> Image.Image:
+    """The site's dark stage: near-black, drifting Crimson light beams on the right, a faint grid, darker where the words sit."""
+    from PIL import ImageChops, ImageFilter
+    base = Image.new("RGB", (W, H), STAGE)
+    L = round(max(W, H) * 1.9)
+    beams = Image.new("RGB", (L, L), (0, 0, 0))
+    bd = ImageDraw.Draw(beams)
+    stops = [(0, B3), (.3, B1), (.48, B2), (.56, B1), (.8, B3), (1, (0, 0, 0))]
+
+    def hexrgb(c):
+        return c if isinstance(c, tuple) else tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
+    for x, wdt, strength in ((.40, .018, .5), (.46, .035, .95), (.52, .02, .7), (.57, .045, 1), (.64, .022, .65), (.70, .04, .8), (.78, .02, .5), (.84, .03, .45)):
+        for yy in range(0, L, 4):                                   # each beam: a vertical gradient strip
+            t = yy / L
+            for (a, ca), (b, cb) in zip(stops, stops[1:]):
+                if a <= t <= b:
+                    m = (t - a) / (b - a)
+                    c = tuple(round((hexrgb(ca)[i] * (1 - m) + hexrgb(cb)[i] * m) * strength) for i in range(3))
+                    break
+            bd.rectangle((round(L * x), yy, round(L * (x + wdt)), yy + 4), fill=c)
+    beams = beams.filter(ImageFilter.GaussianBlur(round(L * .007))).rotate(-28, resample=Image.BICUBIC)
+    off = ((L - W) // 2 - round(W * (beams_from - .45)), (L - H) // 2)
+    beams = beams.crop((off[0], off[1], off[0] + W, off[1] + H))
+    base = ImageChops.screen(base, beams)
+    # darker on the left, where the words go
+    shade = Image.linear_gradient("L").rotate(90, expand=True).resize((W, H))
+    shade = Image.eval(shade, lambda v: round(255 * min(1, max(0, (v / 255 - .35) * 2.2))))
+    base = Image.composite(base, Image.new("RGB", (W, H), STAGE), shade)
+    grid = Image.new("RGB", (W, H), (0, 0, 0))                     # a faint grid, only where the stage is dark (lighten blend)
+    g = ImageDraw.Draw(grid)
+    for gx in range(0, W, 64):
+        g.line((gx, 0, gx, H), fill=(20, 16, 20))
+    for gy in range(0, H, 64):
+        g.line((0, gy, W, gy), fill=(20, 16, 20))
+    return ImageChops.lighter(base, grid)
 
 
 @lru_cache(maxsize=8)
@@ -83,16 +157,6 @@ def rounded(draw, box, radius, fill, outline=None, width=1):
     draw.rounded_rectangle(box, radius=radius, fill=fill, outline=outline, width=width)
 
 
-def waves_background(w: int, h: int) -> Image.Image:
-    bg = Image.new("RGB", (w, h), CREAM)
-    waves = _image(str(ART / "paper-waves.webp"))
-    scale = max(w / waves.width, h * 0.62 / waves.height)
-    sw, sh = round(waves.width * scale), round(waves.height * scale)
-    wv = waves.resize((sw, sh), Image.LANCZOS)
-    bg.paste(wv.convert("RGB"), ((w - sw) // 2, h - sh))
-    return bg
-
-
 def png(im: Image.Image) -> bytes:
     buf = io.BytesIO()
     im.convert("RGB").save(buf, "PNG", optimize=True)
@@ -107,64 +171,67 @@ def pdf(im: Image.Image) -> bytes:
 
 # ---------------------------------------------------------------- the share card (1080 × 1350, for WhatsApp, Instagram, LinkedIn)
 def share_card(*, event_name: str, project: str, tagline: str, team: str, members: list[str], url: str, award: str = "") -> bytes:
+    """The share card (1080 × 1350) in the site's look: the dark stage with Crimson light, mark B and the Arbiter wordmark."""
     W, H, M = 1080, 1350, 84
-    im = waves_background(W, H)
+    im = stage_background(W, H)
     d = ImageDraw.Draw(im)
-    # header: the emblem, ARBITER, by TECH GATES
-    em = mark("emblem.webp", 112)
-    im.paste(em, (M - 10, 64), em)
-    aw = mark("arbiter-word.png", 46)
-    im.paste(aw, (M + em.width + 6, 88), aw)
-    by = font("TechGatesDisplay", 20)
-    d.text((M + em.width + 8, 146), "BY", font=by, fill=MUTED)
-    tg = mark("techgates-word.png", 19)
-    im.paste(tg, (M + em.width + 44, 146), tg)
+    # header: mark B, Arbiter, by TechGates (the TechGates word in white, as on the dark site)
+    mk = draw_mark(84)
+    im.paste(mk, (M - 6, 70), mk)
+    aw = wordmark(40)
+    im.paste(aw, (M + 98, 84), aw)
+    d.text((M + 100, 138), "BY", font=font("TechGatesDisplay", 18), fill=FG3)
+    tg = _tint(mark("techgates-word.png", 17), FG, 1.6)
+    im.paste(tg, (M + 134, 139), tg)
     # what was built, and where
-    y = 290
-    label = font("TechGatesDisplay", 28)
-    d.text((M, y), ("BUILT AT " + event_name).upper()[:60], font=label, fill=WINE)
-    d.line((M, y + 50, M + 120, y + 50), fill=BRASS, width=3)
-    y += 84
-    f, lines = fit(d, project or team, "ArbiterDisplay", 112, 64, W - 2 * M, 3)
+    y = 300
+    label = font("Mono", 24)
+    d.text((M, y), "§  BUILT AT " + (event_name or "").upper()[:46], font=label, fill=ACC)
+    y += 62
+    f, lines = fit(d, project or team, "TextBold", 116, 62, W - 2 * M, 3)
     for line in lines:
-        d.text((M, y), line, font=f, fill=INK)
-        y += round(f.size * 1.08)
-    y += 34
+        d.text((M, y), line, font=f, fill=FG)
+        y += round(f.size * 1.02)
+    y += 26
     if tagline:
-        tf = font("TextMedium", 38)
-        for line in wrap(d, tagline, tf, W - 2 * M, 3):
-            d.text((M, y), line, font=tf, fill=INK2)
-            y += 54
-    y += 22
-    who = font("TextBold", 32)
-    d.text((M, y), team_label(team), font=who, fill=INK)
+        tf = font("Serif", 42)
+        for line in wrap(d, tagline, tf, W - 2 * M - 40, 3):
+            d.text((M, y), line, font=tf, fill="#DDD7E0")
+            y += 56
+    y += 26
+    d.text((M, y), team_label(team), font=font("TextBold", 32), fill=FG)
     y += 48
     if members:
-        mf = font("TextMedium", 28)
+        mf = font("TextMedium", 27)
         for line in wrap(d, " · ".join(members), mf, W - 2 * M, 2):
-            d.text((M, y), line, font=mf, fill=MUTED)
-            y += 40
-    if award:
-        af = font("TechGatesDisplay", 30)
-        tw = d.textlength(award.upper(), font=af)
-        rounded(d, (M, y + 22, M + tw + 56, y + 84), 31, WINE)
-        d.text((M + 28, y + 36), award.upper(), font=af, fill="#FBF3EF")
-    # the QR panel
-    py = H - 320
-    rounded(d, (M - 20, py, W - M + 20, H - 70), 28, PAPER, outline="#E2D2C4", width=2)
-    q = qr_image(url, 196)
-    im.paste(q, (M + 8, py + 27))
-    d.text((M + 236, py + 52), "Scan to see the project", font=font("TextBold", 36), fill=INK)
-    uf = font("TextMedium", 24)
-    ty = py + 104
+            d.text((M, y), line, font=mf, fill=FG3)
+            y += 38
+    if award:                                                   # the award on a lit pill
+        af = font("TextBold", 30)
+        text = award.upper()
+        tw = d.textlength(text, font=af) + 22
+        pill = Image.linear_gradient("L").rotate(90, expand=True).resize((round(tw + 64), 64))
+        lit = Image.composite(Image.new("RGB", pill.size, B2), Image.new("RGB", pill.size, B1), pill)
+        maskp = Image.new("L", pill.size, 0); ImageDraw.Draw(maskp).rounded_rectangle((0, 0, pill.width - 1, 63), radius=32, fill=255)
+        im.paste(lit, (M, y + 22), maskp)
+        d.ellipse((M + 28, y + 48, M + 40, y + 60), fill="#FFFFFF")      # a lit dot, like the site's chips
+        d.text((M + 54, y + 36), text, font=af, fill="#FFFFFF")
+    # the QR panel, light so every phone camera reads it
+    py = H - 300
+    rounded(d, (M - 20, py, W - M + 20, H - 64), 28, FG, outline=None)
+    q = qr_image(url, 186, dark=STAGE, light=FG)
+    im.paste(q, (M + 6, py + 25))
+    d.text((M + 226, py + 44), "Scan to see the project", font=font("TextBold", 36), fill=STAGE)
+    uf = font("Mono", 22)
+    ty = py + 100
     short = url.replace("https://", "").replace("http://", "")
     host, _, path = short.partition("/")
     for line in (host, "/" + path):                       # the link on two lines: the site, then the page
-        while d.textlength(line, font=uf) > W - 2 * M - 250:
+        while d.textlength(line, font=uf) > W - 2 * M - 240:
             line = line[:-2] + "…"
-        d.text((M + 236, ty), line, font=uf, fill=MUTED)
-        ty += 34
-    d.text((M + 236, py + 186), "Made with Arbiter", font=font("TechGatesDisplay", 22), fill=WINE)
+        d.text((M + 226, ty), line, font=uf, fill="#4F4A54")
+        ty += 32
+    d.text((M + 226, py + 176), "Made with Arbiter", font=font("Serif", 30), fill="#9B1B30")
     return png(im)
 
 
@@ -267,43 +334,18 @@ def _tint(im: Image.Image, colour: str, strength: float = 1.0) -> Image.Image:
     return out
 
 
-def _wine_background(W: int, H: int) -> Image.Image:
-    """Wine red with a soft light from the top right, and the Arbiter emblem in gold on the right."""
-    base = Image.new("RGB", (W, H), "#4A111A")
-    glow = Image.radial_gradient("L").resize((round(W * 1.5), round(H * 1.7)))
-    glow = Image.eval(glow, lambda v: 255 - v)
-    light = Image.new("RGB", glow.size, "#93303F")
-    canvas = Image.new("RGB", glow.size, "#4A111A")
-    canvas = Image.composite(light, canvas, glow)
-    base.paste(canvas.crop((round(W * 0.15), round(H * 0.45), round(W * 0.15) + W, round(H * 0.45) + H)))
-    em = _image(str(ART / "emblem.webp"))
-    h = round(H * 0.66)
-    em = em.resize((round(em.width * h / em.height), h), Image.LANCZOS)
-    em = _tint(em, "#D9B56A", 0.62)
-    base.paste(em, (round(W * 0.75 - em.width / 2), round((H - h) / 2) - 20), em)
-    return base
-
-
-def _emblem_background(W: int, H: int) -> Image.Image:
-    """Ivory paper with the Arbiter emblem standing on the right; the left stays calm for the words."""
-    paper = Image.new("RGB", (W, H), CREAM)
-    em = _image(str(ART / "emblem.webp"))
-    h = round(H * 0.66)
-    em = em.resize((round(em.width * h / em.height), h), Image.LANCZOS)
-    alpha = em.getchannel("A").point(lambda v: round(v * 0.82))
-    em.putalpha(alpha)
-    paper.paste(em, (round(W * 0.75 - em.width / 2), round((H - h) / 2) - 20), em)
-    return paper
-
-
 def _default_certificate(*, name, team, project, event_name, org_name, date_text, award, code, verify_url, complimentary=False) -> Image.Image:
     """Arbiter's certificate, laid out the way formal certificates are: issuer, title, "this is to certify that", the name
     (the largest thing on the page), what they did, the award, then signatures, date and a verifiable ID with a QR code.
     The words sit in a left column with generous margins; the Arbiter emblem stands on the right."""
     W, H = 2000, 1414
-    # on wine: cream words, gold for the title, the frame and the ribbon
-    INK, INK2, MUTED, WINE, BRASS, PAPER, TAILS = "#FBF3EA", "#EADBCB", "#CDB7A4", "#C9A043", "#C9A043", "#3A0E15", "#8C6A1E"
-    im = _wine_background(W, H)
+    # 30 Nov v2: on the dark stage with Crimson light; light words, amber for the title, Crimson for the frame and ribbon
+    INK, INK2, MUTED, WINE, BRASS, PAPER, TAILS = FG, FG2, FG3, B2, ACC, "#FFFFFF", B3
+    im = stage_background(W, H, beams_from=.62)
+    big = draw_mark(560, FG)                                     # mark B standing in the light on the right
+    glow = big.copy().filter(__import__("PIL.ImageFilter", fromlist=["GaussianBlur"]).GaussianBlur(26))
+    im.paste(Image.new("RGB", glow.size, B2), (round(W * .76 - 280), round(H / 2 - 300)), glow)
+    im.paste(big, (round(W * .76 - 280), round(H / 2 - 300)), big)
     d = ImageDraw.Draw(im)
     # frame: a gold outer rule, a fine gold inner rule, brackets in the corners
     d.rectangle((40, 40, W - 40, H - 40), outline=WINE, width=6)
@@ -327,11 +369,11 @@ def _default_certificate(*, name, team, project, event_name, org_name, date_text
     y += lf.size + 34
     # the title
     if complimentary:
-        _centered(d, cx, y, "Congratulations", font("ArbiterDisplay", 104), WINE)
+        _centered(d, cx, y, "Congratulations", font("Serif", 112), WINE)
         y += 138
         _tracked(d, cx, y, "CERTIFICATE OF PARTICIPATION", font("TechGatesDisplay", 34), INK, 8)
     else:
-        _centered(d, cx, y, "Certificate", font("ArbiterDisplay", 112), WINE)
+        _centered(d, cx, y, "Certificate", font("Serif", 124), WINE)
         y += 146
         _tracked(d, cx, y, "OF ACHIEVEMENT" if award else "OF PARTICIPATION", font("TechGatesDisplay", 38), INK, 10)
     y += 62
@@ -397,7 +439,7 @@ def _default_certificate(*, name, team, project, event_name, org_name, date_text
         box = (cx - bw / 2, y, cx + bw / 2, y + bh)
         d.polygon([(box[0] - 26, y), (box[0], y + bh / 2), (box[0] - 26, y + bh)], fill=TAILS)   # ribbon tails
         d.polygon([(box[2] + 26, y), (box[2], y + bh / 2), (box[2] + 26, y + bh)], fill=TAILS)
-        d.rectangle(box, fill=WINE)
+        d.rectangle(box, fill=B1)                              # the ribbon: Crimson, white words
         d.line((box[0] + 10, y + 8, box[2] - 10, y + 8), fill=PAPER, width=1)
         d.line((box[0] + 10, y + bh - 8, box[2] - 10, y + bh - 8), fill=PAPER, width=1)
         _tracked(d, cx, y + (bh - af.size) / 2 - 4, text, af, PAPER, 6)
@@ -427,18 +469,21 @@ def _default_certificate(*, name, team, project, event_name, org_name, date_text
     _centered(d, right_x, sy, date_text, sf, INK)
     d.line((right_x - 170, sy + 50, right_x + 170, sy + 50), fill=INK2, width=2)
     _tracked(d, right_x, sy + 64, "DATE OF ISSUE", cap, MUTED, 4)
-    seal = _tint(mark("../static/art/seal.webp", 176), "#D9B56A", 1.5)
-    im.paste(seal, (round(cx - seal.width / 2), sy - 66), seal)
+    seal = draw_mark(120, B2)                                    # the seal: mark B in a lit ring
+    ring = Image.new("RGBA", (176, 176), (0, 0, 0, 0))
+    ImageDraw.Draw(ring).ellipse((4, 4, 171, 171), outline=B2, width=4)
+    ring.paste(seal, (28, 26), seal)
+    im.paste(ring, (round(cx - 88), sy - 66), ring)
 
     # the footer: verification on the left, the makers on the right
-    q = qr_image(verify_url, 96, light=CREAM)
+    q = qr_image(verify_url, 96, dark=STAGE, light=FG)
     fy = H - 172
     im.paste(q, (L - 20, fy))
     small, smallb = font("TextMedium", 22), font("TextBold", 24)
     d.text((L + 104, fy + 14), "Certificate ID", font=small, fill=MUTED)
     d.text((L + 104, fy + 42), code, font=smallb, fill=INK)
     d.text((L + 104, fy + 74), "Scan or visit " + verify_url.split("://")[-1], font=small, fill=MUTED)
-    aw = _tint(mark("arbiter-word.png", 30), INK, 1.6)
+    aw = wordmark(30, INK)
     tg = _tint(mark("techgates-word.png", 22), INK, 1.6)
     bx = W - 150 - (aw.width + 56 + tg.width)
     by = H - 150

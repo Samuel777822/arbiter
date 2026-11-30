@@ -5,7 +5,7 @@
 {% block content %}
 <div class="hero" style="min-height:0">
   <div class="over">{{ team.name }} · {{ event.name }}</div>
-  <h1>Results</h1>
+  <h1>Results, <span class="serif">and your feedback.</span></h1>
   {% if not after %}
   <p class="lede">{% if event.status == 'judging' %}The hackathon has ended and judging is under way. Arbiter is reading every project, then the
     judges decide. Your results, feedback and certificates appear here once the organizers publish them.{% else %}The results, your feedback

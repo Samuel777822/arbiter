@@ -6,7 +6,7 @@
 {% block content %}
 <div class="hero" style="min-height:0">
   <div class="over">{{ event.org_name }} · {{ event.name }}</div>
-  <h1>Leaderboard</h1>
+  <h1>Leaderboard, <span class="serif">decided by the judges.</span></h1>
   {% if after %}<p class="lede">The final results, decided by the judges.</p>
   {% elif event.status == 'judging' %}<p class="lede">The hackathon has ended and the judges are deciding. The leaderboard appears here only once the organizers publish their final decision.</p>
   {% else %}<p class="lede">The hackathon is on. The leaderboard appears only once the judges' final decision is published.</p>{% endif %}

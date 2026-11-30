@@ -6,7 +6,7 @@
 <div class="hero" style="min-height:0">
   <div class="over">{{ event.name }} · {{ {'draft':'Setting up','quote_requested':'Waiting for a price','quoted':'Price ready','ready':'Open for teams',
                                            'live':'Running','judging':'Judging','results':'Results out','closed':'Closed'}[event.status] }}</div>
-  <h1>Teams</h1>
+  <h1>Teams, <span class="serif">every one, live.</span></h1>
   <p class="lede">{{ rows|length }} teams. Join code <b style="font-family:var(--mono); color:var(--accent); letter-spacing:.12em">{{ event.join_code }}</b>{% if rows %} · <a href="#share">share it</a>{% endif %}
     {% if event.status == 'judging' and not ready %}<br>Arbiter is reading and testing: {{ progress.reviewed }} of {{ rows|length }} done{% if progress.failed %}, {{ progress.failed }} step{{ 's' if progress.failed > 1 }} needed a fallback{% endif %}.
     <a href="/progress/{{ event.slug }}">Watch it live</a>{% endif %}</p>

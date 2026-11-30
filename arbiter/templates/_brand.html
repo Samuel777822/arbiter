@@ -1,5 +1,6 @@
 {# Arbiter's mark and wordmark, used by the rail, the phone bar, the site header and the footer.
-   MARK picks the mark drawing from _sprite.html (m-b1 refined line · m-b2 lit tile · m-b3 lit beam); the boss picks on /design. #}
+   MARK = the mark drawing from _sprite.html. Chosen by the boss on 30 Nov 2026: B1, the refined line (m-b2 lit tile stays the
+   favicon, art/mark.svg; m-b3 is kept only as a draft on /design). #}
 {% set MARK = "m-b1" %}
 {% macro mark(cls="", label="") -%}
 <svg class="mark {{ cls }}" viewBox="0 0 32 32"{% if label %} role="img" aria-label="{{ label }}"{% else %} aria-hidden="true"{% endif %}><use href="#{{ MARK }}"/></svg>

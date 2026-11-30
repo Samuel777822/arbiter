@@ -6,10 +6,10 @@
 {% block content %}
 <div class="hero">
   <div class="over">{{ event.org_name }}</div>
-  <h1>{{ event.name }}</h1>
+  <h1>{{ event.name }}<br> <span class="serif">what was built.</span></h1>
   <p class="lede">{{ cards|length }} projects built {{ event.starts_at[:10] }}{% if event.tagline %} · {{ event.tagline }}{% endif %}</p>
 </div>
-<div class="rule" aria-hidden="true"><svg><use href="#diamond"/></svg></div>
+
 <div class="gallery">
   {% for c in cards %}
   <a class="gcard" href="/p/{{ event.slug }}/{{ c.slug }}">

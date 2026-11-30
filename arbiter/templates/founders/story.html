@@ -5,7 +5,7 @@
 {% block content %}
 <div class="hero" style="min-height:0">
   <div class="over">Writer trial · {{ event.name }}</div>
-  <h1>{{ team.project_name or team.name }}</h1>
+  <h1>{{ team.project_name or team.name }}<br> <span class="serif">written three ways.</span></h1>
   <p class="lede">The same findings, written for judges by different models. Read each, then choose the writer for every team.</p>
   <div class="writer-tabs">{% for k, m in models.items() %}{% set got = versions[k] %}
     <form method="post" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="model" value="{{ k }}">

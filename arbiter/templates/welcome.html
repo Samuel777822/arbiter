@@ -4,7 +4,7 @@
 {% block content %}
 <div class="hero">
   <div class="over">Welcome to Arbiter</div>
-  <h1>Hello{% if me.name %}, {{ me.name.split(' ')[0] }}{% endif %}.</h1>
+  <h1>Hello{% if me.name %}, {{ me.name.split(' ')[0] }}{% endif %}. <span class="serif">What brings you here?</span></h1>
   <p class="lede">You are signed in as <b>{{ me.email }}</b>. What brings you here?</p>
 </div>
 <div class="who-for" style="align-items:start">

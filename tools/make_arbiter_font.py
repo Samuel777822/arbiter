@@ -26,7 +26,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 ROOT = Path(__file__).resolve().parent.parent
 FONTS = ROOT / "arbiter" / "static" / "fonts"
 ART = ROOT / "arbiter" / "static" / "art"
-CHOSEN = "beam"                      # the draft shipped as ArbiterDisplay.woff2 (the boss picks on /design)
+CHOSEN = "beam"                      # the draft shipped as ArbiterDisplay.woff2: Beam, chosen by the boss on 30 Nov 2026
 
 CAP, SC = 700, 540                   # cap height; small-cap height
 O = 10                               # overshoot of rounds past the baseline and cap height

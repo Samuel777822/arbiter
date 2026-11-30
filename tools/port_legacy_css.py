@@ -128,9 +128,15 @@ def classes_in(paths) -> set[str]:
 
 
 def judge_only() -> set[str]:
-    judge = classes_in(TEMPLATES.glob("judge/*.html"))
-    other = classes_in(p for p in TEMPLATES.rglob("*.html") if p.parent.name != "judge")
-    return judge - other
+    """Classes nothing uses any more: no template or script mentions the name (the judging room and other redesigned pages
+    were rebuilt with new classes, so their old rules are dead). A name in any template text or script counts as used, so
+    classes added by scripts are kept."""
+    words = set()
+    for p in list(TEMPLATES.rglob("*.html")) + list((ROOT / "arbiter" / "static" / "js").glob("*.js")):
+        words |= set(re.findall(r"[A-Za-z][\w-]*", p.read_text(encoding="utf-8")))
+    old = subprocess.run(["git", "show", f"{SOURCE_COMMIT}:arbiter/static/arbiter.css"], cwd=ROOT, capture_output=True, text=True,
+                         encoding="utf-8", check=True).stdout
+    return set(re.findall(r"\.([A-Za-z][\w-]*)", old)) - words
 
 
 # ------------------------------------------------------------------------------------------------ colours
@@ -175,7 +181,9 @@ def bg_kind(decls: list[tuple[str, str]]) -> str | None:
             hexes = {norm(h) for h in HEX_RE.findall(v)}
             if hexes & (WINE | DEEP_WINE) or "var(--accent)" in v:
                 return "wine"
-            if hexes & INK or "var(--ink)" in v:
+            if "var(--ink)" in v:
+                return "inkvar"                              # an emphasis block filled with the ink colour: becomes the accent
+            if hexes & INK:
                 return "ink"
             if hexes & GOLD or "var(--gold)" in v or "var(--deco)" in v:
                 return "gold"
@@ -225,7 +233,7 @@ def map_hex(h: str, kind: str, bg: str) -> str:
     h = norm(h)
     if kind == "text":
         if h in WHITE:
-            return {"wine": "#fff", "gold": "#1c1013"}.get(bg, "var(--fg)")
+            return {"wine": "#fff", "inkvar": "#fff", "gold": "#1c1013"}.get(bg, "var(--fg)")
         if h in INK or h in DEEP_WINE:
             return "#1c1013" if bg == "gold" else "var(--fg)"
         if h in WINE:
@@ -308,7 +316,7 @@ def guess_hex(h: str, kind: str, bg: str) -> str:
     warm = sat > .25 and .04 <= hue < .17                           # cream, peach, gold, brown
     if kind == "text":
         if light > .8:
-            return "#fff" if bg in ("wine", "ink") else "var(--fg)"
+            return "#fff" if bg in ("wine", "ink", "inkvar") else "var(--fg)"
         if light < .25:
             return "var(--fg)"
         return "var(--a)" if reddish or warm else "var(--fg-2)"
@@ -370,6 +378,8 @@ def map_value(prop: str, value: str, bg: str, text_clip: bool = False) -> str:
         return HEX_RE.sub(lambda m: "var(--a)" if norm(m.group(0)) in WINE else m.group(0), value)
     value = RGBA_RE.sub(lambda m: map_rgba(m, kind, bg), value)
     value = HEX_RE.sub(lambda m: map_hex(m.group(0), kind, bg), value)
+    if kind == "bg":
+        value = value.replace("var(--ink)", "var(--a)")      # ink fills were dark emphasis (white text on them): the accent reads in both themes
     if kind == "bg" and "padding-box" in value:
         # a padding-box fill sits over a border-box gradient (the card edge): it must be opaque or the edge bleeds through
         value = value.replace("%, transparent)", "%, var(--panel))")

@@ -116,8 +116,9 @@ worker.py (10 threads) ──► engine.py job queue (jobs table, leases, dedupe
   (`localStorage arb-theme`, set in `<head>` before paint).
 - **Accent: Crimson** — beam `#ff2d4a`, core `#ffb35c`, shadow `#5c0a1c`; UI accent `#ff4d63` (dark) / `#9b1b30` (light).
 - **Type: pairing C = Space Grotesk (UI) + Newsreader italic (moments)**, Geist Mono for labels/numbers. Self-host as woff2 (CSP).
-- **Logo: mark B, "the balance A"** — an A whose crossbar is a balance beam with two pans (`#m-b` in the demo). Refine the drawing.
-- **Custom Arbiter typeface:** design Arbiter's own display lettering (at least the wordmark "Arbiter"/"ARBITER", ideally a
+- **Logo: mark B1, "the balance A", refined line** (final, 30 Nov): `#m-b1` in `templates/_sprite.html`, `MARK` in `_brand.html`,
+  `cards.draw_mark` for images; the favicon is the B2 Crimson tile (`static/art/mark.svg`).
+- **Custom Arbiter typeface: Beam** (final, 30 Nov; `tools/make_arbiter_font.py` CHOSEN = "beam"). Originally: design Arbiter's own display lettering (at least the wordmark "Arbiter"/"ARBITER", ideally a
   small display font for headlines/numerals), matching mark B and Space Grotesk; ship it as a self-hosted woff2 (replacing
   `ArbiterDisplay.woff2`). TechGates brand stays untouched.
 - **Ranking = drag-and-drop only. No ▲▼ arrow buttons.** Mouse: grab anywhere on a row (6 px threshold; a click on the name

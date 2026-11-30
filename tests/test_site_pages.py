@@ -140,3 +140,11 @@ def test_the_design_system_page_is_only_on_this_laptop(client):
         text = page.get_data(as_text=True)
         assert "AD beam" in text and "AD verdict" in text and "AD ledger" in text and "#m-b1" in text and "#m-b3" in text
     assert client.get("/design", base_url="http://arbiter.agentdaemon.xyz").status_code == 404
+
+
+def test_emails_have_a_branded_html_version_that_is_escaped():
+    """30 Nov (Phase 8): every email also goes out as HTML in Arbiter's look; the plain text stays the message."""
+    from arbiter import mail
+    h = mail.html_of("Your judging room is ready", "Hello,\n\nIt is ready:\n\nhttps://arbiter.agentdaemon.xyz/judge/x\n\n<script>alert(1)</script>")
+    assert "Open in Arbiter" in h and 'href="https://arbiter.agentdaemon.xyz/judge/x"' in h and "ARBITER" in h
+    assert "<script>" not in h and "&lt;script&gt;" in h

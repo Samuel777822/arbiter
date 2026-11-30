@@ -5,7 +5,7 @@
 {% block content %}
 <div class="hero" style="min-height:0">
   <div class="over">{{ event.name }}</div>
-  <h1>Judging progress</h1>
+  <h1>Judging progress, <span class="serif">live, team by team.</span></h1>
   <p class="lede">{% if role == 'founder' %}Everything, live: every team's steps with their times, tries and errors, every AI call
     and what it cost. Open a team for its details.{% else %}Every team goes through the same steps, all at the same time. A ring means
     Arbiter is working on that step right now; a tick means done.{% endif %} <span id="live-dot" class="live-dot" data-state="on">● Live</span></p>

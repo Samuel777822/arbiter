@@ -5,7 +5,7 @@
 {% block content %}
 <div class="hero" style="min-height:0">
   <div class="over">{{ event.org_name }} · {{ event.name }}</div>
-  <h1>Welcome aboard, {{ team.name }}.</h1>
+  <h1>Welcome aboard, {{ team.name }}. <span class="serif">Let's build.</span></h1>
   <p class="lede">Everything for your hackathon, step by step. Arbiter reads your code and opens your app for the judges.</p>
 </div>
 {% if payment_result == 'paid' or team.paid_status == 'paid' and payment_result %}<div class="flash ok-flash">Payment received. Thank you: your team's fee is paid.</div>
