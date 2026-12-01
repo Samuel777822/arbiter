@@ -243,8 +243,10 @@ def team_label(team: str) -> str:
 
 
 def new_code() -> str:
+    """1 Dec (security review): 12 random characters from 32 (60 bits, about 10^18 codes), so guessing a real certificate is
+    hopeless even with forged addresses, and no global lockout is needed. Older 8-character codes still check."""
     alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    return "ARB-" + "".join(secrets.choice(alphabet) for _ in range(4)) + "-" + "".join(secrets.choice(alphabet) for _ in range(4))
+    return "ARB-" + "-".join("".join(secrets.choice(alphabet) for _ in range(4)) for _ in range(3))
 
 
 def certificate(*, name: str, team: str, project: str, event_name: str, org_name: str, date_text: str, award: str,

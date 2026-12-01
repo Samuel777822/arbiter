@@ -102,10 +102,12 @@ def test_a_team_arbiter_could_not_check_is_said_plainly_with_everything_it_submi
     assert "couldn" in room and "look yourself" in room
 
 
-def test_guessing_certificate_codes_is_stopped_for_everyone_even_with_fake_ips(app):
-    from arbiter import limits
-    c = app.test_client()
-    for i in range(300):                                                    # misses from 300 "different" (forged) addresses
-        assert c.get(f"/c/ARB-GUES-{i:04d}", headers={"CF-Connecting-IP": f"10.0.{i // 250}.{i % 250}"}).status_code == 404
-    assert c.get("/c/ARB-GUES-9999", headers={"CF-Connecting-IP": "10.9.9.9"}).status_code == 429
-    limits.reset()
+def test_certificate_codes_are_unguessable_and_one_guesser_never_locks_out_everyone(app):
+    from arbiter import cards
+    codes = {cards.new_code() for _ in range(2000)}
+    assert len(codes) == 2000 and all(len(c) == 18 and c.count("-") == 3 for c in codes)   # ARB-XXXX-XXXX-XXXX: 60 bits
+    guesser, checker = app.test_client(), app.test_client()
+    for i in range(60):
+        guesser.get(f"/c/ARB-GUES-SING-{i:04d}", headers={"CF-Connecting-IP": "10.0.0.1"})
+    assert guesser.get("/c/ARB-GUES-SING-9999", headers={"CF-Connecting-IP": "10.0.0.1"}).status_code == 429
+    assert checker.get("/c/ARB-REAL-CHEK-0000", headers={"CF-Connecting-IP": "10.0.0.2"}).status_code == 404  # others unaffected
