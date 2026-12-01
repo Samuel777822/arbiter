@@ -418,10 +418,12 @@ def job_facts(db: DB, job: dict) -> None:
         return
     owner, repo = _repo(team)
     info = github.repo_info(owner, repo)
-    latest = json.loads(event.get("settings") or "{}").get("judge_code") == "latest"
+    settings = json.loads(event.get("settings") or "{}")
+    latest = settings.get("judge_code") == "latest"
     sha = "" if latest else frozen_sha(db, event, team)
-    if latest:                                                           # the organizer chose the code as it is now
-        found = github.commits(owner, repo, max_commits=1)
+    if latest:     # the code as it was when the organizer pressed Start: never a push made after it, however late this job runs
+        started = datetime.fromisoformat(settings["judging_started"]).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        found = github.commits(owner, repo, until=started, max_commits=1)
         sha = found[0]["sha"] if found else ""
     if not sha:
         phase = final_phase(db, event)

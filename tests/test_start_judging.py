@@ -9,7 +9,7 @@ from tests.test_engine import FakeGitHub, FakeModels, all_, live_event, one, run
 
 def test_at_the_deadline_arbiter_emails_and_waits_for_the_organizer(app, monkeypatch):
     monkeypatch.setattr(engine, "AUTO_START_JUDGING", False)
-    FakeGitHub(monkeypatch)
+    gh = FakeGitHub(monkeypatch)
     FakeModels(monkeypatch)
     c, token, org, slug = live_event(app)
     run_all("2026-12-05T10:00")
@@ -35,6 +35,13 @@ def test_at_the_deadline_arbiter_emails_and_waits_for_the_organizer(app, monkeyp
     finally:
         d.close()
     assert "do not count them as breaking the rules" in fb                 # late changes were allowed for everyone
+
+    # a push made AFTER the organizer pressed Start (09:20 = 03:50 UTC) is never judged, however late the team's job runs
+    gh.commit_list.insert(0, {"sha": "c9" * 20, "author_login": "ananya-r", "author_email": "", "date": "2026-12-06T05:00:00Z",
+                              "message": "sneaky late push"})
+    run_all("2026-12-06T10:40", rounds=60)
+    repo = json.loads(one("SELECT data FROM facts WHERE team_id = ? AND kind = 'repo'", (team["id"],))["data"])
+    assert repo["sha"] == "c3" * 20
 
 
 def test_a_team_checked_late_still_gets_its_place_and_its_deep_review(app, monkeypatch):
