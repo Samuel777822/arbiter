@@ -1249,6 +1249,21 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
 .bd-stack{height:34px; border-radius:10px; gap:3px; background:color-mix(in srgb, var(--fg) 5%, transparent)}
 .bd-stack i{position:relative; display:flex; align-items:center; padding:0 8px; overflow:hidden}
 .bd-stack i span{font:500 10px var(--mono); letter-spacing:.08em; text-transform:uppercase; color:#1c1013; white-space:nowrap}
+/* 1 Dec: no names inside the segments (a small part's name was cut off); a legend under the bar names every part in full */
+.bd-stack{height:16px}
+.bd-legend{list-style:none; display:flex; flex-wrap:wrap; gap:8px 20px; margin:-8px 0 22px; padding:0; font-size:13px; color:var(--fg-2)}
+.bd-legend li{display:flex; align-items:center; gap:8px} .bd-legend b{font:500 12px var(--mono); color:var(--fg)}
+.bd-legend i{width:12px; height:12px; border-radius:3px; background:linear-gradient(180deg, var(--b2), var(--b1))}
+.bd-legend li:nth-child(even) i{filter:saturate(.6) brightness(.85)}
+/* 1 Dec: the question sheet, shown where the questions are */
+.qs-tray{margin:16px 0 18px; padding:18px 20px; border-radius:var(--r-lg); border:1px solid color-mix(in srgb, var(--a) 35%, var(--line));
+  background:linear-gradient(150deg, color-mix(in srgb, var(--a) 9%, var(--panel)), var(--panel) 60%)}
+.qs-tray-h{display:flex; align-items:center; gap:12px; flex-wrap:wrap} .qs-tray-h b{font-size:17px; letter-spacing:-.02em}
+.qs-tray-h .btn{margin-left:auto}
+.qs-tray-help{margin:10px 0 0; font-size:14px; color:var(--fg-2); max-width:80ch}
+.qs-tray-list{margin:12px 0 0; padding-left:22px; display:flex; flex-direction:column; gap:6px; font-size:14.5px}
+.qs-tray-list li::marker{color:var(--a); font-family:var(--mono)}
+.qs li.picked .pick span{color:var(--a); font-weight:600}
 .bd-item{display:grid; grid-template-columns:minmax(0,1fr) 90px; column-gap:20px; padding:18px 0}
 .bd-head{grid-column:1 / -1}
 .bd-num{font-size:34px} .bd-bar{grid-column:1 / -1; height:8px}

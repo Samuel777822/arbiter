@@ -103,18 +103,24 @@
     <p class="muted" style="max-width:70ch">Arbiter wrote these from what it found, for this team and this hackathon. Pick the ones you want; each says
       why it matters and what a strong or a worrying answer sounds like. You don't need to ask them all.</p>
     {% if qs %}
+    <div class="qs-tray" id="qs-tray">
+      <div class="qs-tray-h"><b>Your question sheet</b><span class="chip a"><i></i><span data-count>0</span> picked</span>
+        <a class="btn sm hot" href="/judge/{{ event.slug }}/t/{{ t.slug }}/questions">Open my question sheet →</a></div>
+      <p class="qs-tray-help" data-tray-help>Tap <b>☆ Add to my question sheet</b> on any question below. Your sheet keeps just the
+        ones you picked, on one page you can read from (or print) while the team presents.</p>
+      <ol class="qs-tray-list" data-tray-list hidden></ol>
+    </div>
     <div class="qf" role="group" aria-label="Show questions about">
       <button type="button" class="chip" aria-pressed="true" data-cat="">All {{ qs | length }}</button>
       {% for cat in qs | map(attribute='category') | unique %}<button type="button" class="chip" aria-pressed="false" data-cat="{{ cat }}">{{ cat }}</button>{% endfor %}
-      <button type="button" class="chip" aria-pressed="false" data-cat="__mine">★ My list <span data-count>0</span></button>
-      <a class="btn sm qf-sheet" href="/judge/{{ event.slug }}/t/{{ t.slug }}/questions">Open my question sheet →</a></div>
+      <button type="button" class="chip" aria-pressed="false" data-cat="__mine">★ On my sheet <span data-count>0</span></button></div>
     <ol class="qs" data-team="{{ t.id }}">{% for q in qs %}
       <li data-cat="{{ q.category }}" data-i="{{ loop.index0 }}"><div>
         <div class="meta"><span class="chip">{{ q.category }}</span>{% if q.level %}<span class="chip {{ 'a' if 'hard' in q.level else '' }}">{{ q.level | capitalize }}</span>{% endif %}</div>
         <p class="ask">“{{ q.ask }}”</p>
         {% if q.why %}<p class="why"><b>Why ask:</b> {{ q.why }}</p>{% endif %}
         {% if q.strong_answer or q.weak_answer %}<div class="ans2"><div class="good"><b>A strong answer</b>{{ q.strong_answer }}</div><div class="weak"><b>A worrying answer</b>{{ q.weak_answer }}</div></div>{% endif %}
-      </div><label class="pick"><input type="checkbox" data-pick><span>☆ Add to my list</span></label></li>{% endfor %}</ol>
+      </div><label class="pick"><input type="checkbox" data-pick><span>☆ Add to my question sheet</span></label></li>{% endfor %}</ol>
     {% elif v.r.questions %}<ol class="qs">{% for q in v.r.questions %}<li><p class="ask">“{{ q }}”</p><span></span></li>{% endfor %}</ol>
     {% else %}<p class="muted">Not written yet.</p>{% endif %}
   </div>{% endcall %}
@@ -145,7 +151,8 @@
   {% call sec(8, "Arbiter's score", 'part by part', id='part-by-part', icon='sliders', preview=((score ~ ' / 100') if score is not none else '')) %}<div class="sec-body">
     {% if v.breakdown and v.breakdown.rows %}
     <p class="muted">Each part is scored out of 10. Its weight is how much it counts. Together the parts make {{ score }} out of 100.</p>
-    <div class="bd-stack" aria-hidden="true">{% for r in v.breakdown.rows if r.score is not none %}<i style="width:{{ r.points }}%" title="{{ r.name }}: {{ '%g' | format(r.points) }} points"><span>{{ r.name | keyword }}</span></i>{% endfor %}<em></em></div>
+    <div class="bd-stack" aria-hidden="true">{% for r in v.breakdown.rows if r.score is not none %}<i style="width:{{ r.points }}%" title="{{ r.name }}: {{ '%g' | format(r.points) }} points"></i>{% endfor %}<em></em></div>
+    <ul class="bd-legend">{% for r in v.breakdown.rows if r.score is not none %}<li><i></i>{{ r.name }} <b>{{ '%g' | format(r.points) }}</b></li>{% endfor %}</ul>
     {% for r in v.breakdown.rows %}{% set ex = (s.scores or []) | selectattr('criterion', 'equalto', r.name) | first %}
     <div class="bd-item"><div class="bd-head"><h3>{{ r.name }}</h3><span class="bd-num">{{ r.score_txt }}<small>/10</small></span></div>
       <div class="bd-bar"><i style="width:{{ ((r.score or 0) * 10) | round | int }}%"></i></div>
@@ -230,4 +237,4 @@
 </div>
 {% endblock %}
 
-{% block scripts %}{% if not (g.as_judge is defined and not g.as_judge) %}<a class="sp-jump" href="#your-scores">Score this team ↓</a>{% endif %}<script src="{{ url_for('static', filename='js/team.js') }}?v=2" defer></script>{% endblock %}
+{% block scripts %}{% if not (g.as_judge is defined and not g.as_judge) %}<a class="sp-jump" href="#your-scores">Score this team ↓</a>{% endif %}<script src="{{ url_for('static', filename='js/team.js') }}?v=3" defer></script>{% endblock %}
