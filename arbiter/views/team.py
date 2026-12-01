@@ -187,11 +187,14 @@ def register(app):
         """Anyone can check a certificate: its code shows who it was given to, for which hackathon, and when."""
         auth.load_user()
         from .. import limits
-        if limits.too_many("certificate_check"):
+        # per person, and for everyone together on codes that don't exist: a guesser's lookups are nearly all misses
+        if limits.too_many("certificate_check") or limits.too_many_overall("certificate_miss", 300, 600, count=False):
             abort(429)
         row = g.db.one("SELECT c.*, e.name AS event_name, e.slug, e.ends_at, o.name AS org_name, t.name AS team_name, t.project_name "
                        "FROM certificates c JOIN events e ON e.id = c.event_id JOIN organizations o ON o.id = e.org_id "
                        "JOIN teams t ON t.id = c.team_id WHERE c.code = ?", ((code or "").strip().upper()[:20],))
+        if not row:
+            limits.too_many_overall("certificate_miss", 300, 600)        # count the miss
         return render_template("public/certificate.html", c=row, code=code), (200 if row else 404)
 
     @app.post("/e/<slug>/team")

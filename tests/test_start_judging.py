@@ -100,3 +100,12 @@ def test_a_team_arbiter_could_not_check_is_said_plainly_with_everything_it_submi
     assert team["repo_url"] in page and "Their code on GitHub" in page
     room = c.get(f"/judge/{slug}").get_data(as_text=True)
     assert "couldn" in room and "look yourself" in room
+
+
+def test_guessing_certificate_codes_is_stopped_for_everyone_even_with_fake_ips(app):
+    from arbiter import limits
+    c = app.test_client()
+    for i in range(300):                                                    # misses from 300 "different" (forged) addresses
+        assert c.get(f"/c/ARB-GUES-{i:04d}", headers={"CF-Connecting-IP": f"10.0.{i // 250}.{i % 250}"}).status_code == 404
+    assert c.get("/c/ARB-GUES-9999", headers={"CF-Connecting-IP": "10.9.9.9"}).status_code == 429
+    limits.reset()

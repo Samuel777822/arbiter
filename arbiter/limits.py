@@ -31,6 +31,21 @@ def who() -> str:
     return "ip:" + (ip or request.remote_addr or "?")
 
 
+def too_many_overall(endpoint: str, limit: int, window: int, count: bool = True) -> bool:
+    """1 Dec (security review): a cap for EVERYONE together, so it holds even if a guesser fakes the IP headers that who()
+    reads. count=False only asks whether the cap is reached."""
+    key, now = (endpoint, "*"), time.time()
+    with _lock:
+        q = _hits[key]
+        while q and q[0] < now - window:
+            q.popleft()
+        if len(q) >= limit:
+            return True
+        if count:
+            q.append(now)
+    return False
+
+
 def too_many(endpoint: str) -> bool:
     """Count this try; True when this person has used up their tries for this form."""
     if endpoint not in LIMITS:
