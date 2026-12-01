@@ -34,6 +34,7 @@ PRICES = {
     "deepseek/deepseek-v4.1-flash": (0.05, 0.199, 0.001, 10**9, 1),
     "anthropic/claude-haiku-5.5": (0.10, 0.50, 0.01, 100_000, 5),
     "anthropic/claude-sonnet-5.5": (2.0, 10.0, 0.10, 10**9, 1),
+    "deepseek/deepseek-v4-pro": (0.888, 1.508, 0.20, 10**9, 1),        # 1 Dec: OpenRouter's price; candidate for the deep review
     "google/gemini-3.8-flash": (0.83, 4.12, 0.21, 10**9, 1),
 }
 INR_PER_USD = float(os.getenv("ARBITER_INR_PER_USD", "85")) * 1.055        # + OpenRouter's 5.5% credit fee

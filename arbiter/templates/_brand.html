@@ -7,7 +7,7 @@
 {%- endmacro %}
 {% macro wordmark(cls="") -%}
 {%- set vb = svg_viewbox('arbiter-word.svg').split() -%}
-<svg class="wordmark {{ cls }}" viewBox="{{ vb | join(' ') }}" style="aspect-ratio:{{ vb[2] }}/{{ vb[3] }}" role="img" aria-label="Arbiter"><use href="#w-arbiter"/></svg>
+<svg class="wordmark {{ cls }}" viewBox="0 0 {{ vb[2] }} {{ vb[3] }}" style="aspect-ratio:{{ vb[2] }}/{{ vb[3] }}" role="img" aria-label="Arbiter"><use href="#w-arbiter"/></svg>
 {%- endmacro %}
 {% macro tg_word() -%}
 <img class="tg-word tg-ink" src="{{ url_for('static', filename='art/techgates-word.svg') }}" alt="TechGates">

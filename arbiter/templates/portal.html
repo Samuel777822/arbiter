@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TechGates · Arbiter, Agent Daemon and GateHub</title>
-<meta name="description" content="TechGates makes Arbiter (AI judging for hackathons), Agent Daemon and GateHub (free GATE exam study). Running or joining a hackathon? Enter Arbiter.">
+<title>TechGates · Arbiter, Incident Agent and GateHub</title>
+<meta name="description" content="TechGates makes Arbiter (AI judging for hackathons), Incident Agent and GateHub (free GATE exam study). Running or joining a hackathon? Enter Arbiter.">
 <link rel="icon" href="{{ url_for('static', filename='art/mark.svg') }}?v=1" type="image/svg+xml">
 <script>(function(){var t;try{t=localStorage.getItem("arb-theme")}catch(e){}document.documentElement.setAttribute("data-theme",t==="light"?"light":"dark")})()</script>
 <link rel="preload" href="{{ url_for('static', filename='fonts/SpaceGrotesk.woff2') }}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{{ url_for('static', filename='art/stage-wide.webp') }}" as="image">
-<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=207">
+<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=210">
 </head>
 <body class="tg-portal">
 {% include "_sprite.html" %}
@@ -27,7 +27,7 @@
       <div class="lbl"><b>§ TechGates</b> &nbsp;Three AI products · one small team in Bengaluru</div>
       <h1>Choose your gate.<br><span class="serif">Three doors, one studio.</span></h1>
       <p class="tp-sub">TechGates builds three AI products. Each gate below opens one of them. The big one is for hackathons.</p>
-      <div class="tp-meta"><span><b>01</b> Arbiter</span><span><b>02</b> Agent Daemon</span><span><b>03</b> GateHub</span></div>
+      <div class="tp-meta"><span><b>01</b> Arbiter</span><span><b>02</b> Incident Agent</span><span><b>03</b> GateHub</span></div>
     </div>
 
     <section class="tp-arbiter" aria-label="Arbiter">
@@ -59,11 +59,11 @@
       <h2><span class="tgp-others-h"><b>Other TechGates services.</b></span> <span class="serif">Explore when you're free.</span></h2></div></div>
     <div class="tgp-row">
       <a class="tgp-svc svc-daemon spot" href="https://incidentagent.agentdaemon.xyz" rel="noopener">
-        {% call portal('daemon', 'small', 8) %}<img class="pt-crest" src="{{ url_for('static', filename='art/brands/agentdaemon-crest.webp') }}?v=1" alt="">{% endcall %}
-        <span><span class="lbl">Gate 02</span><b class="name-daemon">Agent Daemon</b><small>AI agents that watch, fix and test your code</small></span><i>↗</i>
+        {% call portal('daemon', 'small', 8) %}<svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-pulse"/></svg>{% endcall %}
+        <span><span class="lbl">Gate 02</span><b class="name-daemon">Incident Agent</b><small>AI agents that watch, fix and test your code</small></span><i>↗</i>
       </a>
       <a class="tgp-svc svc-gatehub spot" href="https://samuel777822.github.io/GateHub/" rel="noopener">
-        {% call portal('gatehub', 'small', 8) %}<img class="pt-emblem" src="{{ url_for('static', filename='art/brands/gatehub-emblem.svg') }}?v=1" alt="">{% endcall %}
+        {% call portal('gatehub', 'small', 8) %}<svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-cap"/></svg>{% endcall %}
         <span><span class="lbl">Gate 03</span><b class="name-gatehub">GATE HUB</b><small>Free study site for the GATE exam: past questions, mock tests, notes</small></span><i>↗</i>
       </a>
     </div>
@@ -80,7 +80,7 @@
         <a class="tgp-prod" href="/arbiter"><b>Arbiter</b><small>For hackathon organizers, judges and participants</small>
           <span>Reads and tests every submission, ranks the teams with reasons, and gives judges a five-minute brief on each. Participants get
             their own project page and certificate.</span></a>
-        <a class="tgp-prod" href="https://incidentagent.agentdaemon.xyz" rel="noopener"><b class="name-daemon">Agent Daemon</b><small>For software teams</small>
+        <a class="tgp-prod" href="https://incidentagent.agentdaemon.xyz" rel="noopener"><b class="name-daemon">Incident Agent</b><small>For software teams</small>
           <span>Connect a repository once. It watches every push and the live app, then works in a sandbox to understand, fix, test and push.</span></a>
         <a class="tgp-prod" href="https://samuel777822.github.io/GateHub/" rel="noopener"><b class="name-gatehub">GATE HUB</b><small>For GATE computer-science aspirants</small>
           <span>Free. Past GATE (Graduate Aptitude Test in Engineering) questions, timed mock tests and notes in one place, on a phone or a laptop.</span></a>

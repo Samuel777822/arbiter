@@ -120,14 +120,16 @@ def test_robots_and_sitemap_list_only_the_public_pages(client):
 
 
 def test_the_techgates_portal_is_home_and_arbiter_is_its_big_gate(client):
-    """29 Nov: / is the TechGates portal. Arbiter is the large gate in the middle; Agent Daemon and GateHub sit below it."""
+    """29 Nov: / is the TechGates portal. Arbiter is the large gate in the middle; Incident Agent and GateHub sit below it."""
     page = client.get("/").get_data(as_text=True)
     assert 'class="tgp-gate" href="/arbiter"' in page and "Running or joining a hackathon?" in page and "Enter Arbiter" in page
     assert "Taking part?" in page and "Organizing one?" in page and "Judging?" in page             # nobody wonders which way is theirs
     assert "Pranav V Rao" in page and "Abhay Samuel H" in page and "About TechGates" in page
     assert "Other TechGates services." in page and "https://incidentagent.agentdaemon.xyz" in page and "samuel777822.github.io/GateHub" in page
-    assert page.index("Enter Arbiter") < page.index("Agent Daemon</b>") < page.index("GATE HUB</b>")
-    assert "agentdaemon-crest.webp" in page and "gatehub-emblem.svg" in page     # their own logos, not stand-in icons
+    assert page.index("Enter Arbiter") < page.index("Incident Agent</b>") < page.index("GATE HUB</b>")
+    # 1 Dec (boss): the pasted-in logos looked "copy pasted"; each small gate now has a lit core drawn like Arbiter's
+    assert 'href="#i-pulse"' in page and 'href="#i-cap"' in page and "agentdaemon-crest.webp" not in page
+    assert 'class="wordmark tp-arb-word" viewBox="0 0 ' in page                  # the wordmark is drawn whole, never cut at the top
     assert "prefers-reduced-motion" in client.get("/static/arbiter.css").get_data(as_text=True)
     assert "Every project, read." in client.get("/arbiter").get_data(as_text=True)
     assert "<loc>" in client.get("/sitemap.xml").get_data(as_text=True) and "/arbiter</loc>" in client.get("/sitemap.xml").get_data(as_text=True)

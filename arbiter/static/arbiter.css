@@ -493,8 +493,8 @@ a:hover > .am .am-core,a:focus-visible > .am .am-core{animation-duration:1.2s}
 .foot-out{border:0; background:none; padding:4px 0; color:var(--fg-2); cursor:pointer; font-size:14px}
 .foot-out:hover{color:var(--a)}
 .foot-note{margin-top:40px; padding-top:20px; border-top:1px solid var(--line); font-size:12.5px; color:var(--fg-3)}
-.foot-word{margin-top:36px; font-family:var(--arb); font-size:clamp(64px, 14vw, 200px); line-height:.8; letter-spacing:.02em; color:transparent;
-  -webkit-text-stroke:1px color-mix(in srgb, var(--fg) 16%, transparent); user-select:none; white-space:nowrap}
+.foot-word{margin-top:36px; font-family:var(--arb); font-size:clamp(64px, 14vw, 200px); line-height:1; letter-spacing:.02em;
+  color:color-mix(in srgb, var(--fg) 7%, transparent); user-select:none; white-space:nowrap}
 /* the TechGates logos are drawn in ink; on the dark theme they are shown white */
 [data-theme="dark"] .tg-ink{filter:brightness(0) invert(1)}
 }
@@ -1102,6 +1102,9 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
 .tp-hero{flex:1; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); align-items:center; gap:32px;
   padding:20px max(24px, calc((100vw - 1280px) / 2)) 72px}
 .tp-copy h1{font-size:clamp(48px, 6.6vw, 104px); letter-spacing:-.055em; line-height:.92; margin-top:22px}
+/* 1 Dec: the italic line is its own block (inline-block), so its gradient covers every wrapped line whole (an inline span's
+   gradient text was sliced per line and the italic letters' overhang cut off), with air below "gate." */
+.tp-copy h1 .serif{display:inline-block; margin-top:.14em; line-height:1.02; letter-spacing:-.02em; padding:0 .12em .06em 0}
 .tp-copy h1 .serif{color:transparent; background:linear-gradient(100deg, #fff 5%, var(--b2) 45%, var(--b1) 85%); -webkit-background-clip:text; background-clip:text;
   padding-right:.08em}
 .tp-sub{margin-top:24px; max-width:44ch; font-size:17px; line-height:1.6; color:#c2bdc6}
@@ -1110,8 +1113,8 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
 .tp-arbiter{display:flex; flex-direction:column; align-items:center; gap:6px}
 .tp-arbiter .tgp-gate{display:block; border-radius:50%}
 .tp-arbiter .am{--s:min(560px, 44vw)}
-.tp-arb-name{display:flex; align-items:center; gap:14px; margin-top:-28px; position:relative; z-index:4}
-.tp-arb-word{height:30px; color:#f4f1ec}
+.tp-arb-name{display:flex; align-items:center; gap:14px; margin-top:10px; position:relative; z-index:4}
+.tp-arb-word{height:30px; color:#f4f1ec} .tp-arb-name .lbl{white-space:nowrap}
 .tp-main{width:100%; max-width:1280px; margin:0 auto; padding:0 24px 80px}
 .tp-door{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:40px; align-items:center; margin-top:16px; padding:44px;
   border-radius:var(--r-xl); border:1px solid var(--line); background:linear-gradient(150deg, color-mix(in srgb, var(--b1) 12%, var(--panel)), var(--panel) 55%)}
@@ -1132,9 +1135,10 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
 .tgp-others-h b{font-weight:600}
 .tgp-row{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:14px}
 .tgp-svc{display:flex; align-items:center; gap:22px; padding:22px 26px 22px 12px; text-decoration:none; color:var(--fg); overflow:hidden;
-  transition:transform .3s var(--spring), border-color .2s}
+  transition:transform .3s var(--spring), border-color .2s; contain:paint}
 .tgp-svc:hover{transform:translateY(-4px); border-color:color-mix(in srgb, var(--a) 40%, transparent)}
 .tgp-svc .am{--s:120px; margin:-6px 0}
+.tgp-svc .am-core{width:26%; height:26%; margin:-13% 0 0 -13%} .tgp-svc .am-core svg.mark{width:62%; height:62%}
 .tgp-svc > span{flex:1; display:flex; flex-direction:column; gap:4px}
 .tgp-svc b{font-size:20px; letter-spacing:.02em} .tgp-svc small{font-size:13.5px; color:var(--fg-2)}
 .tgp-svc > i{font-style:normal; font-size:18px; color:var(--fg-3)}
@@ -1350,9 +1354,8 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
 .ds-cover{padding:60px 56px 0; min-height:540px; display:flex; flex-direction:column}
 .ds-cover h1{font-size:clamp(36px, 4.4vw, 64px); letter-spacing:-.045em; margin-top:22px; max-width:17ch}
 .ds-cover p{max-width:54ch; color:#c2bdc6; font-size:16px; margin-top:16px}
-.ds-cover .big{font-family:var(--arb); font-size:clamp(80px, 16vw, 250px); line-height:.8; letter-spacing:.02em; margin-top:auto; padding-top:40px;
-  color:transparent; background:linear-gradient(180deg, #fff 30%, color-mix(in srgb, #fff 20%, var(--b1))); -webkit-background-clip:text; background-clip:text;
-  transform:translateY(.12em)}
+.ds-cover .big{font-family:var(--arb); font-size:clamp(80px, 16vw, 250px); line-height:1.05; letter-spacing:.02em; margin-top:auto; padding-top:40px;
+  color:transparent; background:linear-gradient(180deg, #fff 30%, color-mix(in srgb, #fff 20%, var(--b1))); -webkit-background-clip:text; background-clip:text}
 .ds-grid3{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px}
 .ds-grid2{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px}
 .ds-card{padding:24px; display:flex; flex-direction:column; gap:14px; align-items:flex-start}
