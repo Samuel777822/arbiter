@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 import io
+import re
 
 from flask import abort, flash, g, redirect, render_template, request, send_file, session
 
 from .. import auth, cards, events as ev, files, linkcheck, mail, payments, student, teams as tm
 from ..auth import login_required
+
+
+CODE_RE = re.compile(r"ARB-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}")   # 1 Dec: the only certificate code format (60 bits)
 
 
 def register(app):
@@ -164,23 +168,20 @@ def register(app):
         return certificate_file(event, team, g.user, kind, complimentary=True)
 
     def certificate_file(event, team, user, kind, complimentary=False):
-        conf = student.settings(event).get("cert") or {}
         row = student.certificate_for(g.db, event, team, user, "complimentary" if complimentary else "official")
-        org = g.db.one("SELECT name FROM organizations WHERE id = ?", (event["org_id"],))
-        template = files.get(g.db, conf.get("template_key")) if conf.get("template_key") else None
-        from datetime import datetime
-        try:
-            d = datetime.strptime((event.get("ends_at") or "")[:10], "%Y-%m-%d")
-            date_text = f"{d.day} {d:%B %Y}"
-        except ValueError:
-            date_text = (event.get("ends_at") or "")[:10]
-        im = cards.certificate(name=row["name"], team=team["name"], project=team.get("project_name") or "", event_name=event["name"],
-                               org_name=(org or {}).get("name", ""), date_text=date_text, award=row["award"], code=row["code"],
-                               verify_url=f"{mail.base_url()}/c/{row['code']}", template=None if complimentary else template, layout=conf,
-                               complimentary=complimentary)
+        im = student.draw_certificate(g.db, event, team, row, complimentary=complimentary)
         data = cards.pdf(im) if kind == "pdf" else cards.png(im)
         return send_file(io.BytesIO(data), mimetype="application/pdf" if kind == "pdf" else "image/png", as_attachment=True,
                          download_name=f"{'complimentary-' if complimentary else ''}certificate-{row['code']}.{kind}", max_age=0)
+
+    @app.get("/verify")
+    def certificate_verify():
+        """1 Dec (boss): anyone can check a certificate: type its code, or take or upload a photo of its QR code."""
+        auth.load_user()
+        code = re.sub(r"[^A-Z0-9-]", "", (request.args.get("code") or "").strip().upper())[:20]
+        if code:
+            return redirect(f"/c/{code}")
+        return render_template("public/verify.html", host=mail.base_url().split("//")[-1].rstrip("/"))   # never the Render address
 
     @app.get("/c/<code>")
     def certificate_check(code):
@@ -189,6 +190,9 @@ def register(app):
         from .. import limits
         if limits.too_many("certificate_check"):                   # friction per person; the codes themselves are unguessable
             abort(429)
+        code = (code or "").strip().upper()
+        if not CODE_RE.fullmatch(code):                             # only 60-bit codes exist: anything else is not ours
+            return render_template("public/certificate.html", c=None, code=code), 404
         row = g.db.one("SELECT c.*, e.name AS event_name, e.slug, e.ends_at, o.name AS org_name, t.name AS team_name, t.project_name "
                        "FROM certificates c JOIN events e ON e.id = c.event_id JOIN organizations o ON o.id = e.org_id "
                        "JOIN teams t ON t.id = c.team_id WHERE c.code = ?", ((code or "").strip().upper()[:20],))

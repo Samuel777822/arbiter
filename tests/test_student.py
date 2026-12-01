@@ -131,7 +131,7 @@ def test_organizers_create_every_certificate_and_email_results_and_everyone_gets
     d.commit()
     d.close()
     page = c.get(base).get_data(as_text=True)
-    assert "Create certificates for all 1 participants" in page and "Email every participant their results" in page
+    assert "Create certificates for 1 participant" in page and "Email every participant their results" in page
     c.post(base, data={"csrf": token, "do": "create_all"})
     assert one("SELECT COUNT(*) AS n FROM certificates WHERE kind = 'official'")["n"] == 1
     c.post(base, data={"csrf": token, "do": "email_results"})

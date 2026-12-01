@@ -87,6 +87,10 @@ def certificate_for(db: DB, event: dict, team: dict, user: dict, kind: str = "of
     row = db.one("SELECT * FROM certificates WHERE event_id = ? AND user_id = ? AND kind = ?", (event["id"], user["id"], kind))
     award = ", ".join(awards(db, event, team))
     name = (user.get("name") or user["email"].split("@")[0]).strip()
+    if row and len(row["code"]) != 18:                       # 1 Dec: an old 8-character (guessable) code gets a new one
+        fresh = cards.new_code()
+        db.run("UPDATE certificates SET code = ? WHERE code = ?", (fresh, row["code"]))
+        row = {**row, "code": fresh}
     if row:
         if row["award"] != award or row["name"] != name:
             db.run("UPDATE certificates SET award = ?, name = ? WHERE code = ?", (award, name, row["code"]))
@@ -104,6 +108,54 @@ def participants(db: DB, event: dict) -> list[dict]:
     return db.all("SELECT u.id, u.name, u.email, t.id AS team_id, t.name AS team_name, t.slug AS team_slug, t.project_name "
                   "FROM team_members m JOIN users u ON u.id = m.user_id JOIN teams t ON t.id = m.team_id "
                   "WHERE t.event_id = ? AND t.status = 'active' ORDER BY t.name, m.joined_at", (event["id"],))
+
+
+def draw_certificate(db: DB, event: dict, team: dict, row: dict, complimentary: bool = False):
+    """The certificate image for one issued record: the same drawing for the participant's download and the organizer's view."""
+    from datetime import datetime
+    from . import cards, files, mail
+    conf = settings(event).get("cert") or {}
+    org = db.one("SELECT name FROM organizations WHERE id = ?", (event["org_id"],))
+    template = files.get(db, conf.get("template_key")) if conf.get("template_key") and not complimentary else None
+    try:
+        d = datetime.strptime((event.get("ends_at") or "")[:10], "%Y-%m-%d")
+        date_text = f"{d.day} {d:%B %Y}"
+    except ValueError:
+        date_text = (event.get("ends_at") or "")[:10]
+    return cards.certificate(name=row["name"], team=team["name"], project=team.get("project_name") or "", event_name=event["name"],
+                             org_name=(org or {}).get("name", ""), date_text=date_text, award=row["award"], code=row["code"],
+                             verify_url=f"{mail.base_url()}/c/{row['code']}", template=template, layout=conf,
+                             complimentary=complimentary)
+
+
+def issued(db: DB, event: dict) -> list[dict]:
+    """Every official certificate of a hackathon, for the organizer's list (old-format codes are renewed first)."""
+    from . import cards
+    for old in db.all("SELECT code FROM certificates WHERE event_id = ? AND LENGTH(code) != 18", (event["id"],)):
+        db.run("UPDATE certificates SET code = ? WHERE code = ?", (cards.new_code(), old["code"]))
+    return db.all("SELECT c.*, t.name AS team_name, t.project_name, u.email FROM certificates c JOIN teams t ON t.id = c.team_id "
+                  "JOIN users u ON u.id = c.user_id WHERE c.event_id = ? AND c.kind = 'official' ORDER BY c.award = '', t.name, c.name",
+                  (event["id"],))
+
+
+def notify_published(db: DB, event: dict, org: dict, made: int, emailed: int) -> None:
+    """1 Dec (boss): the organizers and judges are told the results are out, the certificates issued and the participants
+    emailed, with where to see them."""
+    from . import mail
+    base = mail.base_url()
+    certs = db.value("SELECT COUNT(*) AS n FROM certificates WHERE event_id = ? AND kind = 'official'", (event["id"],), 0)
+    line = (f"{certs} official certificate{'s' if certs != 1 else ''} issued" if certs else "Certificates are off for this hackathon")
+    told = (f"every participant ({emailed}) has been emailed their result" if emailed else "participants had already been emailed")
+    for m in db.all("SELECT u.email FROM org_members m JOIN users u ON u.id = m.user_id WHERE m.org_id = ?", (org["id"],)):
+        mail.send(db, m["email"], f"{event['name']}: results published, certificates sent",
+                  f"The results of {event['name']} are published. {line}; {told}.\n\n"
+                  f"See and open every certificate (PDF or image), and its code, here:\n{base}/org/{org['slug']}/e/{event['slug']}/certificates\n\n"
+                  f"Anyone can check a certificate is genuine at {base}/verify, by typing its code or with a photo of its QR code.",
+                  kind="results_published", org_id=org["id"], event_id=event["id"])
+    for j in db.all("SELECT email FROM event_judges WHERE event_id = ?", (event["id"],)):
+        mail.send(db, j["email"], f"{event['name']}: the results are published",
+                  f"Thank you for judging {event['name']}. The organizers have published the results: {base}/{event['slug']}/leaderboard",
+                  kind="results_published", org_id=org["id"], event_id=event["id"])
 
 
 def create_all_certificates(db: DB, event: dict) -> int:

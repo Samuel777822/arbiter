@@ -240,8 +240,9 @@ def register(app):
             if not student.settings(event).get("results_emailed_at"):
                 sent = student.email_results(g.db, event, org)
                 save_settings(event, "results_emailed_at", now())
+            student.notify_published(g.db, event, org, made, sent)
             flash("Results are published. Every project now has its permanent page, with its awards."
-                  + (f" {made} certificates are ready." if made else "")
+                  + (f" {made} certificate{'s are' if made != 1 else ' is'} ready." if made else "")
                   + (f" Every participant ({sent}) has been emailed the results." if sent else ""))
         else:
             flash("Saved.")
@@ -263,6 +264,7 @@ def register(app):
         people = student.participants(g.db, event)
         made = g.db.value("SELECT COUNT(*) AS n FROM certificates WHERE event_id = ? AND kind = 'official'", (event["id"],), 0)
         return render_template("org/certificates.html", org=org, event=event, tab="certificates", cert=conf.get("cert") or {},
+                               issued=student.issued(g.db, event),
                                feedback=conf.get("feedback") or {}, people=len(people), made=made,
                                emailed=conf.get("results_emailed_at", ""), after=event["status"] in student.AFTER)
 
@@ -344,6 +346,20 @@ def register(app):
         save_settings(event, "cert", cert)
         g.db.audit("certificates_" + (do or "save"), g.user["email"], org_id=org["id"], event_id=event["id"])
         return redirect(f"/org/{slug}/e/{event_slug}/certificates")
+
+    @app.get("/org/<slug>/e/<event_slug>/certificates/<code>.<kind>")
+    @login_required
+    def org_certificate_file(slug, event_slug, code, kind):
+        """1 Dec (boss): the organizer opens any issued certificate: the image to look at, the PDF to download."""
+        org, event = mine(slug, event_slug)
+        row = g.db.one("SELECT * FROM certificates WHERE code = ? AND event_id = ? AND kind = 'official'", (code, event["id"]))
+        if not row or kind not in ("png", "pdf"):
+            abort(404)
+        team = g.db.one("SELECT * FROM teams WHERE id = ?", (row["team_id"],))
+        im = student.draw_certificate(g.db, event, team, row)
+        data = cards.pdf(im) if kind == "pdf" else cards.png(im)
+        return send_file(io.BytesIO(data), mimetype="application/pdf" if kind == "pdf" else "image/png", as_attachment=kind == "pdf",
+                         download_name=f"certificate-{code}.{kind}", max_age=0)
 
     @app.get("/org/<slug>/e/<event_slug>/certificates/preview.png")
     @login_required

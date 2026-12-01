@@ -68,7 +68,7 @@
   {% if not after %}<p class="hint">Once you publish the results, you can create every participant's certificate and email everyone their results here.</p>
   {% else %}
   <div class="toggle-row">
-    <div><b>Create certificates for all {{ people }} participants</b><p class="hint">{{ made }} created so far. Each participant downloads theirs from their Results page; anyone can check them by code.</p></div>
+    <div><b>Create certificates for {{ 'all ' if people != 1 }}{{ people }} participant{{ 's' if people != 1 }}</b><p class="hint">{{ made }} created so far. Each participant downloads theirs from their Results page; anyone can check them by code.</p></div>
     <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="create_all">
       <button class="btn {{ 'quiet' if made >= people }}" type="submit" {{ 'disabled' if not cert.enabled }}>{{ 'Create again' if made else 'Create certificates' }}</button></form>
   </div>
@@ -81,6 +81,25 @@
   </div>
   {% endif %}
   <p class="small muted" style="margin:12px 0 0">Every participant can also download a complimentary certificate from Arbiter by TechGates, clearly marked as not the official one.</p>
+</section>
+<section class="panel" id="issued">
+  <div class="step-n">5</div>
+  <h2>Issued certificates{% if issued %} <span class="muted">({{ issued | length }})</span>{% endif %}</h2>
+  {% if issued %}
+  <p class="hint">Every official certificate, as the participant downloads it. Open one to see it, download its PDF, or check it the way anyone
+    else would. Anyone can check a certificate at <a href="/verify">/verify</a> by typing its code or with a photo of its QR code.</p>
+  <div class="table-wrap"><table class="plain cert-list">
+    <thead><tr><th>Given to</th><th>Team</th><th>Award</th><th>Code</th><th></th></tr></thead>
+    <tbody>{% for c in issued %}<tr>
+      <td><b>{{ c.name }}</b></td><td>{{ c.team_name }}{% if c.project_name and c.project_name != c.team_name %} <small class="muted">· {{ c.project_name }}</small>{% endif %}</td>
+      <td>{% if c.award %}<span class="pill ok">{{ c.award }}</span>{% else %}<span class="muted">Participation</span>{% endif %}</td>
+      <td><span class="code-inline">{{ c.code }}</span></td>
+      <td class="cert-actions"><a href="/org/{{ org.slug }}/e/{{ event.slug }}/certificates/{{ c.code }}.png" target="_blank" rel="noopener">View</a>
+        <a href="/org/{{ org.slug }}/e/{{ event.slug }}/certificates/{{ c.code }}.pdf">PDF</a>
+        <a href="/c/{{ c.code }}" target="_blank" rel="noopener">Check ↗</a></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% elif after %}<p class="hint">None yet. Turn certificates on (step 3), then press Create certificates above.</p>
+  {% else %}<p class="hint">They appear here, one per participant, when you publish the results.</p>{% endif %}
 </section>
 {% endblock %}
 {% block scripts %}

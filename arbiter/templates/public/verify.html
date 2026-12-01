@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{# 1 Dec (boss): anyone can check a certificate: type its code, or take or upload a photo of its QR code. The photo is read
+   in the browser (BarcodeDetector) and never uploaded. #}
+{% block layout %}site{% endblock %}
+{% block title %}Verify a certificate · Arbiter{% endblock %}
+{% block content %}
+<div class="hero" style="min-height:0">
+  <div class="over">Certificate check</div>
+  <h1>Is this certificate genuine?</h1>
+  <p class="lede">Every certificate issued through Arbiter carries a code like <b class="code-inline">ARB-7KQ2-M9XD-4TPH</b> and a QR code.
+    Type the code, or take or upload a photo of the QR code. Arbiter looks it up in its own records and shows exactly who it was given to.</p>
+  <div class="panel vf-box">
+    <form method="get" action="/verify" class="vf-form">
+      <label for="vf-code">Certificate code</label>
+      <div class="vf-row"><input id="vf-code" name="code" placeholder="ARB-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" maxlength="20" required>
+        <button class="btn" type="submit">Check</button></div>
+    </form>
+    <div class="vf-or"><span>or</span></div>
+    <div class="vf-scan">
+      <label class="btn quiet" for="vf-photo">Take or upload a photo of the QR code</label>
+      <input id="vf-photo" type="file" accept="image/*" capture="environment" hidden>
+      <p class="hint" id="vf-msg">On a phone you can also just point the camera at the QR code: it opens the check page by itself.</p>
+    </div>
+  </div>
+  <p class="small muted" style="margin-top:18px">Only trust a check page on <b>{{ host }}</b>. A certificate whose code isn't found here
+    was not issued through Arbiter.</p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var input = document.getElementById("vf-photo"), msg = document.getElementById("vf-msg");
+  input.addEventListener("change", function () {
+    var file = input.files && input.files[0];
+    if (!file) return;
+    if (!("BarcodeDetector" in window)) {
+      msg.textContent = "This browser can't read QR photos. Point your phone's camera at the QR code instead, or type the code above.";
+      return;
+    }
+    msg.textContent = "Reading the QR code…";
+    createImageBitmap(file).then(function (img) {
+      return new window.BarcodeDetector({ formats: ["qr_code"] }).detect(img);
+    }).then(function (found) {
+      var text = found && found[0] && found[0].rawValue || "";
+      var m = text.toUpperCase().match(/ARB-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}/);
+      if (m) { window.location.href = "/c/" + m[0]; }
+      else { msg.textContent = text ? "That QR code isn't an Arbiter certificate code." : "No QR code found in that photo. Try a closer, sharper photo, or type the code."; }
+    }).catch(function () { msg.textContent = "Couldn't read that photo. Try another, or type the code above."; });
+  });
+})();
+</script>
+{% endblock %}

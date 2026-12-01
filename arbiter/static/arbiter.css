@@ -1692,3 +1692,12 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
   .pg-cols,.sj-choices,.pb-detail{grid-template-columns:minmax(0,1fr)} .sj-steps{grid-template-columns:repeat(2, minmax(0,1fr))}
   .pg-most{margin-left:0} .sj-start{padding:4px 18px 22px}
 }
+
+/* 1 Dec: verify a certificate (type the code or a photo of the QR), and the organizer's list of issued certificates */
+.vf-box{margin-top:22px; max-width:640px; padding:24px}
+.vf-form label{display:block; font:500 11px var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--fg-3); margin-bottom:8px}
+.vf-row{display:flex; gap:10px} .vf-row input{flex:1; font:500 16px var(--mono); letter-spacing:.08em; text-transform:uppercase}
+.vf-or{display:flex; align-items:center; gap:12px; margin:18px 0; color:var(--fg-3); font-size:12px}
+.vf-or::before,.vf-or::after{content:""; flex:1; height:1px; background:var(--line)}
+.vf-scan .hint{margin-top:10px}
+.cert-list td{vertical-align:middle} .cert-actions{white-space:nowrap} .cert-actions a{margin-right:12px}
