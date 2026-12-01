@@ -17,8 +17,13 @@ CHECK_SCRIPT = r'''
 import json, os, subprocess, time, pathlib
 root = pathlib.Path("team"); out = pathlib.Path("out"); out.mkdir(exist_ok=True)
 steps, stacks = [], []
-def run(stack, name, cmd, cwd, timeout=420):
+END = time.time() + 360                       # 1 Dec: install + build + test share 6 minutes in all, so a check never runs long
+def run(stack, name, cmd, cwd, timeout=240):
     t = time.time()
+    timeout = int(min(timeout, END - t))
+    if timeout < 5:
+        steps.append({"stack": stack, "name": name, "rc": 124, "seconds": 0, "tail": "skipped: the check's 6 minutes were used up"})
+        return 124
     try:
         p = subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True, timeout=timeout, env={**os.environ, "CI": "true"})
         rc, log = p.returncode, (p.stdout or "") + (p.stderr or "")
@@ -56,10 +61,13 @@ print(json.dumps([(s["stack"], s["name"], s["rc"]) for s in steps]))
 '''
 
 SHOT_SCRIPT = r'''
-const { chromium } = require("playwright");
+const { chromium } = require("playwright-core");
 (async () => {
   const url = process.env.LIVE_URL, out = {url, ok: false, console_errors: [], failed_requests: [], views: []};
-  const browser = await chromium.launch();
+  // 1 Dec: GitHub's Ubuntu machines already have Google Chrome, so no browser is downloaded for each check
+  let browser;
+  try { browser = await chromium.launch({channel: "chrome"}); }
+  catch (e) { browser = await chromium.launch({executablePath: process.env.CHROME_BIN || "/usr/bin/google-chrome"}); }
   for (const [name, w, h, mobile] of [["desktop", 1366, 860, false], ["mobile", 390, 844, true]]) {
     const ctx = await browser.newContext({viewport: {width: w, height: h}, isMobile: mobile, deviceScaleFactor: 1});
     const page = await ctx.newPage();
@@ -83,7 +91,7 @@ const { chromium } = require("playwright");
 })();
 '''
 
-WORKFLOW = """# arbiter-check v2: managed by Arbiter. Runs one team's code on GitHub's machines. Read-only, no secrets.
+WORKFLOW = """# arbiter-check v3: managed by Arbiter. Runs one team's code on GitHub's machines. Read-only, no secrets.
 name: arbiter check
 run-name: arbiter ${{ inputs.run_id }}
 on:
@@ -99,7 +107,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
     env:
       REPO: ${{ inputs.repo }}
       SHA: ${{ inputs.sha }}
@@ -119,6 +127,16 @@ jobs:
           else
             git clone --quiet --filter=blob:none "$REPO" team && cd team && git checkout --quiet "$SHA"
           fi
+      - name: the live site in a real browser (runs while the code is built)
+        if: ${{ inputs.live_url != '' }}
+        continue-on-error: true
+        run: |
+          mkdir -p out shot && cd shot && npm init -y >/dev/null && npm install --silent --no-audit --no-fund playwright-core@1.49.1 >/dev/null
+          cat > shot.js <<'JS'
+""" + "\n".join("          " + line for line in SHOT_SCRIPT.strip().splitlines()) + """
+          JS
+          cd ..
+          nohup setsid sh -c 'timeout 150 node shot/shot.js > out/shot.log 2>&1; touch out/shot.done' >/dev/null 2>&1 &
       - name: install, build and test
         continue-on-error: true
         run: |
@@ -127,15 +145,12 @@ jobs:
 """ + "\n".join("          " + line for line in CHECK_SCRIPT.strip().splitlines()) + """
           PY
           python check.py
-      - name: the live site in a real browser
+      - name: the browser's results
         if: ${{ inputs.live_url != '' }}
         continue-on-error: true
         run: |
-          mkdir -p out shot && cd shot && npm init -y >/dev/null && npm install --silent playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null
-          cat > shot.js <<'JS'
-""" + "\n".join("          " + line for line in SHOT_SCRIPT.strip().splitlines()) + """
-          JS
-          cd .. && node shot/shot.js
+          for i in $(seq 1 160); do [ -f out/shot.done ] && break; sleep 1; done
+          tail -n 5 out/shot.log 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

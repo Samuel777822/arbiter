@@ -38,6 +38,7 @@ PRICES = {
     "google/gemini-3.8-flash": (0.83, 4.12, 0.21, 10**9, 1),
 }
 INR_PER_USD = float(os.getenv("ARBITER_INR_PER_USD", "85")) * 1.055        # + OpenRouter's 5.5% credit fee
+CALL_MAX_S = float(os.getenv("ARBITER_AI_CALL_MAX_S", "240"))   # 1 Dec: one answer may take at most this long, then the next model
 
 
 class AIUnavailable(RuntimeError):
@@ -75,21 +76,24 @@ def openrouter_transport(model: str, messages: list, max_tokens: int, json_mode:
     body["stream"] = True
     try:
         with httpx.stream("POST", "https://openrouter.ai/api/v1/chat/completions", json=body,
-                          timeout=httpx.Timeout(600, connect=15, read=150),
+                          timeout=httpx.Timeout(600, connect=15, read=90),
                           headers={"Authorization": f"Bearer {key}", "HTTP-Referer": "https://arbiter.agentdaemon.xyz",
                                    "X-Title": "Arbiter"}) as resp:
             if resp.status_code >= 400:
                 resp.read()
                 raise AIUnavailable(f"{model}: HTTP {resp.status_code} {resp.text[:200]}")
-            return read_stream(model, resp.iter_lines())
+            return read_stream(model, resp.iter_lines(), deadline=time.monotonic() + CALL_MAX_S)
     except httpx.HTTPError as exc:                       # a dropped or timed-out connection is a failed call, recorded as such
         raise AIUnavailable(f"{model}: connection lost ({type(exc).__name__})") from None
 
 
-def read_stream(model: str, lines) -> dict:
-    """Put a streamed answer back together: its text, why it stopped, and its token counts and cost (in the last piece)."""
+def read_stream(model: str, lines, deadline: float | None = None) -> dict:
+    """Put a streamed answer back together: its text, why it stopped, and its token counts and cost (in the last piece).
+    Past the deadline (time.monotonic()), the call is given up so the next model can answer in time."""
     parts, usage, finish = [], {}, ""
     for line in lines:
+        if deadline is not None and time.monotonic() > deadline:
+            raise AIUnavailable(f"{model}: no full answer within {int(CALL_MAX_S)} seconds")
         if not line.startswith("data: "):
             continue                                     # keep-alive comments (": OPENROUTER PROCESSING") and blank lines
         payload = line[6:].strip()

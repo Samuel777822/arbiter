@@ -29,7 +29,11 @@ WATCH_EVERY_MIN = 30                 # GitHub is asked for new commits this ofte
 WATCH_AI_MAX = 48                    # 27 Nov: the AI reads a team's new commits at most this many times per event,
 WATCH_AI_GAP_MIN = 60                # and at least an hour apart (longer for long events), so a 7-day event costs no more
                                      # than a 2-day one. Commits in between wait for the next read; nothing is lost.
-JUDGING_GRACE_MIN = 10
+JUDGING_GRACE_MIN = 2                # 1 Dec: the freeze already takes each team's last commit before the deadline
+RANK_BY_MIN = 18                     # 1 Dec (boss: reports within 30 minutes): this long after judging starts, Arbiter ranks
+FINISH_BY_MIN = 25                   # the teams that are ready and finishes after; a team still being checked joins below
+AWAKE_MAX_MIN = 120                  # keep the worker awake this long after judging starts, until the reports are ready
+AI_KINDS = {"watch", "vision", "review", "rank", "shortlist", "deep", "write"}   # two tries: the call has its own fallback model
 
 
 # ---------------------------------------------------------------- the queue
@@ -44,11 +48,11 @@ def enqueue(db: DB, kind: str, event_id: str, team_id: str = "", payload: dict |
     return True
 
 
-LEASE_MIN = 30
-BUILD_POLL_S = 60                    # how often a GitHub check is asked whether it has finished
-BUILD_WAIT_S = 20                    # a build waiting for a free GitHub slot looks again this often
-BUILD_RUN_MAX_MIN = 25               # GitHub's own run time we wait for (the workflow's timeout-minutes is 25)
-BUILD_QUEUE_MAX_MIN = 45             # time a dispatched check may sit in GitHub's own queue before we give up on it
+LEASE_MIN = 20                       # 1 Dec: longer than the slowest job (the ranking: 2 x 2 calls of at most 4 min)
+BUILD_POLL_S = 15                    # how often a GitHub check is asked whether it has finished
+BUILD_WAIT_S = 10                    # a build waiting for a free GitHub slot looks again this often
+BUILD_RUN_MAX_MIN = 10               # GitHub's own run time we wait for (the workflow's timeout-minutes is 10)
+BUILD_QUEUE_MAX_MIN = 10             # time a dispatched check may sit in GitHub's own queue before we give up on it
 BUILD_LOCK = threading.Lock()        # "is there a free slot? then send it" by one worker at a time (check-then-act must be atomic)
 
 
@@ -72,6 +76,10 @@ def has_work(db: DB) -> bool:
         return True
     if db.one("SELECT 1 AS x FROM events WHERE status = 'live' LIMIT 1"):    # watching commits every 30 minutes
         return True
+    for e in db.all("SELECT settings FROM events WHERE status = 'judging'"):    # the clock below must not sleep through
+        mins = judging_minutes(e)
+        if mins is not None and mins < AWAKE_MAX_MIN and not json.loads(e["settings"] or "{}").get("reports_ready"):
+            return True
     soon = clock.utcnow() + timedelta(minutes=SOON_MIN)
     for e in db.all("SELECT starts_at, timezone FROM events WHERE status = 'ready' AND starts_at != ''"):
         start = clock.to_utc(e["starts_at"], e["timezone"] or "Asia/Kolkata")
@@ -108,8 +116,9 @@ def run_one(db: DB) -> bool:
         db.update("jobs", {"id": job["id"]}, {"status": "done", "finished_at": now(), "last_error": ""})
     except Exception as exc:
         db.rollback()
-        retry = job["attempts"] + 1 < 3 and not isinstance(exc, PermanentError) and not never_retry(exc)
-        when = (clock.utcnow() + timedelta(minutes=2 * (job["attempts"] + 1))).isoformat(timespec="seconds")
+        tries = 2 if job["kind"] in AI_KINDS else 3                        # 1 Dec: short waits, so a retry fits in the 30 minutes
+        retry = job["attempts"] + 1 < tries and not isinstance(exc, PermanentError) and not never_retry(exc)
+        when = (clock.utcnow() + timedelta(seconds=30 * (job["attempts"] + 1))).isoformat(timespec="seconds")
         message = f"{type(exc).__name__}: {exc}"[:500]
         db.update("jobs", {"id": job["id"]}, {"status": "queued" if retry else "failed", "run_at": when if retry else job["run_at"],
                                               "finished_at": "" if retry else now(),
@@ -174,6 +183,9 @@ def tick(db: DB) -> None:
         if e["status"] == "ready" and e["starts_at"] and clock.passed(e["starts_at"], tzn):
             db.update("events", {"id": e["id"]}, {"status": "live", "updated_at": now()})
             e["status"] = "live"
+        if e["status"] == "judging":
+            judging_clock(db, e)
+            continue
         if e["status"] != "live":
             continue
         teams = db.all("SELECT * FROM teams WHERE event_id = ? AND status = 'active'", (e["id"],))
@@ -194,8 +206,36 @@ def tick(db: DB) -> None:
     db.commit()
 
 
+def judging_minutes(event: dict) -> float | None:
+    """Minutes since this event's judging started (None for events from before 1 Dec, which never set the time)."""
+    started = json.loads(event.get("settings") or "{}").get("judging_started")
+    if not started:
+        return None
+    return (clock.utcnow() - datetime.fromisoformat(started)).total_seconds() / 60
+
+
+def judging_clock(db: DB, event: dict) -> None:
+    """1 Dec (boss: 200 teams, reports within 30 minutes even in the worst case): the judges never wait for the slowest team.
+    RANK_BY_MIN after judging starts, the teams with a first report are ranked even if some are still being checked; those
+    join below, by their first-report score, as their reports arrive (ranking.order). FINISH_BY_MIN after, the reports are
+    declared ready once the ranking has been made. The dedupe keys are the same as advance()'s, so nothing runs twice."""
+    mins = judging_minutes(event)
+    if mins is None or json.loads(event.get("settings") or "{}").get("reports_ready"):
+        return
+    if mins >= RANK_BY_MIN:
+        ready = db.one("SELECT COUNT(*) AS n, SUM(CASE WHEN EXISTS (SELECT 1 FROM reports r WHERE r.team_id = t.id AND r.kind = 'base') "
+                       "THEN 1 ELSE 0 END) AS ok FROM teams t WHERE t.event_id = ? AND t.status = 'active'", (event["id"],))
+        if ready and ready["n"] and (ready["ok"] or 0) * 2 >= ready["n"]:   # never a ranking of almost nobody (e.g. GitHub down)
+            enqueue(db, "rank", event["id"], dedupe=f"rank:{event['id']}")
+    if mins >= FINISH_BY_MIN and db.one("SELECT 1 AS x FROM jobs WHERE dedupe = ? AND status IN ('done', 'failed')",
+                                        (f"rank:{event['id']}",)):
+        enqueue(db, "finish", event["id"], dedupe=f"finish:{event['id']}")
+
+
 def start_judging(db: DB, event: dict) -> None:
-    db.update("events", {"id": event["id"]}, {"status": "judging", "updated_at": now()})
+    settings = json.loads(event.get("settings") or "{}")
+    settings["judging_started"] = clock.utcnow().isoformat(timespec="seconds")     # the same clock judging_clock reads
+    db.update("events", {"id": event["id"]}, {"status": "judging", "settings": json.dumps(settings), "updated_at": now()})
     db.audit("judging_started", "arbiter", org_id=event["org_id"], event_id=event["id"])
     for t in db.all("SELECT * FROM teams WHERE event_id = ? AND status = 'active'", (event["id"],)):
         enqueue(db, "facts", event["id"], t["id"], dedupe=f"facts:{t['id']}")
@@ -545,6 +585,8 @@ def job_review(db: DB, job: dict) -> None:
         out = ai.call(db, event=event, team_id=team["id"], step="review", role="review", system=system, user=user, max_tokens=12000,
                       demo=lambda: demo_report(db, setup, team))
         save_report(db, event, setup, team, "base", out["data"], out["model"])
+    if json.loads(event.get("settings") or "{}").get("reports_ready"):         # 1 Dec: a team checked after the clock finished
+        enqueue(db, "write", event["id"], team["id"], dedupe=f"write:{team['id']}")
 
 
 def empty_report(summary: str, flag: str) -> dict:

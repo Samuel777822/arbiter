@@ -412,3 +412,81 @@ def test_builds_wait_in_our_queue_when_every_github_slot_is_busy(app, monkeypatc
     built = d.value("SELECT COUNT(*) AS n FROM facts f JOIN teams t ON t.id = f.team_id WHERE f.kind = 'build' AND t.repo_url != ''", (), 0)
     d.close()
     assert built == 3 and len(fake.dispatched) == 3               # every team still got its check, one at a time
+
+
+def test_a_stuck_team_never_holds_the_judges_past_the_clock(app, monkeypatch):
+    """1 Dec (boss: 200 teams, reports within 30 minutes even in the worst case): one team hangs, the rest are ranked at the
+    clock and the reports are declared ready; the stuck team joins below once its report arrives."""
+    FakeGitHub(monkeypatch)
+    FakeModels(monkeypatch, {"FarmAssist": 9, "MediQueue": 6, "CampusCarbon": 8})
+    c, token, org, slug = live_event(app)
+    event = one("SELECT * FROM events WHERE slug = ?", (slug,))
+    run_all("2026-12-05T10:00")
+    clock.set_now(clock.to_utc("2026-12-06T09:03"))                     # 3 minutes after the deadline: judging starts
+    d = DB()
+    try:
+        engine.tick(d)
+        stuck = d.one("SELECT id FROM teams WHERE project_name = 'MediQueue'")["id"]
+        d.run("UPDATE jobs SET status = 'running', lease_until = '2099-01-01T00:00:00+00:00' WHERE team_id = ? AND kind = 'facts'",
+              (stuck,))                                                  # a worker hangs on this team, far past any lease
+        d.commit()
+        while engine.run_due(d):
+            pass
+    finally:
+        d.close()
+    e = one("SELECT * FROM events WHERE id = ?", (event["id"],))
+    assert e["status"] == "judging" and json.loads(e["settings"])["judging_started"].startswith("2026-12-06T03:33")
+    assert not one("SELECT 1 AS x FROM jobs WHERE dedupe = ?", (f"rank:{event['id']}",))     # still waiting for MediQueue
+
+    run_all("2026-12-06T09:22", rounds=40)                                # 19 minutes in: the clock ranks who is ready
+    ranked = {r["team_id"] for r in all_("SELECT team_id FROM ranking WHERE event_id = ?", (event["id"],))}
+    assert len(ranked) == 2 and stuck not in ranked
+    # the two shortlisted teams got their deep reviews, so the reports are ready at once, without waiting for MediQueue
+    assert json.loads(one("SELECT settings FROM events WHERE id = ?", (event["id"],))["settings"]).get("reports_ready")
+    from arbiter import ranking
+    d = DB()
+    try:
+        order = ranking.order(d, one("SELECT * FROM events WHERE id = ?", (event["id"],)))
+    finally:
+        d.close()
+    assert order[-1]["team"]["id"] == stuck and len(order) == 3          # shown last until its report arrives
+    with app.app_context():
+        assert engine.has_work(DB()) is True                              # the stuck job still runs: the worker stays awake
+
+
+def test_one_answer_is_given_up_at_its_deadline(monkeypatch):
+    import time as _time
+    lines = iter(['data: {"choices":[{"delta":{"content":"{\\"a\\""}}]}'] * 3)
+    with pytest.raises(ai.AIUnavailable):
+        ai.read_stream("m", lines, deadline=_time.monotonic() - 1)
+    out = ai.read_stream("m", iter(['data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}', "data: [DONE]"]),
+                         deadline=_time.monotonic() + 60)
+    assert out["text"] == "ok" and out["finish"] == "stop"
+
+
+def test_the_check_runs_the_browser_alongside_the_build_with_the_machines_chrome():
+    from arbiter.runner import WORKFLOW, CHECK_SCRIPT
+    assert "timeout-minutes: 10" in WORKFLOW and "playwright install" not in WORKFLOW and 'channel: "chrome"' in WORKFLOW
+    assert WORKFLOW.index("runs while the code is built") < WORKFLOW.index("install, build and test") < WORKFLOW.index("the browser's results")
+    assert "END = time.time() + 360" in CHECK_SCRIPT
+
+
+def test_the_clock_declares_the_reports_ready_even_if_a_deep_review_hangs(app, monkeypatch):
+    FakeGitHub(monkeypatch)
+    FakeModels(monkeypatch)
+    c, token, org, slug = live_event(app)
+    event = one("SELECT * FROM events WHERE slug = ?", (slug,))
+    clock.set_now(clock.to_utc("2026-12-06T09:30"))
+    started = (clock.utcnow() - __import__("datetime").timedelta(minutes=engine.FINISH_BY_MIN + 1)).isoformat(timespec="seconds")
+    d = DB()
+    try:
+        d.run("UPDATE events SET status = 'judging', settings = ? WHERE id = ?", (json.dumps({"judging_started": started}), event["id"]))
+        e = d.one("SELECT * FROM events WHERE id = ?", (event["id"],))
+        engine.judging_clock(d, e)                                       # the ranking has not been made: no finish yet
+        assert not d.one("SELECT 1 AS x FROM jobs WHERE dedupe = ?", (f"finish:{event['id']}",))
+        engine.enqueue(d, "rank", event["id"], dedupe=f"rank:{event['id']}")
+        d.run("UPDATE jobs SET status = 'done' WHERE dedupe = ?", (f"rank:{event['id']}",))   # ranked; a deep review still hangs
+        engine.judging_clock(d, e)
+        assert d.one("SELECT 1 AS x FROM jobs WHERE dedupe = ? AND status = 'queued'", (f"finish:{event['id']}",))
+    finally:
+        d.close()
