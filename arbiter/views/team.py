@@ -186,6 +186,9 @@ def register(app):
     def certificate_check(code):
         """Anyone can check a certificate: its code shows who it was given to, for which hackathon, and when."""
         auth.load_user()
+        from .. import limits
+        if limits.too_many("certificate_check"):
+            abort(429)
         row = g.db.one("SELECT c.*, e.name AS event_name, e.slug, e.ends_at, o.name AS org_name, t.name AS team_name, t.project_name "
                        "FROM certificates c JOIN events e ON e.id = c.event_id JOIN organizations o ON o.id = e.org_id "
                        "JOIN teams t ON t.id = c.team_id WHERE c.code = ?", ((code or "").strip().upper()[:20],))

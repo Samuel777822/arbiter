@@ -11,7 +11,7 @@
   <div class="grid-lines"></div>
   <div>
     <div class="lbl rv"><b>§ 01</b> &nbsp;Results · {{ event.name }}</div>
-    <h1 class="rv" style="--d:1">{{ rows | length }} teams ranked.<br><span class="serif">You and your judges decide.</span></h1>
+    <h1 class="rv" style="--d:1">{{ rows | length }} team{{ 's' if rows | length != 1 }} ranked.<br><span class="serif">You and your judges decide.</span></h1>
     <p class="sub rv" style="--d:2">Teams in {{ 'your order (judges or organizers moved teams)' if moved else "Arbiter's recommended order" }}.
       Move any team with its ▲ ▼ arrows, tick each prize, then publish. Every project gets its permanent page, with its awards.
       You see exactly what your judges see, plus <b>Judges' scores</b>.</p>
@@ -19,7 +19,7 @@
   <div class="upnext rv" style="--d:3">
     <div class="lbl">{{ 'Ready to publish?' if judging else ('Published' if event.status in ('results', 'closed') else 'Not yet') }}</div>
     {% set scored = rows | selectattr('judges') | list %}
-    <div class="org-figs"><div><b>{{ rows | length }}</b><span>teams ranked</span></div><div><b>{{ scored | length }}</b><span>scored by judges</span></div><div><b>{{ moves | selectattr('team_id') | list | length }}</b><span>moves</span></div></div>
+    <div class="org-figs"><div><b>{{ rows | length }}</b><span>team{{ 's' if rows | length != 1 }} ranked</span></div><div><b>{{ scored | length }}</b><span>scored by judges</span></div><div><b>{{ moves | selectattr('team_id') | list | length }}</b><span>moves</span></div></div>
     {% if judging %}<a class="btn" href="#publish">Give prizes and publish <span class="arr">↓</span></a>
     {% elif event.status in ('results', 'closed') %}<a class="btn glass" href="/g/{{ event.slug }}">Open the public gallery ↗</a>{% endif %}
   </div>

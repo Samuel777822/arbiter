@@ -76,3 +76,27 @@ def test_a_team_checked_late_still_gets_its_place_and_its_deep_review(app, monke
     assert row and row["deep"] == 1 and row["ai_rank"] == 1                  # its fair place: first, in the deep-review group
     assert one("SELECT 1 AS x FROM reports WHERE team_id = ? AND kind = 'deep'", (best,))   # and the same closer look
     assert one("SELECT 1 AS x FROM jobs WHERE team_id = ? AND kind = 'write'", (best,))     # and its write-up for the judges
+
+
+def test_a_team_arbiter_could_not_check_is_said_plainly_with_everything_it_submitted(app, monkeypatch):
+    FakeGitHub(monkeypatch)
+    FakeModels(monkeypatch)
+    c, token, org, slug = live_event(app)
+    run_all("2026-12-05T10:00")
+    for t in ("2026-12-06T09:20", "2026-12-06T09:22", "2026-12-06T09:24"):
+        run_all(t, rounds=40)
+    team = one("SELECT * FROM teams WHERE project_name = 'MediQueue'")
+    d = DB()
+    try:
+        engine._after_failure(d, {"team_id": team["id"], "event_id": team["event_id"], "kind": "review",
+                                  "last_error": "AIUnavailable: no model answered"})
+        d.commit()
+    finally:
+        d.close()
+    page = c.get(f"/judge/{slug}/t/{team['slug']}").get_data(as_text=True)
+    assert "Check this team yourself" in page and "The AI service did not answer." in page and "will try again" not in page
+    assert 'class="gauge' not in page                                      # no 0/100 that looks like a verdict
+    assert "Everything they submitted" in page and "Their one line" in page and "Not answered" in page
+    assert team["repo_url"] in page and "Their code on GitHub" in page
+    room = c.get(f"/judge/{slug}").get_data(as_text=True)
+    assert "couldn" in room and "look yourself" in room

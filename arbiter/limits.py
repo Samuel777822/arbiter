@@ -17,6 +17,7 @@ LIMITS = {
     "join_event": (20, 600),             # hackathon codes typed in: stops guessing
     "team_join": (20, 600),              # team codes typed in: stops guessing
     "dev_login": (30, 600),
+    "certificate_check": (60, 600),      # 1 Dec: certificate codes looked up: a person checks a few, a guesser thousands
 }
 _hits: dict[tuple[str, str], deque] = defaultdict(deque)
 _lock = threading.Lock()

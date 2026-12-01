@@ -995,7 +995,24 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
 .sub-dl > div{display:contents}
 .sub-dl dt,.sub-dl dd{padding:10px 0; border-top:1px solid var(--line); overflow-wrap:anywhere}
 .sub-dl dt{font:500 10.5px/1.9 var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--fg-3); padding-right:14px}
-.sub-round h3{margin-top:24px; display:flex; gap:10px; align-items:center}
+.sub-round h3{margin-top:24px; display:flex; flex-wrap:wrap; gap:10px; align-items:center} .sub-round h3 small{font-size:12px; font-weight:400}
+.sub-none{color:var(--fg-3); font-style:italic} .sub-long{white-space:pre-line; line-height:1.6}
+.pitch-own{margin-top:8px; font-size:14px; color:#c2bdc6} .pitch-own span{font:500 10.5px var(--mono); letter-spacing:.1em; text-transform:uppercase; color:#9a95a0; margin-right:6px}
+/* 1 Dec: the team's own images, shown; the demo video, one click away */
+.sub-pics{display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px; margin:6px 0 14px}
+.sub-pics a{display:flex; flex-direction:column; gap:6px; text-decoration:none; color:var(--fg-3); font-size:12px}
+.sub-pics img{width:100%; aspect-ratio:16/10; object-fit:cover; border-radius:var(--r); border:1px solid var(--line); background:var(--panel-2)}
+.sub-video{display:flex; align-items:center; gap:16px; margin:4px 0 16px; padding:16px 20px; border-radius:var(--r-lg); text-decoration:none;
+  color:var(--fg); border:1px solid color-mix(in srgb, var(--a) 35%, var(--line)); background:linear-gradient(150deg, color-mix(in srgb, var(--a) 8%, var(--panel)), var(--panel))}
+.sub-play{width:44px; height:44px; flex:none; display:grid; place-items:center; border-radius:50%; color:#fff; background:linear-gradient(135deg, var(--b1), var(--b2))}
+.sub-video span:not(.sub-play){display:flex; flex-direction:column; min-width:0} .sub-video small{color:var(--fg-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.sub-video i{margin-left:auto; font-style:normal; color:var(--fg-3)}
+/* 1 Dec: Arbiter could not check this team: said plainly, with everything the judge needs */
+.tm-unchecked{margin-top:16px; padding:22px 24px; border-radius:var(--r-lg); border:1px solid color-mix(in srgb, var(--warn) 45%, var(--line));
+  background:linear-gradient(150deg, color-mix(in srgb, var(--warn) 10%, var(--panel)), var(--panel) 70%)}
+.tm-unchecked .lbl{color:var(--warn)} .tm-unchecked h2{font-size:24px; letter-spacing:-.03em; margin-top:8px}
+.tm-unchecked p{margin-top:8px; max-width:80ch; color:var(--fg-2)} .tm-unchecked p b{color:var(--fg)}
+.tm-unchecked-links{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px}
 .findings{font-size:14.5px}
 
 /* the score panel: sticky, with a live radar of your scores against Arbiter's */

@@ -112,6 +112,7 @@
         <span class="rk-n"><b>{{ t.project_name or t.name }}</b>{% if not r.same_name %}<span class="team">{{ t.name }}</span>{% endif %}{{ delta(r) }}</span>
         <span class="rk-l">{{ r.one_line or r.summary or 'Arbiter is still writing this report.' }}</span>
         <span class="rk-tags">{% if r in room.picks %}<span class="chip a"><i></i>Arbiter's pick</span>{% elif r.kind == 'deep' or r in room.deep %}<span class="chip"><i></i>Looked at closely</span>{% endif %}
+          {%- if r.unchecked %}<span class="chip warn"><i></i>Arbiter couldn't check it: look yourself</span>{% endif %}
           {%- if r.rule_break %}<span class="chip bad"><i></i>Built before the event?</span>{% endif %}
           {%- for w in r.flag_labels[:2] %}<span class="chip bad"><i></i>{{ w }}</span>{% endfor %}{% if r.flag_labels | length > 2 %}<span class="chip bad">+{{ r.flag_labels | length - 2 }} more</span>{% endif %}</span>
         {% if r.g and r.g.moved_by %}<span class="rk-by">Moved by {{ r.g.moved_by.split('@')[0] }}</span>{% endif %}

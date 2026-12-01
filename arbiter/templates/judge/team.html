@@ -32,6 +32,7 @@
       {% if v.track %}· {{ v.track.name }}{% endif %}{% if v.problem %} · {{ v.problem.code }}{% endif %}</div>
     <h1 class="rv" style="--d:1">{{ t.project_name or t.name }}</h1>
     {% if s.one_line or t.tagline %}<p class="pitch rv" style="--d:2">{{ s.one_line or t.tagline }}</p>{% endif %}
+    {% if s.one_line and t.tagline and t.tagline != s.one_line %}<p class="pitch-own rv" style="--d:2"><span>In their words:</span> “{{ t.tagline }}”</p>{% endif %}
     <div class="links rv" style="--d:3">
       {% if t.live_url %}<a class="btn sm glass" href="{{ t.live_url }}" target="_blank" rel="noopener">Live site ↗</a>{% endif %}
       {% if t.repo_url %}<a class="btn sm glass" href="{{ t.repo_url }}" target="_blank" rel="noopener">Code ↗</a>{% endif %}
@@ -40,7 +41,7 @@
       {% if v.place and v.place.g and v.place.g.pick %}<span class="chip a"><i></i>Arbiter's pick</span>{% elif v.report and v.report.kind == 'deep' %}<span class="chip"><i></i>Looked at closely</span>{% endif %}
     </div>
   </div>
-  {% if score is not none %}
+  {% if score is not none and not v.r.unchecked %}
   <a class="gauge rv" style="--d:2" href="#part-by-part" title="See the score part by part">
     <svg viewBox="0 0 230 130" aria-hidden="true"><path class="g-bg" d="M20 120 A95 95 0 0 1 210 120" fill="none" stroke-width="10" stroke-linecap="round"/>
       <path class="g-fg" d="M20 120 A95 95 0 0 1 210 120" fill="none" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="{{ score }} 100"/></svg>
@@ -50,6 +51,21 @@
   {% endif %}
 </section>
 
+{% if v.r.unchecked %}
+{# 1 Dec (boss): never pretend. Arbiter could not check this team: say what happened and hand the judge everything. #}
+<div class="tm-unchecked" role="alert">
+  <div class="lbl">⚠ Check this team yourself</div>
+  <h2>Arbiter could not check this project.</h2>
+  <p><b>What happened:</b> {{ v.r.unchecked }} Arbiter tried, then tried again, and stopped rather than keep you waiting.
+    It has <b>no score</b> for this team and does not rank it on merit: please look at it yourself and score it like any other.</p>
+  <div class="tm-unchecked-links">
+    {% if t.repo_url %}<a class="btn sm" href="{{ t.repo_url }}" target="_blank" rel="noopener">Their code on GitHub ↗</a>{% endif %}
+    {% if t.live_url %}<a class="btn sm" href="{{ t.live_url }}" target="_blank" rel="noopener">Their live site ↗</a>{% endif %}
+    {% if video.url %}<a class="btn sm" href="{{ video.url }}" target="_blank" rel="noopener">Their demo video ↗</a>{% endif %}
+    <a class="btn sm quiet" href="#submitted">Everything they submitted ↓</a>
+  </div>
+</div>
+{% endif %}
 {% for x in s.at_a_glance or [] if x.label == 'Built during the event?' and x.tone == 'bad' %}
 <div class="warnband"><span class="lbl">⚠ Ask about this first</span><p><b>Ask about this first:</b> {{ x.why }} Arbiter's place and score assume the team can explain it.</p></div>
 {% endfor %}
@@ -87,7 +103,8 @@
       {% if cut > 0 %}<p class="tm-v-rest">{{ vtext[cut + 2:] }}</p>{% endif %}</div>{% endif %}
     {% if v.shots %}<div class="tm-devices">{% for vw in v.shots %}<figure class="tm-dev {{ 'phone' if vw == 'mobile' else 'laptop' }}"><a href="/screens/{{ t.id }}/{{ vw }}" target="_blank" rel="noopener" title="Open full size">{% if vw != 'mobile' %}<span class="tm-dev-bar"><i></i><i></i><i></i><b>{{ (t.live_url or '').replace('https://', '').replace('http://', '')[:48] }}</b></span>{% endif %}<img src="/screens/{{ t.id }}/{{ vw }}" alt="Their live site on a {{ 'phone' if vw == 'mobile' else 'computer' }}" loading="lazy"></a><figcaption>{{ 'Phone' if vw == 'mobile' else 'Computer' }} · as Arbiter saw it</figcaption></figure>{% endfor %}</div>{% endif %}
     {% if s.what_it_is %}<div class="tm-built"><h3>What they built</h3>{% for para in s.what_it_is %}{{ prose(para) }}{% endfor %}</div>{% endif %}
-    {% if not s %}<p class="muted">The full explanation is being written; it appears here within a few minutes. Until then, see “Full findings”.</p>{% endif %}
+    {% if v.r.unchecked %}<p class="muted">Arbiter could not check this team, so there is no explanation from it. See the box above: everything the team submitted is in “Everything they submitted”.</p>
+    {% elif not s %}<p class="muted">The full explanation is being written; it appears here within a few minutes. Until then, see “Full findings”.</p>{% endif %}
   </div>{% endcall %}
 
   {% if s.strengths or s.concerns %}
@@ -148,7 +165,7 @@
     {% else %}<p class="muted">Not written yet.</p>{% endif %}
   </div>{% endcall %}
 
-  {% call sec(8, "Arbiter's score", 'part by part', id='part-by-part', icon='sliders', preview=((score ~ ' / 100') if score is not none else '')) %}<div class="sec-body">
+  {% call sec(8, "Arbiter's score", 'part by part', id='part-by-part', icon='sliders', preview=('no score' if v.r.unchecked else (score ~ ' / 100') if score is not none else '')) %}<div class="sec-body">
     {% if v.breakdown and v.breakdown.rows %}
     <p class="muted">Each part is scored out of 10. Its weight is how much it counts. Together the parts make {{ score }} out of 100.</p>
     <div class="bd-stack" aria-hidden="true">{% for r in v.breakdown.rows if r.score is not none %}<i style="width:{{ r.points }}%" title="{{ r.name }}: {{ '%g' | format(r.points) }} points"></i>{% endfor %}<em></em></div>
@@ -161,16 +178,28 @@
     {% else %}<p class="muted">No score yet.</p>{% endif %}
   </div>{% endcall %}
 
-  {% call sec(9, 'Everything they submitted', icon='mail', preview=(v.answers | length) ~ ' round' ~ ('s' if v.answers | length != 1 else '')) %}<div class="sec-body wide">
+  {% call sec(9, 'Everything they submitted', 'their words, files and links', icon='mail', id='submitted', open=v.r.unchecked, preview=(v.answers | length) ~ ' round' ~ ('s' if v.answers | length != 1 else '')) %}<div class="sec-body wide">
+    {% if video.url %}<a class="sub-video" href="{{ video.url }}" target="_blank" rel="noopener"><span class="sub-play" aria-hidden="true">▶</span>
+      <span><b>Watch their demo video</b><small>{{ video.url }}</small></span><i>↗</i></a>{% endif %}
+    <p class="muted">Everything the team gave Arbiter, exactly as they wrote it. Nothing is left out: a question they skipped says so.</p>
     <dl class="sub-dl">
+      <div><dt>Project</dt><dd><b>{{ t.project_name or 'No project name given' }}</b> <small class="faint">by team {{ t.name }}</small></dd></div>
+      <div><dt>Their one line</dt><dd>{% if t.tagline %}“{{ t.tagline }}”{% else %}<span class="sub-none">Not given</span>{% endif %}</dd></div>
+      {% if t.own_idea %}<div><dt>What they are building</dt><dd class="sub-long">{{ t.own_idea }}</dd></div>{% endif %}
+      {% if v.track %}<div><dt>Track</dt><dd>{{ v.track.name }}</dd></div>{% endif %}
+      {% if v.problem %}<div><dt>Problem statement</dt><dd><b>{{ v.problem.code }}</b> {{ v.problem.title }}</dd></div>{% endif %}
       <div><dt>Live site</dt><dd>{% if t.live_url %}<a href="{{ t.live_url }}" target="_blank" rel="noopener">{{ t.live_url }}</a>{% else %}None given{% endif %}</dd></div>
-      <div><dt>Code (GitHub)</dt><dd>{% if t.repo_url %}<a href="{{ t.repo_url }}" target="_blank" rel="noopener">{{ t.repo_url }}</a>{% else %}None given{% endif %}</dd></div>
-      <div><dt>Team</dt><dd>{% for m in v.members %}{{ m.name or m.email.split('@')[0] }}{% if m.github_username %} <small class="faint">(GitHub: {{ m.github_username }})</small>{% endif %}{{ ', ' if not loop.last }}{% else %}Added by the organizer{% endfor %}</dd></div>
+      <div><dt>Code (GitHub)</dt><dd>{% if t.repo_url %}<a href="{{ t.repo_url }}" target="_blank" rel="noopener">{{ t.repo_url }}</a>{% if t.repo_private %} <small class="faint">(private: Arbiter was given access)</small>{% endif %}{% else %}None given{% endif %}</dd></div>
+      <div><dt>Team ({{ v.members | length }})</dt><dd>{% for m in v.members %}{{ m.name or m.email.split('@')[0] }}{% if m.role == 'lead' %} <small class="faint">(lead)</small>{% endif %}{% if m.github_username %} <small class="faint">· GitHub: {{ m.github_username }}</small>{% endif %}{{ ', ' if not loop.last }}{% else %}Added by the organizer{% endfor %}</dd></div>
     </dl>
     {% for a in v.answers %}
-    <div class="sub-round"><h3>{{ a.phase.name }}{% if a.sub and a.sub.late %} <span class="chip warn"><i></i>submitted late</span>{% endif %}</h3>
-      {% if a.rows or a.files %}<dl class="sub-dl">{% for r in a.rows %}<div><dt>{{ r.label }}</dt><dd>{% if r.value.startswith('http') %}<a href="{{ r.value }}" target="_blank" rel="noopener">{{ r.value }}</a>{% else %}{{ r.value }}{% endif %}</dd></div>{% endfor %}
-        {% for f in a.files %}<div><dt>File</dt><dd><a href="/files/{{ f.id }}">{{ f.filename }}</a></dd></div>{% endfor %}</dl>
+    <div class="sub-round"><h3>{{ a.phase.name }}{% if a.sub and a.sub.late %} <span class="chip warn"><i></i>submitted late</span>{% endif %}
+      <small class="faint">{% if a.sub and a.sub.status == 'submitted' %}submitted {{ (a.sub.submitted_at or '')[:16] | replace('T', ' ') }} UTC{% elif a.sub %}not submitted (draft){% else %}nothing started{% endif %}</small></h3>
+      {% if a.rows or a.files %}<dl class="sub-dl">{% for r in a.rows %}<div><dt>{{ r.label }}</dt><dd class="sub-long">{% if r.empty %}<span class="sub-none">Not answered</span>{% elif r.value.startswith('http') %}<a href="{{ r.value }}" target="_blank" rel="noopener">{{ r.value }}</a>{% else %}{{ r.value }}{% endif %}</dd></div>{% endfor %}
+        {% for f in a.files if not f.mime.startswith('image/') %}<div><dt>File</dt><dd><a href="/files/{{ f.id }}">{{ f.filename }}</a>
+          <small class="faint">{{ {'application/pdf': 'PDF', 'text/markdown': 'Text', 'text/plain': 'Text'}.get(f.mime, 'Slides') }} · {{ (f.size_bytes / 1024) | round | int }} KB</small></dd></div>{% endfor %}</dl>
+        {% set ns_img = namespace(n=0) %}{% for f in a.files if f.mime.startswith('image/') %}{% set ns_img.n = ns_img.n + 1 %}{% endfor %}
+        {% if ns_img.n %}<div class="sub-pics">{% for f in a.files if f.mime.startswith('image/') %}<a href="/files/{{ f.id }}" target="_blank" rel="noopener"><img src="/files/{{ f.id }}" alt="{{ f.filename }}" loading="lazy"><span>{{ f.filename }}</span></a>{% endfor %}</div>{% endif %}
       {% else %}<p class="muted">Nothing was entered for this round.</p>{% endif %}</div>
     {% endfor %}
   </div>{% endcall %}

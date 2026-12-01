@@ -91,7 +91,7 @@
       <p class="small muted">{{ v.commits.total }} commits{% if v.commits.before_start %} · {{ v.commits.before_start }} before the start ({{ v.commits.lines_before_start }} lines){% endif %}{% if v.commits.after_deadline %} · {{ v.commits.after_deadline }} after the deadline (not judged){% endif %}</p></div>{% endif %}
     {% if v.commits.contributors %}<div><h3>Who built it</h3><div class="ppl">{% for p in v.commits.contributors %}<div><span>{{ p.who }}</span><i style="--w:{{ p.share }}%"></i><em>{{ p.share }}%</em></div>{% endfor %}</div></div>{% endif %}
     {% for a in v.answers if a.rows or a.files %}<div><h3>{{ a.phase.name }}{% if a.sub and a.sub.late %} · submitted late{% endif %}</h3>
-      {% for row in a.rows %}<p style="margin:0 0 10px"><b>{{ row.label }}</b><br><span style="white-space:pre-wrap">{{ row.value }}</span></p>{% endfor %}
+      {% for row in a.rows %}<p style="margin:0 0 10px"><b>{{ row.label }}</b><br><span style="white-space:pre-wrap">{% if row.empty %}<i class="muted">Not answered</i>{% else %}{{ row.value }}{% endif %}</span></p>{% endfor %}
       {% for f in a.files %}<p><a href="/files/{{ f.id }}">{{ f.filename }}</a></p>{% endfor %}</div>{% endfor %}
     <p class="small muted">{% if v.team.repo_url %}<a href="{{ v.team.repo_url }}" rel="noopener" target="_blank">Repository</a>{% endif %}
       {% if v.team.live_url %} · <a href="{{ v.team.live_url }}" rel="noopener" target="_blank">Live site</a>{% endif %}

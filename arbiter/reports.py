@@ -22,6 +22,8 @@ def team_view(db: DB, event: dict, team: dict, order: list | None = None) -> dic
             v = values.get(f["id"], "")
             if v and v not in ("[]", "{}"):
                 rows.append({"label": f["label"], "value": _pretty(f["type"], v)})
+            elif f["type"] != "file":                           # 1 Dec: a question left blank is shown as blank, never hidden
+                rows.append({"label": f["label"], "value": "", "empty": True})
         files = db.all("SELECT * FROM attachments WHERE submission_id = ?", (sub["id"],)) if sub else []
         answers.append({"phase": phase, "sub": sub, "rows": rows, "files": files})
     short = db.one("SELECT * FROM shortlist WHERE event_id = ? AND team_id = ?", (event["id"], team["id"]))
@@ -241,6 +243,9 @@ def room(db: DB, event: dict) -> dict:
         r["breakdown"] = score_breakdown(setup, data) if r["report"] else None
         r["flags"] = [f for f in data.get("flags") or [] if isinstance(f, dict) and f.get("severity") == "warn"]
         r["same_name"] = same_name(r["team"])
+        r["unchecked"] = data.get("unchecked", "")                    # 1 Dec: Arbiter could not check it; the judge must
+        if r["unchecked"]:
+            r["score"] = None                                         # never show a 0 that looks like a verdict
     lines = {}                                       # each team's one line from the writer, for the room's list
     for f in db.all("SELECT f.team_id, f.data FROM facts f JOIN teams tm ON tm.id = f.team_id WHERE tm.event_id = ? AND f.kind = 'story'",
                     (event["id"],)):

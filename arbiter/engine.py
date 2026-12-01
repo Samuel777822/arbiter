@@ -917,6 +917,9 @@ def _after_failure(db: DB, job: dict) -> None:
         event = db.one("SELECT * FROM events WHERE id = ?", (job["event_id"],))
         body = empty_report("Arbiter could not finish this team's report (" + job["last_error"].split("\n")[0][:120] + ").", "other")
         body["checks"] = []
+        from .progress import plain_error
+        why = plain_error(job["last_error"]).replace("; Arbiter will try again", "").rstrip(".") + "."
+        body["unchecked"] = why                                  # 1 Dec: the judges are told to check this team themselves
         save_report(db, event, ev.load(db, event), team, "base", body, "none")
 
 
