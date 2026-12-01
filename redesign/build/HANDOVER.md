@@ -120,6 +120,14 @@ Nothing is committed. Ask the boss before any commit/push/prod.
 project/leaderboard/progress, organizer pages + setup, founders; sweep all 65 pages (both themes, 1440 + 390); perf numbers;
 fix ranking.order() N+1; ask the boss to pick typeface + mark.
 
+19. **1 Dec round (boss: speed, arrows, black hole, portal, report)**: speed fixes (grid on a fixed GPU layer, static aurora without blur,
+   no backdrop-filter / blend modes, beams drift as one layer, spotlight once per frame, `engine.latest_reports` one-query ranking);
+   measured locally 50–60 fps scrolling, 7–25 ms server time. ▲ ▼ arrows replace drag (room.js rewritten, saves queued). Black hole rebuilt
+   after studying the Interstellar/EHT renders (lensed halo over and under, Doppler-bright side, thin streaked disk, photon ring, flare).
+   Portal `/` hand-designed on the pre-rendered Crimson stripe art (`art/stage-wide.webp`, `stage-tall.webp`), no legacy.css. Team report
+   sections hand-designed (verdict card, device frames, counted strengths/weigh tiles, lit journey, claim rows, commit timeline, equaliser).
+   Live first-visit TTFB ~3.3 s vs 0.35 s warm = Render/Neon waking up (server, not front end).
+
 ## Decisions (boss)
 - **Mark: B1, the refined line (boss, 30 Nov, final).** Used everywhere (rail, header, footer, cards via cards.draw_mark). The favicon
   stays the B2 Crimson tile (reads best at 16 px). Typeface: **Beam** (boss, 30 Nov, final; CHOSEN = "beam" in tools/make_arbiter_font.py).

@@ -13,8 +13,8 @@
   </span>{% endif %}{% endblock %}
 {% block content %}
 {% macro prose(text) %}{% for p in (text or '').split('\n\n') if p.strip() %}<p>{{ p.strip() }}</p>{% endfor %}{% endmacro %}
-{% macro sec(no, title, note='', open=false, id='') %}<details class="tm-sec"{{ ' open' if open }}{% if id %} id="{{ id }}"{% endif %}>
-  <summary><span class="no">{{ '%02d' % no }}</span><h2>{{ title }}{% if note %}<span class="serif">{{ note }}</span>{% endif %}</h2><span class="pm" aria-hidden="true">+</span></summary>
+{% macro sec(no, title, note='', open=false, id='', icon='dot', preview='') %}<details class="tm-sec"{{ ' open' if open }}{% if id %} id="{{ id }}"{% endif %}>
+  <summary><span class="no">{{ '%02d' % no }}</span><span class="tm-sec-ic" aria-hidden="true"><svg><use href="#i-{{ icon }}"/></svg></span><h2>{{ title }}{% if note %}<span class="serif">{{ note }}</span>{% endif %}</h2>{% if preview %}<span class="tm-sec-pv">{{ preview }}</span>{% endif %}<span class="pm" aria-hidden="true">+</span></summary>
   {{ caller() }}</details>{% endmacro %}
 {% set video = namespace(url='') %}{% for a in v.answers %}{% for r in a.rows %}{% if not video.url and ('video' in r.label|lower or 'demo' in r.label|lower) and r.value.startswith('http') %}{% set video.url = r.value %}{% endif %}{% endfor %}{% endfor %}
 {% set score = v.report.score if v.report else none %}
@@ -79,21 +79,27 @@
   {% endif %}
 
   <div class="secs">
-  {% call sec(2, 'Overview', 'two minutes', open=true) %}<div class="sec-body prose">
-    {% if s.verdict %}<p class="lead">{{ s.verdict }}</p>{% elif v.r.plain_summary %}<p class="lead">{{ v.r.plain_summary }}</p>{% endif %}
-    {% if v.shots %}<div class="shots">{% for vw in v.shots %}<figure><a href="/screens/{{ t.id }}/{{ vw }}" target="_blank" rel="noopener" title="Open full size"><img src="/screens/{{ t.id }}/{{ vw }}" alt="Their live site on a {{ 'phone' if vw == 'mobile' else 'computer' }}" loading="lazy"></a><figcaption>Their live site on a {{ 'phone' if vw == 'mobile' else 'computer' }}, as Arbiter saw it</figcaption></figure>{% endfor %}</div>{% endif %}
-    {% if s.what_it_is %}<h3>What they built</h3>{% for para in s.what_it_is %}{{ prose(para) }}{% endfor %}{% endif %}
+  {% call sec(2, 'Overview', 'two minutes', open=true, icon='rank', preview='The verdict, what they built') %}<div class="sec-body prose wide">
+    {% set vtext = s.verdict or v.r.plain_summary or '' %}
+    {% if vtext %}{% set cut = vtext.find('. ') %}
+    <div class="tm-verdict"><div class="lbl"><b>§</b> &nbsp;Arbiter's verdict</div>
+      <p class="tm-v-lead">{{ vtext[:cut + 1] if cut > 0 else vtext }}</p>
+      {% if cut > 0 %}<p class="tm-v-rest">{{ vtext[cut + 2:] }}</p>{% endif %}</div>{% endif %}
+    {% if v.shots %}<div class="tm-devices">{% for vw in v.shots %}<figure class="tm-dev {{ 'phone' if vw == 'mobile' else 'laptop' }}"><a href="/screens/{{ t.id }}/{{ vw }}" target="_blank" rel="noopener" title="Open full size">{% if vw != 'mobile' %}<span class="tm-dev-bar"><i></i><i></i><i></i><b>{{ (t.live_url or '').replace('https://', '').replace('http://', '')[:48] }}</b></span>{% endif %}<img src="/screens/{{ t.id }}/{{ vw }}" alt="Their live site on a {{ 'phone' if vw == 'mobile' else 'computer' }}" loading="lazy"></a><figcaption>{{ 'Phone' if vw == 'mobile' else 'Computer' }} · as Arbiter saw it</figcaption></figure>{% endfor %}</div>{% endif %}
+    {% if s.what_it_is %}<div class="tm-built"><h3>What they built</h3>{% for para in s.what_it_is %}{{ prose(para) }}{% endfor %}</div>{% endif %}
     {% if not s %}<p class="muted">The full explanation is being written; it appears here within a few minutes. Until then, see “Full findings”.</p>{% endif %}
   </div>{% endcall %}
 
   {% if s.strengths or s.concerns %}
-  {% call sec(3, 'Strengths & what to weigh') %}<div class="sec-body"><div class="two" style="margin-top:0">
-    <div class="spot"><span class="chip ok"><i></i>Its strengths</span><ul>{% for x in s.strengths %}<li>{{ x }}</li>{% endfor %}</ul></div>
-    <div class="spot w"><span class="chip warn"><i></i>What to weigh</span><ul>{% for x in s.concerns %}<li>{{ x }}</li>{% endfor %}</ul></div>
+  {% call sec(3, 'Strengths & what to weigh', icon='scale', preview=((s.strengths or []) | length) ~ ' strengths · ' ~ ((s.concerns or []) | length) ~ ' to weigh') %}<div class="sec-body wide"><div class="tm-sw">
+    <div class="tm-sw-col ok"><div class="tm-sw-h"><b>{{ (s.strengths or []) | length }}</b><span>Its strengths</span></div>
+      <ul>{% for x in s.strengths %}<li><i aria-hidden="true">✓</i><span>{{ x }}</span></li>{% endfor %}</ul></div>
+    <div class="tm-sw-col warn"><div class="tm-sw-h"><b>{{ (s.concerns or []) | length }}</b><span>What to weigh</span></div>
+      <ul>{% for x in s.concerns %}<li><i aria-hidden="true">!</i><span>{{ x }}</span></li>{% endfor %}</ul></div>
   </div></div>{% endcall %}
   {% endif %}
 
-  {% call sec(4, 'Ask at the demo', (qs | length ~ ' question' ~ ('s' if qs | length != 1 else '')) if qs else '', id='questions') %}<div class="sec-body wide">
+  {% call sec(4, 'Ask at the demo', (qs | length ~ ' question' ~ ('s' if qs | length != 1 else '')) if qs else '', id='questions', icon='flag', preview='Pick yours; each has a strong and a worrying answer') %}<div class="sec-body wide">
     <p class="muted" style="max-width:70ch">Arbiter wrote these from what it found, for this team and this hackathon. Pick the ones you want; each says
       why it matters and what a strong or a worrying answer sounds like. You don't need to ask them all.</p>
     {% if qs %}
@@ -107,27 +113,27 @@
         <p class="ask">“{{ q.ask }}”</p>
         {% if q.why %}<p class="why"><b>Why ask:</b> {{ q.why }}</p>{% endif %}
         {% if q.strong_answer or q.weak_answer %}<div class="ans2"><div class="good"><b>A strong answer</b>{{ q.strong_answer }}</div><div class="weak"><b>A worrying answer</b>{{ q.weak_answer }}</div></div>{% endif %}
-      </div><label class="pick"><input type="checkbox" data-pick> Add to my list</label></li>{% endfor %}</ol>
+      </div><label class="pick"><input type="checkbox" data-pick><span>☆ Add to my list</span></label></li>{% endfor %}</ol>
     {% elif v.r.questions %}<ol class="qs">{% for q in v.r.questions %}<li><p class="ask">“{{ q }}”</p><span></span></li>{% endfor %}</ol>
     {% else %}<p class="muted">Not written yet.</p>{% endif %}
   </div>{% endcall %}
 
-  {% call sec(5, 'How someone uses it') %}<div class="sec-body prose">
-    {% if s.walkthrough %}<ol class="steps-n">{% for w in s.walkthrough %}<li><div><h3>{{ w.title }}</h3>{{ prose(w.text) }}</div></li>{% endfor %}</ol>
+  {% call sec(5, 'How someone uses it', icon='users', preview=((s.walkthrough or []) | length) ~ ' screens, step by step') %}<div class="sec-body">
+    {% if s.walkthrough %}<ol class="tm-journey">{% for w in s.walkthrough %}<li><span class="tm-j-n">{{ loop.index }}</span><div><h3>{{ w.title }}</h3>{{ prose(w.text) }}</div></li>{% endfor %}</ol>
     {% else %}<p class="muted">Not written yet.</p>{% endif %}
   </div>{% endcall %}
 
-  {% call sec(6, 'What Arbiter checked', 'and what it found') %}<div class="sec-body wide">
+  {% call sec(6, 'What Arbiter checked', 'and what it found', icon='search', preview=((s.checks or []) | length) ~ ' checks · ' ~ ((s.claims or []) | length) ~ ' claims') %}<div class="sec-body wide">
     {% if s.checks %}<div class="checks">{% for c in s.checks %}
       <div class="spot"><h3>{{ c.what }}</h3><dl><dt>How</dt><dd>{{ c.how }}</dd><dt>Found</dt><dd>{{ c.found }}</dd><dt>Means</dt><dd>{{ c.means }}</dd></dl></div>{% endfor %}</div>{% endif %}
     {% if s.claims %}<h3 style="margin:28px 0 6px">What they said, and whether it holds</h3>
       {% for c in s.claims %}{% set vd = (c.verdict or '') | lower %}
-      <div class="claim"><span class="chip {{ {'true': 'ok', 'partly': 'warn', 'false': 'bad'}.get(vd, '') }}"><i></i>{{ {'true': 'Holds', 'partly': 'Partly', 'false': 'Does not hold'}.get(vd, "Couldn't check") }}</span>
-        <div><b>“{{ c.claim }}”</b>{{ prose(c.explanation) }}</div></div>{% endfor %}{% endif %}
+      <div class="claim {{ {'true': 'ok', 'partly': 'warn', 'false': 'bad'}.get(vd, 'unk') }}"><span class="chip {{ {'true': 'ok', 'partly': 'warn', 'false': 'bad'}.get(vd, '') }}"><i></i>{{ {'true': 'Holds', 'partly': 'Partly', 'false': 'Does not hold'}.get(vd, "Couldn't check") }}</span>
+        <div><q>{{ c.claim }}</q>{{ prose(c.explanation) }}</div></div>{% endfor %}{% endif %}
     {% if not s.checks and not s.claims %}<p class="muted">Not written yet. See “Full findings”.</p>{% endif %}
   </div>{% endcall %}
 
-  {% call sec(7, 'How they built it') %}<div class="sec-body prose">
+  {% call sec(7, 'How they built it', icon='code', preview=((s.github.timeline if s.github else []) | length) ~ ' changes, in order') %}<div class="sec-body prose">
     {% if s.github %}{% if s.github.explainer %}<aside class="gh-aside"><b>What is GitHub?</b> {{ s.github.explainer }}</aside>{% endif %}
       {% for para in s.github.story %}{{ prose(para) }}{% endfor %}
       {% if s.github.timeline %}<h3>Their work, change by change</h3>
@@ -135,10 +141,10 @@
     {% else %}<p class="muted">Not written yet.</p>{% endif %}
   </div>{% endcall %}
 
-  {% call sec(8, "Arbiter's score", 'part by part', id='part-by-part') %}<div class="sec-body">
+  {% call sec(8, "Arbiter's score", 'part by part', id='part-by-part', icon='sliders', preview=((score ~ ' / 100') if score is not none else '')) %}<div class="sec-body">
     {% if v.breakdown and v.breakdown.rows %}
     <p class="muted">Each part is scored out of 10. Its weight is how much it counts. Together the parts make {{ score }} out of 100.</p>
-    <div class="bd-stack" aria-hidden="true">{% for r in v.breakdown.rows if r.score is not none %}<i style="width:{{ r.points }}%" title="{{ r.name }}: {{ '%g' | format(r.points) }} points"></i>{% endfor %}</div>
+    <div class="bd-stack" aria-hidden="true">{% for r in v.breakdown.rows if r.score is not none %}<i style="width:{{ r.points }}%" title="{{ r.name }}: {{ '%g' | format(r.points) }} points"><span>{{ r.name | keyword }}</span></i>{% endfor %}<em></em></div>
     {% for r in v.breakdown.rows %}{% set ex = (s.scores or []) | selectattr('criterion', 'equalto', r.name) | first %}
     <div class="bd-item"><div class="bd-head"><h3>{{ r.name }}</h3><span class="bd-num">{{ r.score_txt }}<small>/10</small></span></div>
       <div class="bd-bar"><i style="width:{{ ((r.score or 0) * 10) | round | int }}%"></i></div>
@@ -147,7 +153,7 @@
     {% else %}<p class="muted">No score yet.</p>{% endif %}
   </div>{% endcall %}
 
-  {% call sec(9, 'Everything they submitted') %}<div class="sec-body wide">
+  {% call sec(9, 'Everything they submitted', icon='mail', preview=(v.answers | length) ~ ' round' ~ ('s' if v.answers | length != 1 else '')) %}<div class="sec-body wide">
     <dl class="sub-dl">
       <div><dt>Live site</dt><dd>{% if t.live_url %}<a href="{{ t.live_url }}" target="_blank" rel="noopener">{{ t.live_url }}</a>{% else %}None given{% endif %}</dd></div>
       <div><dt>Code (GitHub)</dt><dd>{% if t.repo_url %}<a href="{{ t.repo_url }}" target="_blank" rel="noopener">{{ t.repo_url }}</a>{% else %}None given{% endif %}</dd></div>
@@ -161,7 +167,7 @@
     {% endfor %}
   </div>{% endcall %}
 
-  {% call sec(10, 'Full findings', 'every check, with evidence') %}<div class="sec-body wide findings">
+  {% call sec(10, 'Full findings', 'every check, with evidence', icon='pulse', preview='For anyone who wants every detail') %}<div class="sec-body wide findings">
     <p class="muted">The investigators' own notes: every check, claim, flag and the evidence, for anyone who wants every detail.</p>
     {% include "report/_report.html" %}
   </div>{% endcall %}

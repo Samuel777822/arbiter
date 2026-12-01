@@ -91,7 +91,7 @@
     <fieldset class="dots" style="width:100%"><label><input type="radio" name="ds-d"><span>0</span></label>{% for k in range(1, 11) %}<label><input type="radio" name="ds-d"{{ ' checked' if k == 7 }}><span>{{ k }}</span></label>{% endfor %}</fieldset></div>
   <div class="spot ds-card" style="grid-column:1 / -1"><div class="lbl">Messages</div>
     <div class="flash" style="width:100%; margin:0">Your scores for this team are saved.</div>
-    <div class="coach" style="width:100%; margin:0"><span class="coach-ic"><svg><use href="#i-grip"/></svg></span><p><b>This order is yours to change.</b> Drag any team up or down.</p><button class="btn sm quiet" type="button">Got it</button></div></div>
+    <div class="coach" style="width:100%; margin:0"><span class="coach-ic"><b>▲</b><b>▼</b></span><p><b>This order is yours to change.</b> Use the ▲ ▼ arrows to move any team.</p><button class="btn sm quiet" type="button">Got it</button></div></div>
 </div>
 
 <div class="sechead"><div><div class="lbl"><b>§ 06</b> &nbsp;The portal</div><h2>The black hole. <span class="serif">One per gate.</span></h2></div></div>
@@ -105,7 +105,7 @@
 <div class="ds-themes">
   {% for th in ['dark', 'light'] %}
   <div data-theme="{{ th }}"><div class="lbl"><b>{{ th | capitalize }}</b></div>
-    <ol class="rk-list"><li class="spot rk-row feat"><span class="rk-grip"><svg><use href="#i-grip"/></svg></span><span class="rk-num">01</span>
+    <ol class="rk-list"><li class="spot rk-row feat"><span class="rk-arrows" aria-hidden="true"><button class="rk-up" type="button" tabindex="-1">▲</button><button class="rk-down" type="button" tabindex="-1">▼</button></span><span class="rk-num">01</span>
       <span class="rk-tm"><span class="rk-n"><b>CampusRide</b><span class="team">Null Pointers</span><span class="delta up">Arbiter #2 → #1</span></span><span class="rk-l">Shared auto-rickshaw booking for campus routes.</span></span>
       {{ arc(82) }}<span class="rk-st done"><i></i>Scored</span></li></ol>
     <div class="ds-row"><button class="btn sm">Primary</button><button class="btn sm quiet">Quiet</button><span class="chip ok"><i></i>Good</span><span class="chip bad"><i></i>Problem</span></div>

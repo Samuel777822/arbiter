@@ -21,10 +21,11 @@ def order(db: DB, event: dict) -> list[dict]:
     rows = {r["team_id"]: r for r in db.all("SELECT * FROM ranking WHERE event_id = ?", (event["id"],))}
     moved = any(r["human_rank"] for r in rows.values())
     teams = db.all("SELECT * FROM teams WHERE event_id = ? AND status = 'active'", (event["id"],))
+    reports = engine.latest_reports(db, event["id"])              # one query for every team's report, not one per team
     out = []
     for t in teams:
         g = rows.get(t["id"])
-        rep = engine.latest_report(db, t["id"])
+        rep = reports.get(t["id"])
         out.append({"team": t, "g": g, "report": rep,
                     "key": ((g["human_rank"] if moved and g["human_rank"] else g["ai_rank"]) if g else 10**6,
                             -((rep or {}).get("score") or -1), (t["project_name"] or t["name"]).lower())})

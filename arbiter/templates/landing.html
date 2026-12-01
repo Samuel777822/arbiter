@@ -48,7 +48,7 @@
     <li class="spot"><b>Teams join and submit</b><p>Participants sign in with Google, join with your code, and add their GitHub repository and live link. Arbiter watches their commits during the event.</p></li>
     <li class="spot"><b>Arbiter reads and tests every team</b><p>At the deadline it reads the code, builds and runs the app, and opens the live site on a computer and a phone, with screenshots.</p></li>
     <li class="spot"><b>Every team is ranked, with reasons</b><p>Each team gets a score on your own criteria, with the reason for every point. The strongest teams get a deeper review and questions to ask.</p></li>
-    <li class="spot"><b>Judges decide</b><p>Judges open their room, read a five-minute brief on each team, drag any team up or down, and score. Results go out when you publish them.</p></li>
+    <li class="spot"><b>Judges decide</b><p>Judges open their room, read a five-minute brief on each team, move any team up or down with its arrows, and score. Results go out when you publish them.</p></li>
   </ol>
 </section>
 
@@ -63,7 +63,7 @@
         (1, 'CampusRide', 'Null Pointers', 'Shared auto-rickshaw booking for campus routes; the live app works on phone and desktop.', 82, 1, 'pick'),
         (2, 'QueueLess', 'Async Await', 'Canteen pre-ordering with pickup slots, so lunch queues disappear.', 66, 5, ''),
         (3, 'MediMap', 'Stack Smashers', 'Finds the nearest pharmacy with a medicine in stock, from shop-owner updates.', 79, 2, '')] %}
-      <li class="spot rk-row feat"><span class="rk-grip"><svg><use href="#i-grip"/></svg></span><span class="rk-num">{{ '%02d' % n }}</span>
+      <li class="spot rk-row feat"><span class="rk-arrows" aria-hidden="true"><button class="rk-up" type="button" tabindex="-1">▲</button><button class="rk-down" type="button" tabindex="-1">▼</button></span><span class="rk-num">{{ '%02d' % n }}</span>
         <span class="rk-tm"><span class="rk-n"><b>{{ name }}</b><span class="team">{{ team }}</span><span class="delta{{ ' up' if ai > n else (' down' if ai < n else '') }}">Arbiter #{{ ai }}{% if ai != n %} → #{{ n }}{% endif %}</span></span>
           <span class="rk-l">{{ line }}</span>{% if tag %}<span class="rk-tags"><span class="chip a"><i></i>Arbiter's pick</span></span>{% endif %}</span>
         {{ arc(score) }}<span class="rk-st{{ ' done' if n != 2 }}"><i></i>{{ 'Scored' if n != 2 else 'To score' }}</span></li>

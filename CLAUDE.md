@@ -121,11 +121,12 @@ worker.py (10 threads) ──► engine.py job queue (jobs table, leases, dedupe
 - **Custom Arbiter typeface: Beam** (final, 30 Nov; `tools/make_arbiter_font.py` CHOSEN = "beam"). Originally: design Arbiter's own display lettering (at least the wordmark "Arbiter"/"ARBITER", ideally a
   small display font for headlines/numerals), matching mark B and Space Grotesk; ship it as a self-hosted woff2 (replacing
   `ArbiterDisplay.woff2`). TechGates brand stays untouched.
-- **Ranking = drag-and-drop only. No ▲▼ arrow buttons.** Mouse: grab anywhere on a row (6 px threshold; a click on the name
-  still opens the team). Touch: drag by the handle (page still scrolls). Keyboard (invisible, for accessibility): focus the
-  handle, Space to pick up, ↑↓ to move, Space to drop. Judges must *know* they can rearrange: a coach strip ("This order is
-  yours to change…", dismiss on first drag / "Got it"), a one-time lift animation on row 2, "Drag to reorder" tooltip on the
-  handle, grab cursor, undo toast after every drop, and "Arbiter #5 → #1" on every moved row.
+- **Ranking = ▲ ▼ arrows (boss, 1 Dec; replaces drag-and-drop, which felt slow).** Every row has ▲ ▼ beside its number; a click moves
+  the team at once and saves in the background (fetch + X-CSRF-Token, saves queued in order); undo toast; "Arbiter #5 → #1" on moved rows;
+  the coach strip says "Use the ▲ ▼ arrows…"; row 2's arrows glow once on a first visit. Keyboard: Tab to an arrow, Enter.
+- **Speed rules (boss, 1 Dec: "the website is too slow"):** no `backdrop-filter`, no `mix-blend-mode`, no `background-attachment:fixed`,
+  no animated `filter`/blur; big soft light = gradients or pre-rendered art (`static/art/stage-*.webp`, drawn by `cards.stage_background`);
+  only `transform`/`opacity` animate. One query per list, never one per team (`engine.latest_reports`).
 - CSS is layered files: `tokens → base → components → shell → pages → responsive`; one global namespace, so **prefix
   component classes** (two demo bugs came from `.th`/`.up` colliding).
 

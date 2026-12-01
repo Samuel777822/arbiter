@@ -556,6 +556,23 @@ def save_report(db: DB, event: dict, setup: dict, team: dict, kind: str, body: d
     return report
 
 
+def latest_reports(db: DB, event_id: str) -> dict:
+    """{team_id: its latest report} for every team of an event in ONE query (the deep review wins, then the newest version).
+    Replaces one query per team on the ranking pages: with 200 teams that was 200 round trips to the database."""
+    best: dict = {}
+    for r in db.all("SELECT r.* FROM reports r JOIN teams t ON t.id = r.team_id WHERE t.event_id = ?", (event_id,)):
+        key = (0 if r["kind"] == "deep" else 1, -(r["version"] or 0))
+        cur = best.get(r["team_id"])
+        if cur is None or key < cur[0]:
+            best[r["team_id"]] = (key, r)
+    out = {}
+    for tid, (_k, r) in best.items():
+        r = dict(r)
+        r["data"] = json.loads(r["body"] or "{}")
+        out[tid] = r
+    return out
+
+
 def latest_report(db: DB, team_id: str) -> dict | None:
     r = db.one("SELECT * FROM reports WHERE team_id = ? ORDER BY CASE kind WHEN 'deep' THEN 0 ELSE 1 END, version DESC", (team_id,))
     if r:

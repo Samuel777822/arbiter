@@ -184,7 +184,7 @@ def test_drag_and_drop_moves_save_as_json_for_judges_and_organizers(app, monkeyp
 
     room = judge.get(f"/judge/{slug}").get_data(as_text=True)
     assert f'data-move-url="/judge/{slug}/move"' in room and "jr-move" not in room and "Move to place" not in room
-    assert room.count('class="rk-grip"') == len(start)                   # a drag handle on every team
+    assert room.count('class="rk-up"') == len(start) == room.count('class="rk-down"')   # ▲ ▼ on every team (1 Dec: arrows, not drag)
     assert "Changes the shared order that every judge and organizer sees" in room
 
     # a judge drags the last team to the top: no csrf form field, only the header, JSON back

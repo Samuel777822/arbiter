@@ -26,7 +26,7 @@ def test_the_judge_sees_the_recommended_teams_first(app, monkeypatch):
     assert "Welcome, Ritika" in page and "your order decides" in page
     assert page.index("FarmAssist") < page.index("CampusCarbon") < page.index("MediQueue")         # every team, ranked, best first
     assert "Up next" in page and "<b>0</b> of 3 scored" in page and "Start with FarmAssist" in page          # 30 Nov redesign
-    assert "FarmAssist works." in page and page.count('class="spot rk-row') == 3 and page.count('class="rk-grip"') == 3   # drag, no popover
+    assert "FarmAssist works." in page and page.count('class="spot rk-row') == 3 and page.count('class="rk-up"') == 3   # ▲ ▼ arrows, no popover
     everyone = judge.get(f"/judge/{slug}/teams").get_data(as_text=True)
     assert "MediQueue" in everyone and "FarmAssist" in everyone
     assert "MediQueue" in judge.get(f"/judge/{slug}/teams?q=medi").get_data(as_text=True)

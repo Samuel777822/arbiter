@@ -106,10 +106,18 @@
   });
 
   /* ── spotlight: cards with .spot light up under the cursor ── */
+  var spotEv = null, spotQueued = false;                      // at most one update per frame, not one per mouse event
   document.addEventListener("pointermove", function (e) {
-    var c = e.target.closest && e.target.closest(".spot"); if (!c) return;
-    var r = c.getBoundingClientRect();
-    c.style.setProperty("--mx", (e.clientX - r.left) + "px");
-    c.style.setProperty("--my", (e.clientY - r.top) + "px");
+    if (e.pointerType !== "mouse") return;
+    spotEv = e;
+    if (spotQueued) return;
+    spotQueued = true;
+    requestAnimationFrame(function () {
+      spotQueued = false;
+      var c = spotEv.target.closest && spotEv.target.closest(".spot"); if (!c) return;
+      var r = c.getBoundingClientRect();
+      c.style.setProperty("--mx", (spotEv.clientX - r.left) + "px");
+      c.style.setProperty("--my", (spotEv.clientY - r.top) + "px");
+    });
   }, { passive: true });
 })();

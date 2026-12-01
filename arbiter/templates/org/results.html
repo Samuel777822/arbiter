@@ -13,7 +13,7 @@
     <div class="lbl rv"><b>§ 01</b> &nbsp;Results · {{ event.name }}</div>
     <h1 class="rv" style="--d:1">{{ rows | length }} teams ranked.<br><span class="serif">You and your judges decide.</span></h1>
     <p class="sub rv" style="--d:2">Teams in {{ 'your order (judges or organizers moved teams)' if moved else "Arbiter's recommended order" }}.
-      Drag any team to any place, tick each prize, then publish. Every project gets its permanent page, with its awards.
+      Move any team with its ▲ ▼ arrows, tick each prize, then publish. Every project gets its permanent page, with its awards.
       You see exactly what your judges see, plus <b>Judges' scores</b>.</p>
   </div>
   <div class="upnext rv" style="--d:3">
@@ -32,8 +32,8 @@
   <h2>Arbiter's recommendation, <span class="serif">decided by people.</span></h2></div></div>
 {% if judging %}
 <div class="coach" id="coach" role="note">
-  <span class="coach-ic" aria-hidden="true"><svg><use href="#i-grip"/></svg></span>
-  <p id="coach-txt"><b>This order is yours to change.</b> Drag any team up or down. Changes the shared order that every judge and organizer
+  <span class="coach-ic" aria-hidden="true"><b>▲</b><b>▼</b></span>
+  <p id="coach-txt"><b>This order is yours to change.</b> Use the <b class="coach-arr">▲ ▼</b> arrows beside each team's number to move it. Changes the shared order that every judge and organizer
     sees; each move is saved with your name and the time, and Arbiter's original place stays on every team.</p>
   <button class="btn sm quiet" type="button" id="coach-x">Got it</button>
 </div>
@@ -42,13 +42,13 @@
 <form method="post" id="publish-form">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <div class="room-grid">
-  <ol class="rk-list rs-list{{ ' can-drag' if judging }}" id="rk-list" data-move-url="/org/{{ org.slug }}/e/{{ event.slug }}/move" data-csrf="{{ csrf }}"
-      aria-label="The ranking, best first.{{ ' Drag a team, or focus its handle and press Space, to change its place.' if judging }}">
+  <ol class="rk-list rs-list{{ ' can-move' if judging }}" id="rk-list" data-move-url="/org/{{ org.slug }}/e/{{ event.slug }}/move" data-csrf="{{ csrf }}"
+      aria-label="The ranking, best first.{{ ' Use the up and down arrows on a team to change its place.' if judging }}">
   {% for t in rows %}{% set given = (awards.get(t.id) or []) | map(attribute='prize_id') | list %}{% set feat = loop.index <= 3 %}
     {% set r = {'g': t.g, 'rank': loop.index} %}
     <li class="spot rk-row{{ ' feat' if feat }}" id="team-{{ t.slug }}" data-id="{{ t.id }}" data-slug="{{ t.slug }}" data-name="{{ t.project_name or t.name }}"
         data-ai="{{ (t.g.ai_rank if t.g else 0) or 0 }}">
-      {% if judging %}<button class="rk-grip" type="button" aria-label="Move {{ t.project_name or t.name }}, now place {{ loop.index }}. Press Space to pick up, then the arrow keys." aria-describedby="coach-txt"><svg aria-hidden="true"><use href="#i-grip"/></svg><span class="rk-gtip">Drag to reorder</span></button>
+      {% if judging %}<span class="rk-arrows"><button class="rk-up" type="button" aria-label="Move {{ t.project_name or t.name }} up" title="Move up one place">▲</button><button class="rk-down" type="button" aria-label="Move {{ t.project_name or t.name }} down" title="Move down one place">▼</button></span>
       {% else %}<span></span>{% endif %}
       <span class="rk-num">{{ '%02d' % loop.index if feat else loop.index }}</span>
       <div class="rs-main">
@@ -113,4 +113,4 @@
 {% endif %}
 {% endif %}
 {% endblock %}
-{% block scripts %}{% if rows and event.status == 'judging' %}<script src="{{ url_for('static', filename='js/room.js') }}?v=2" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if rows and event.status == 'judging' %}<script src="{{ url_for('static', filename='js/room.js') }}?v=3" defer></script>{% endif %}{% endblock %}
