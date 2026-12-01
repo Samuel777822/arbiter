@@ -402,7 +402,7 @@ a:hover > .am .am-core,a:focus-visible > .am .am-core{animation-duration:1.2s}
 .mainc{display:flex; flex-direction:column; min-height:100vh; min-width:0}
 .mainc > main{flex:1; display:flex; flex-direction:column; min-width:0}
 .topbar{position:sticky; top:0; z-index:35; display:flex; align-items:center; gap:14px; height:var(--top); padding:0 28px;
-  background:color-mix(in srgb, var(--bg) 94%, transparent);
+  background:var(--bg);
   border-bottom:1px solid var(--line)}
 .back{display:inline-flex; align-items:center; gap:8px; min-height:34px; padding:0 14px 0 10px; border-radius:999px; border:1px solid var(--line-2);
   color:var(--fg-2); text-decoration:none; font-size:13px; font-weight:500; white-space:nowrap; transition:color .2s, border-color .2s}
@@ -453,7 +453,7 @@ a:hover > .am .am-core,a:focus-visible > .am .am-core{animation-duration:1.2s}
 
 /* ── the public site: header and footer ── */
 .site-head{position:sticky; top:0; z-index:50; display:flex; align-items:center; gap:18px; height:64px; padding:0 max(20px, calc((100vw - 1240px) / 2));
-  background:color-mix(in srgb, var(--bg) 94%, transparent);
+  background:var(--bg);
   border-bottom:1px solid var(--line)}
 .site-brand{display:flex; align-items:center; gap:11px; text-decoration:none; color:var(--fg)}
 .site-brand svg.mark{width:30px; height:30px}
@@ -885,6 +885,9 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
 .tm-nav .pos{font:500 12px var(--mono); color:var(--fg-3)}
 .tm-grid{display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:32px; align-items:start; margin-top:8px}
 .tm-grid > *{min-width:0}
+/* 1 Dec: the side column runs the full height of the report, so the sticky score panel inside it follows the judge all the
+   way down (a sticky element only moves inside its parent; at its own height it scrolled away and left the right side empty) */
+.tm-grid > aside{align-self:stretch}
 .howto{margin-top:18px; font-size:13.5px; color:var(--fg-2)}
 .howto > summary{list-style:none; display:inline-flex; gap:8px; align-items:center; color:var(--fg-3)}
 .howto > summary::-webkit-details-marker{display:none}
