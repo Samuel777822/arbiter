@@ -1,0 +1,71 @@
+"""1 Dec (boss): the organizer decides when judging starts (organizers accept late work); a team checked late is never
+treated worse than the others."""
+import json
+
+from arbiter import engine
+from arbiter.db import DB
+from tests.test_engine import FakeGitHub, FakeModels, all_, live_event, one, run_all
+
+
+def test_at_the_deadline_arbiter_emails_and_waits_for_the_organizer(app, monkeypatch):
+    monkeypatch.setattr(engine, "AUTO_START_JUDGING", False)
+    FakeGitHub(monkeypatch)
+    FakeModels(monkeypatch)
+    c, token, org, slug = live_event(app)
+    run_all("2026-12-05T10:00")
+    run_all("2026-12-06T09:20", rounds=20)                                  # well past the deadline (09:00)
+    e = one("SELECT * FROM events WHERE slug = ?", (slug,))
+    assert e["status"] == "live" and not json.loads(e["settings"]).get("judging_started")   # nothing judged yet
+    mails = all_("SELECT * FROM outbox WHERE kind = 'deadline_passed'")
+    assert any(f"/org/{org['slug']}/e/{slug}/judging" in m["body"] for m in mails)        # the organizer's link
+    run_all("2026-12-06T09:40", rounds=20)
+    assert len(all_("SELECT * FROM outbox WHERE kind = 'deadline_passed'")) == len(mails)    # once, not every tick
+
+    page = c.get(f"/org/{org['slug']}/e/{slug}/judging").get_data(as_text=True)
+    assert "Start judging now" in page and "The code at the deadline" in page and "The latest code, late changes included" in page
+    assert "Who has submitted" in page and "FarmAssist" in page
+    r = c.post(f"/org/{org['slug']}/e/{slug}/start-judging", data={"csrf": token, "confirm": "yes", "code": "latest"})
+    assert r.status_code == 302 and r.headers["Location"].endswith(f"/progress/{slug}")
+    e = one("SELECT * FROM events WHERE slug = ?", (slug,))
+    assert e["status"] == "judging" and json.loads(e["settings"])["judge_code"] == "latest"
+    d = DB()
+    try:
+        team = d.one("SELECT * FROM teams WHERE event_id = ? AND project_name = 'FarmAssist'", (e["id"],))
+        _s, _r, _rb, _tb, fb = engine._inputs(d, e, team)
+    finally:
+        d.close()
+    assert "do not count them as breaking the rules" in fb                 # late changes were allowed for everyone
+
+
+def test_a_team_checked_late_still_gets_its_place_and_its_deep_review(app, monkeypatch):
+    FakeGitHub(monkeypatch)
+    FakeModels(monkeypatch, {"FarmAssist": 9, "MediQueue": 6, "CampusCarbon": 8})
+    c, token, org, slug = live_event(app)
+    event = one("SELECT * FROM events WHERE slug = ?", (slug,))
+    run_all("2026-12-05T10:00")
+    from arbiter import clock
+    clock.set_now(clock.to_utc("2026-12-06T09:03"))
+    d = DB()
+    try:
+        engine.tick(d)
+        best = d.one("SELECT id FROM teams WHERE project_name = 'FarmAssist'")["id"]       # the best team is the one that hangs
+        d.run("UPDATE jobs SET status = 'running', lease_until = '2099-01-01T00:00:00+00:00' WHERE team_id = ? AND kind = 'facts'", (best,))
+        d.commit()
+        while engine.run_due(d):
+            pass
+    finally:
+        d.close()
+    run_all("2026-12-06T09:22", rounds=40)                                   # the clock ranks the other two
+    assert best not in {r["team_id"] for r in all_("SELECT team_id FROM ranking WHERE event_id = ?", (event["id"],))}
+
+    d = DB()                                                                  # the hung worker comes back
+    try:
+        d.run("UPDATE jobs SET status = 'queued', lease_until = '', run_at = '2026-01-01T00:00:00+00:00' WHERE team_id = ? AND kind = 'facts'", (best,))
+        d.commit()
+    finally:
+        d.close()
+    run_all("2026-12-06T09:30", rounds=60)
+    row = one("SELECT * FROM ranking WHERE event_id = ? AND team_id = ?", (event["id"], best))
+    assert row and row["deep"] == 1 and row["ai_rank"] == 1                  # its fair place: first, in the deep-review group
+    assert one("SELECT 1 AS x FROM reports WHERE team_id = ? AND kind = 'deep'", (best,))   # and the same closer look
+    assert one("SELECT 1 AS x FROM jobs WHERE team_id = ? AND kind = 'write'", (best,))     # and its write-up for the judges

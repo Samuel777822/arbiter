@@ -29,6 +29,8 @@ WATCH_EVERY_MIN = 30                 # GitHub is asked for new commits this ofte
 WATCH_AI_MAX = 48                    # 27 Nov: the AI reads a team's new commits at most this many times per event,
 WATCH_AI_GAP_MIN = 60                # and at least an hour apart (longer for long events), so a 7-day event costs no more
                                      # than a 2-day one. Commits in between wait for the next read; nothing is lost.
+AUTO_START_JUDGING = False           # 1 Dec (boss): organizers accept late work, so the ORGANIZER presses Start judging;
+                                     # at the deadline Arbiter only emails them (older tests switch this on)
 JUDGING_GRACE_MIN = 2                # 1 Dec: the freeze already takes each team's last commit before the deadline
 RANK_BY_MIN = 18                     # 1 Dec (boss: reports within 30 minutes): this long after judging starts, Arbiter ranks
 FINISH_BY_MIN = 25                   # the teams that are ready and finishes after; a team still being checked joins below
@@ -202,7 +204,10 @@ def tick(db: DB) -> None:
         if last:
             grace = (datetime.strptime(last[:16], "%Y-%m-%dT%H:%M") + timedelta(minutes=JUDGING_GRACE_MIN)).strftime("%Y-%m-%dT%H:%M")
             if clock.passed(grace, tzn):
-                start_judging(db, e)
+                if AUTO_START_JUDGING:
+                    start_judging(db, e)
+                else:
+                    deadline_passed(db, e)
     db.commit()
 
 
@@ -232,9 +237,41 @@ def judging_clock(db: DB, event: dict) -> None:
         enqueue(db, "finish", event["id"], dedupe=f"finish:{event['id']}")
 
 
-def start_judging(db: DB, event: dict) -> None:
+def deadline_passed(db: DB, event: dict) -> None:
+    """Once, when the last deadline has passed: tell the organizers (who decide when judging starts) and the judges. Arbiter
+    keeps watching the teams' commits meanwhile, so the organizer sees who is still pushing."""
+    settings = json.loads(event.get("settings") or "{}")
+    if settings.get("deadline_mail"):
+        return
+    settings["deadline_mail"] = clock.utcnow().isoformat(timespec="seconds")
+    db.update("events", {"id": event["id"]}, {"settings": json.dumps(settings), "updated_at": now()})
+    from . import progress
+    s = progress.submissions(db, event)
+    org = db.one("SELECT * FROM organizations WHERE id = ?", (event["org_id"],))
+    url = f"{mail.base_url()}/org/{org['slug']}/e/{event['slug']}/judging"
+    counts = (f"{s['counts']['on_time']} of {s['counts']['all']} teams submitted on time, {s['counts']['late']} changed their code after "
+              f"the deadline and {s['counts']['missing']} have not submitted.")
+    for m in db.all("SELECT u.email FROM org_members m JOIN users u ON u.id = m.user_id WHERE m.org_id = ?", (org["id"],)):
+        mail.send(db, m["email"], f"{event['name']}: the deadline has passed. Start judging when you're ready",
+                  f"The deadline for {event['name']} has passed. {counts}\n\nArbiter has not started judging yet: you decide when. "
+                  f"Open this page to see every team's status, choose which code to judge, and press Start judging now:\n{url}\n\n"
+                  "Once you start, Arbiter reads, tests and ranks every team; the judging room usually opens within about 20 "
+                  "minutes, and you and your judges get an email when it does.",
+                  kind="deadline_passed", org_id=org["id"], event_id=event["id"])
+    for j in db.all("SELECT email FROM event_judges WHERE event_id = ?", (event["id"],)):
+        mail.send(db, j["email"], f"{event['name']}: the deadline has passed",
+                  f"The deadline for {event['name']} has passed. {counts}\n\nThe organizers will start judging shortly. Arbiter then "
+                  f"reads, tests and ranks every team, and you will get an email when your judging room opens. You can watch it "
+                  f"happen live here: {mail.base_url()}/progress/{event['slug']}",
+                  kind="deadline_passed", org_id=org["id"], event_id=event["id"])
+
+
+def start_judging(db: DB, event: dict, code: str = "deadline") -> None:
+    """code: 'deadline' judges each team's last commit before the deadline; 'latest' judges the code as it is now, late
+    changes included (the organizer accepted them)."""
     settings = json.loads(event.get("settings") or "{}")
     settings["judging_started"] = clock.utcnow().isoformat(timespec="seconds")     # the same clock judging_clock reads
+    settings["judge_code"] = "latest" if code == "latest" else "deadline"
     db.update("events", {"id": event["id"]}, {"status": "judging", "settings": json.dumps(settings), "updated_at": now()})
     db.audit("judging_started", "arbiter", org_id=event["org_id"], event_id=event["id"])
     for t in db.all("SELECT * FROM teams WHERE event_id = ? AND status = 'active'", (event["id"],)):
@@ -381,7 +418,11 @@ def job_facts(db: DB, job: dict) -> None:
         return
     owner, repo = _repo(team)
     info = github.repo_info(owner, repo)
-    sha = frozen_sha(db, event, team)
+    latest = json.loads(event.get("settings") or "{}").get("judge_code") == "latest"
+    sha = "" if latest else frozen_sha(db, event, team)
+    if latest:                                                           # the organizer chose the code as it is now
+        found = github.commits(owner, repo, max_commits=1)
+        sha = found[0]["sha"] if found else ""
     if not sha:
         phase = final_phase(db, event)
         found = github.commits(owner, repo, until=clock.utc_iso(phase["deadline"] if phase else event["ends_at"], event["timezone"]), max_commits=1)
@@ -554,6 +595,9 @@ def _inputs(db: DB, event: dict, team: dict):
     browser = {k: v for k, v in get_facts(db, team["id"], "browser").items() if k not in ("text",)}
     fb = prompts.facts_block(repo, get_facts(db, team["id"], "commits"), get_facts(db, team["id"], "build"), browser,
                              get_facts(db, team["id"], "watch"))
+    if json.loads(event.get("settings") or "{}").get("judge_code") == "latest":
+        fb += ("\nThe organizers chose to judge every team's LATEST code, including changes made after the deadline. Commits after "
+               "the deadline were allowed for every team: do not count them as breaking the rules.")
     return setup, repo, rb, tb, fb
 
 
@@ -585,8 +629,33 @@ def job_review(db: DB, job: dict) -> None:
         out = ai.call(db, event=event, team_id=team["id"], step="review", role="review", system=system, user=user, max_tokens=12000,
                       demo=lambda: demo_report(db, setup, team))
         save_report(db, event, setup, team, "base", out["data"], out["model"])
+    late_join(db, event, team)                                                 # 1 Dec: checked after the clock ranked
     if json.loads(event.get("settings") or "{}").get("reports_ready"):         # 1 Dec: a team checked after the clock finished
         enqueue(db, "write", event["id"], team["id"], dedupe=f"write:{team['id']}")
+
+
+def late_join(db: DB, event: dict, team: dict) -> None:
+    """1 Dec (boss: "they did everything right and still didn't get a deep review"): when the judging clock ranked before this
+    team's first report arrived, the team now gets the place its first-report score earns among the ranked teams, and, if that
+    place is inside the deep-review group, the same deep review as every team there. Nothing happens before the ranking."""
+    if db.one("SELECT 1 AS x FROM ranking WHERE event_id = ? AND team_id = ?", (event["id"], team["id"])):
+        return
+    if not db.one("SELECT 1 AS x FROM jobs WHERE dedupe = ? AND status = 'done'", (f"rank:{event['id']}",)):
+        return                                                                  # the ranking will include this team itself
+    base = db.one("SELECT score FROM reports WHERE team_id = ? AND kind = 'base' ORDER BY version DESC", (team["id"],))
+    score = (base or {}).get("score") or 0
+    rows = db.all("SELECT ai_rank, ai_score, deep FROM ranking WHERE event_id = ? AND ai_rank > 0 ORDER BY ai_rank", (event["id"],))
+    place = next((r["ai_rank"] for r in rows if (r["ai_score"] or 0) < score), (rows[-1]["ai_rank"] + 1) if rows else 1)
+    deep_n = sum(1 for r in rows if r["deep"])
+    deep = 1 if team["repo_url"] and place <= deep_n else 0
+    db.run("UPDATE ranking SET ai_rank = ai_rank + 1 WHERE event_id = ? AND ai_rank >= ?", (event["id"], place))
+    db.insert("ranking", {"event_id": event["id"], "team_id": team["id"], "ai_rank": place, "ai_score": score, "base_score": score,
+                          "reason": "Checked after the other teams; placed by its first report.", "deep": deep, "pick": 0,
+                          "human_rank": 0, "moved_by": "", "moved_at": "", "created_at": now()})
+    if deep:
+        db.insert("shortlist", {"event_id": event["id"], "team_id": team["id"], "rank": place, "reason": "Checked after the other teams.",
+                                "picked_by": "model", "created_at": now()})
+        enqueue(db, "deep", event["id"], team["id"], dedupe=f"deep:{team['id']}")
 
 
 def empty_report(summary: str, flag: str) -> dict:
@@ -792,12 +861,13 @@ def job_deep(db: DB, job: dict) -> None:
                       + ["Demo mode: the deep review was not run by a model."]}})
     body = {**(first or {}).get("data", {}), **out["data"]} if short else out["data"]
     save_report(db, event, setup, team, "deep", body, out["model"])
+    if json.loads(_event(db, job).get("settings") or "{}").get("reports_ready"):
+        order_top(db, event)                                                  # a late deep review: the picks are re-ordered too
 
 
-def job_finish(db: DB, job: dict) -> None:
+def order_top(db: DB, event: dict) -> None:
     """The deep reviews' scores order the top N (ties keep the ranking's order); the first K of them are Arbiter's picks."""
     from . import quote
-    event = _event(db, job)
     top = db.all("SELECT g.team_id, g.ai_rank, (SELECT r.score FROM reports r WHERE r.team_id = g.team_id AND r.kind = 'deep' "
                  "ORDER BY r.version DESC LIMIT 1) AS deep_score FROM ranking g WHERE g.event_id = ? AND g.deep = 1", (event["id"],))
     top.sort(key=lambda r: (-(r["deep_score"] if r["deep_score"] is not None else -1), r["ai_rank"]))
@@ -806,6 +876,12 @@ def job_finish(db: DB, job: dict) -> None:
         db.run("UPDATE ranking SET ai_rank = ?, pick = ? WHERE event_id = ? AND team_id = ?",
                (rank, 1 if rank <= k_picks else 0, event["id"], r["team_id"]))
         db.run("UPDATE shortlist SET rank = ? WHERE event_id = ? AND team_id = ?", (rank, event["id"], r["team_id"]))
+
+
+def job_finish(db: DB, job: dict) -> None:
+    """The deep reviews' scores order the top N (ties keep the ranking's order); the first K of them are Arbiter's picks."""
+    event = _event(db, job)
+    order_top(db, event)
     for t in db.all("SELECT id FROM teams WHERE event_id = ?", (event["id"],)):
         sha = get_facts(db, t["id"], "repo").get("sha", "")
         if sha:

@@ -178,9 +178,20 @@ def register(app):
             abort(400, "Judging can only start while the hackathon is open or running.")
         if request.form.get("confirm") != "yes":
             abort(400, "Please confirm.")
-        engine.start_judging(g.db, event)
+        engine.start_judging(g.db, event, code=request.form.get("code", "deadline"))
         flash("Judging has started. Arbiter is reading and testing every team now.")
-        return redirect(f"/org/{slug}/e/{event_slug}/teams")
+        return redirect(f"/progress/{event_slug}")
+
+    @app.get("/org/<slug>/e/<event_slug>/judging")
+    @login_required
+    def org_judging(slug, event_slug):
+        """1 Dec (boss): the page the deadline email opens. Who submitted, who changed code after the deadline, who hasn't;
+        which code to judge; and the Start judging now button with exactly what happens next."""
+        org, event = mine(slug, event_slug)
+        if event["status"] in ("judging", "results", "closed"):
+            return redirect(f"/progress/{event_slug}")
+        from .. import progress
+        return render_template("org/judging.html", org=org, event=event, s=progress.submissions(g.db, event), tab="teams")
 
     @app.get("/org/<slug>/e/<event_slug>/results")
     @login_required

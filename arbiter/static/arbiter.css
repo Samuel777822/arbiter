@@ -1529,3 +1529,149 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
   .ds-face .spec{font-size:56px}
 }
 }
+
+/* ─────────────── 1 Dec: the judging progress board, hand-designed (boss: the waiting time must be clear and attractive) ─────────────── */
+.live-dot{margin-left:10px; font:500 11px var(--mono); letter-spacing:.1em; color:var(--ok)} .live-dot[data-state="off"]{color:var(--warn)}
+.pg-hero{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:40px; align-items:center; padding:44px 48px; margin-top:8px}
+.pg-hero h1{font-size:clamp(30px, 3.6vw, 52px); letter-spacing:-.045em; line-height:1.04; margin-top:16px}
+.pg-hero .sub{margin-top:16px; max-width:62ch; font-size:16px; line-height:1.6; color:#c2bdc6} .pg-hero .sub b{color:#f4f1ec}
+.pg-figs{display:flex; flex-wrap:wrap; gap:10px 30px; margin-top:26px}
+.pg-figs div{display:flex; flex-direction:column} .pg-figs b{font:500 26px/1 var(--mono); letter-spacing:-.04em; color:#f4f1ec}
+.pg-figs span{font:500 10.5px var(--mono); letter-spacing:.1em; text-transform:uppercase; color:#9a95a0; margin-top:6px}
+.pg-ring{position:relative; width:240px; height:240px}
+.pg-ring svg{width:100%; height:100%; transform:rotate(-90deg); overflow:visible}
+.pg-ring-bg{fill:none; stroke:rgba(255,255,255,.08); stroke-width:9}
+.pg-ring-fg{fill:none; stroke:url(#pg-g); stroke-width:9; stroke-linecap:round; filter:drop-shadow(0 0 10px var(--b1)); transition:stroke-dashoffset .8s ease}
+.pg-ring-in{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center}
+.pg-ring-k{font:500 10.5px var(--mono); letter-spacing:.14em; text-transform:uppercase; color:#9a95a0}
+.pg-ring-big{font:500 46px/1.05 var(--mono); letter-spacing:-.05em; color:#fff; margin:4px 0}
+.pg-ring-in > span:last-child{font-size:12.5px; color:#c2bdc6}
+.pg-hero.is-done .pg-ring-big{font-family:var(--sans); font-size:40px; color:transparent; background:linear-gradient(180deg, #fff, var(--b2)); -webkit-background-clip:text; background-clip:text}
+.pg-hero[data-active="1"] .pg-ring::after{content:""; position:absolute; inset:-6px; border-radius:50%; border:1px solid color-mix(in srgb, var(--b1) 50%, transparent);
+  animation:pg-breathe 2.4s ease-in-out infinite; pointer-events:none}
+@keyframes pg-breathe{0%,100%{opacity:.2; transform:scale(.97)} 50%{opacity:.8; transform:scale(1.02)}}
+
+.pg-teams-bar{margin-top:18px}
+.pg-segs i{height:16px}
+.pg-segs i.done{background:linear-gradient(180deg, #5ff0a6, #2bb873); box-shadow:none}
+.pg-segs i.active{background:color-mix(in srgb, var(--b2) 45%, rgba(255,255,255,.08))}
+.pg-segs i.active::after{content:""; position:absolute; inset:0; background:linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); animation:seg-shine 1.8s infinite}
+.pg-segs i.failed{background:color-mix(in srgb, var(--bad) 70%, transparent)}
+.pg-segs i.waiting{background:color-mix(in srgb, var(--fg) 8%, transparent)}
+.pg-key{display:flex; flex-wrap:wrap; align-items:center; gap:8px 22px; margin-top:12px; font-size:13.5px; color:var(--fg-2)}
+.pg-key .k{display:inline-flex; align-items:center; gap:8px} .pg-key b{font:500 14px var(--mono); color:var(--fg)}
+.pg-key .k i{width:10px; height:10px; border-radius:3px; background:color-mix(in srgb, var(--fg) 14%, transparent)}
+.pg-key .done i{background:var(--ok)} .pg-key .active i{background:var(--b2)}
+.pg-key .failed i{background:var(--bad)}
+.pg-most{margin-left:auto; font:500 12px var(--mono); color:var(--fg-3)}
+.pg-why{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:16px; padding:12px 16px; border-radius:var(--r); font-size:13.5px;
+  color:var(--fg-2); background:color-mix(in srgb, var(--warn) 8%, transparent); border:1px solid color-mix(in srgb, var(--warn) 30%, transparent)}
+.pg-why b{color:var(--fg); margin-right:4px} .pg-why span{padding:3px 10px; border-radius:999px; background:color-mix(in srgb, var(--fg) 6%, transparent)}
+
+/* the pipeline: seven steps, joined by a line; a busy step glows */
+.pg-flow{list-style:none; margin:28px 0 0; padding:0; display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:10px; position:relative}
+.pg-flow::before{content:""; position:absolute; left:4%; right:4%; top:27px; height:1px; background:linear-gradient(90deg, var(--line-2), var(--line))}
+.pg-flow li{position:relative; display:flex; flex-direction:column; gap:6px; padding:16px 14px 14px; border-radius:var(--r-lg); border:1px solid var(--line);
+  background:var(--bg); min-height:138px}
+.pg-fn{font:500 11px var(--mono); color:var(--fg-3); width:24px; height:24px; display:grid; place-items:center; border-radius:50%;
+  border:1px solid var(--line-2); background:var(--bg)}
+.pg-flow b{font-size:14px; line-height:1.3; letter-spacing:-.01em; margin-top:4px}
+.pg-fc{font-size:12.5px; color:var(--fg-3)} .pg-fc em{font:normal 500 18px var(--mono); color:var(--fg); margin-right:2px}
+.pg-fh{margin-top:auto; display:flex; flex-wrap:wrap; gap:4px 10px; font:500 11px var(--mono); letter-spacing:.04em; color:var(--fg-3)}
+.pg-fh i{font-style:normal} .pg-fh i.w{color:var(--b2)} .pg-fh i.x{color:var(--bad)}
+.pg-flow li.busy{border-color:color-mix(in srgb, var(--a) 50%, var(--line)); background:linear-gradient(170deg, color-mix(in srgb, var(--a) 10%, var(--bg)), var(--bg) 70%)}
+.pg-flow li.busy .pg-fn{color:#fff; border-color:transparent; background:linear-gradient(135deg, var(--b1), var(--b2)); box-shadow:0 0 14px -2px var(--b1)}
+.pg-flow li.complete .pg-fn{color:var(--ok); border-color:color-mix(in srgb, var(--ok) 50%, transparent)}
+.pg-flow li.end{border-style:dashed}
+
+.pg-cols{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; margin-top:16px; align-items:start}
+.pg-now,.pg-explain{padding:22px 24px; border-radius:var(--r-lg); border:1px solid var(--line); background:var(--panel)}
+.pg-now ul{list-style:none; margin:14px 0 0; padding:0; display:flex; flex-direction:column; gap:10px}
+.pg-now li{display:grid; grid-template-columns:12px auto minmax(0,1fr); gap:10px; align-items:baseline; font-size:14px}
+.pg-now li span{color:var(--fg-2)} .pg-now li.quiet{grid-template-columns:1fr} .pg-now li.quiet span{color:var(--fg-3)}
+.pg-pulse{width:8px; height:8px; border-radius:50%; background:var(--b2); animation:pg-ping 1.6s ease-out infinite; align-self:center}
+@keyframes pg-ping{0%{opacity:1; transform:scale(1)} 70%{opacity:.35; transform:scale(1.5)} 100%{opacity:1; transform:scale(1)}}
+.pg-explain ol{margin:14px 0 0; padding-left:20px; display:flex; flex-direction:column; gap:8px; font-size:14px; color:var(--fg-2)}
+.pg-explain ol b{color:var(--fg)} .pg-explain p{margin-top:12px; font-size:13px; color:var(--fg-3)}
+
+.pg-money{display:flex; flex-wrap:wrap; align-items:center; gap:14px 34px; margin-top:16px; padding:18px 22px}
+.pg-money div{display:flex; flex-direction:column} .pg-money b{font:500 22px var(--mono)} .pg-money span{font-size:12px; color:var(--fg-3)}
+.pg-money .btn{margin-left:auto} .bad{color:var(--bad)}
+.pg-problems{margin-top:12px; padding:18px 22px} .pg-problems table{margin-top:10px}
+
+/* every team: a card with its current step in plain words and seven dots */
+.pg-teams-h{margin-top:48px}
+.pb-rows{display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px}
+.pb-item{border-radius:var(--r-lg); border:1px solid var(--line); background:var(--panel); transition:border-color .2s}
+.pb-item > summary{list-style:none; cursor:pointer} .pb-item > summary::-webkit-details-marker{display:none}
+.pg-card{padding:16px 18px; display:flex; flex-direction:column; gap:8px; height:100%}
+.pg-card-h{display:flex; align-items:baseline; gap:8px} .pg-card-h b{font-size:15.5px; letter-spacing:-.01em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.pg-card-h small{font:500 11px var(--mono); color:var(--fg-3)}
+.pg-state{margin-left:auto; font:500 10.5px var(--mono); letter-spacing:.1em; text-transform:uppercase; padding:3px 8px; border-radius:999px;
+  color:var(--fg-3); background:color-mix(in srgb, var(--fg) 6%, transparent); flex:none}
+.pg-line{font-size:13.5px; color:var(--fg-2); line-height:1.45; min-height:2.9em}
+.pg-dots{display:flex; gap:5px; margin-top:auto}
+.pg-dots span,.pg-legend i{width:100%; max-width:34px; height:6px; border-radius:3px; background:color-mix(in srgb, var(--fg) 9%, transparent)}
+.pg-dots .s-done,.pg-legend .s-done{background:var(--ok)}
+.pg-dots .s-skipped,.pg-legend .s-skipped{background:color-mix(in srgb, var(--fg) 22%, transparent)}
+.pg-dots .s-active,.pg-legend .s-active{background:var(--b2); animation:pg-blink 1.4s ease-in-out infinite}
+.pg-dots .s-queued,.pg-legend .s-queued{background:color-mix(in srgb, var(--fg) 16%, transparent); outline:1px solid color-mix(in srgb, var(--fg) 30%, transparent)}
+.pg-dots .s-failed,.pg-legend .s-failed{background:var(--bad)}
+@keyframes pg-blink{50%{opacity:.4}}
+.pb-item.active{border-color:color-mix(in srgb, var(--b2) 40%, var(--line))} .pb-item.active .pg-state{color:var(--b2); background:color-mix(in srgb, var(--b2) 12%, transparent)}
+.pb-item.done .pg-state{color:var(--ok); background:color-mix(in srgb, var(--ok) 12%, transparent)}
+.pb-item.failed{border-color:color-mix(in srgb, var(--bad) 45%, var(--line))} .pb-item.failed .pg-state{color:var(--bad); background:color-mix(in srgb, var(--bad) 12%, transparent)}
+.pb-item.failed .pg-line{color:var(--fg)}
+.pb-item .pb-cost{font:500 11px var(--mono); color:var(--fg-3)}
+.pb-item[open]{grid-column:1 / -1} .pb-detail{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; padding:0 18px 18px}
+.pb-detail h4{font-size:13px; margin-bottom:8px}
+.pg-legend{display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; margin-top:18px; font-size:12.5px; color:var(--fg-3)}
+.pg-legend b{color:var(--fg-2); font-weight:600} .pg-legend span{display:inline-flex; align-items:center; gap:7px}
+.pg-legend i{display:inline-block; width:18px}
+.pg-legend-2{margin-top:6px; font-size:12.5px; color:var(--fg-3)}
+.pg-empty{padding:28px; border-radius:var(--r-lg); border:1px dashed var(--line-2); color:var(--fg-3)}
+
+/* ─────────────── 1 Dec: start judging (the organizer decides when) ─────────────── */
+.sj-hero{display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:40px; align-items:center; padding:44px 48px; margin-top:8px}
+.sj-hero h1{font-size:clamp(30px, 3.6vw, 52px); letter-spacing:-.045em; line-height:1.04; margin-top:16px}
+.sj-hero .sub{margin-top:16px; max-width:60ch; font-size:16px; line-height:1.6; color:#c2bdc6} .sj-hero .sub b{color:#f4f1ec}
+.sj-tally{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px}
+.sj-n{padding:14px; border-radius:var(--r); background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08)}
+.sj-n b{display:block; font:500 34px/1 var(--mono); letter-spacing:-.05em} .sj-n span{display:block; margin-top:8px; font-size:12px; line-height:1.35; color:#c2bdc6}
+.sj-n.ok b{color:#3ee08f} .sj-n.late b{color:#ffb547} .sj-n.miss b{color:#ff8a96}
+.sj-segs{grid-column:1 / -1; margin-top:6px} .sj-segs i{height:12px}
+.sj-segs i.on_time{background:linear-gradient(180deg, #5ff0a6, #2bb873)} .sj-segs i.late{background:linear-gradient(180deg, #ffd27a, #e0952b)}
+.sj-segs i.missing{background:rgba(255,138,150,.35)}
+.sj-start{margin-top:18px; padding:8px 32px 32px}
+.sj-start .sechead{margin-top:24px}
+.sj-choices{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px}
+.sj-choice{position:relative; display:grid; grid-template-columns:22px minmax(0,1fr); column-gap:14px; row-gap:6px; padding:20px 22px; border-radius:var(--r-lg);
+  border:1px solid var(--line-2); cursor:pointer; transition:border-color .2s, background .2s}
+.sj-choice input{position:absolute; opacity:0; pointer-events:none}
+.sj-dot{grid-row:1 / 3; width:20px; height:20px; border-radius:50%; border:1.5px solid var(--line-2); margin-top:2px; transition:border-color .2s, box-shadow .2s}
+.sj-choice b{font-size:17px; letter-spacing:-.02em} .sj-choice > span:last-child{font-size:14px; color:var(--fg-2); line-height:1.55}
+.sj-choice:has(input:checked){border-color:var(--a); background:color-mix(in srgb, var(--a) 7%, transparent)}
+.sj-choice:has(input:checked) .sj-dot{border-color:var(--a); box-shadow:inset 0 0 0 5px var(--bg), inset 0 0 0 10px var(--a)}
+.sj-choice:has(input:focus-visible){outline:2px solid var(--a); outline-offset:2px}
+.sj-go{display:flex; flex-wrap:wrap; align-items:center; gap:14px 24px; margin-top:22px}
+.sj-go p{flex:1; min-width:260px; font-size:14px; color:var(--fg-2); max-width:62ch} .sj-go p b{color:var(--fg)}
+.sj-steps{list-style:none; margin:26px 0 0; padding:22px 0 0; border-top:1px solid var(--line); display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:18px}
+.sj-steps li{display:flex; flex-direction:column; gap:6px} .sj-steps b{font-size:14.5px} .sj-steps span{font-size:13px; color:var(--fg-3); line-height:1.5}
+.sj-steps i{font:normal 500 11px var(--mono); width:24px; height:24px; display:grid; place-items:center; border-radius:50%; color:#fff;
+  background:linear-gradient(135deg, var(--b1), var(--b2))}
+.sj-note{font-size:14px; color:var(--fg-2); margin:-6px 0 14px; max-width:80ch}
+.sj-list{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:10px}
+.sj-list li{display:flex; flex-direction:column; gap:4px; padding:16px 18px; border-radius:var(--r-lg); border:1px solid var(--line); background:var(--panel)}
+.sj-list li b{font-size:15.5px} .sj-list li small{font-size:12px; color:var(--fg-3)} .sj-line{font-size:13.5px; color:var(--fg-2)}
+.sj-badge{align-self:flex-start; font:500 10.5px var(--mono); letter-spacing:.08em; text-transform:uppercase; padding:3px 9px; border-radius:999px; margin-bottom:4px}
+.sj-list .on_time .sj-badge{color:var(--ok); background:color-mix(in srgb, var(--ok) 12%, transparent)}
+.sj-list .late{border-color:color-mix(in srgb, var(--warn) 40%, var(--line))} .sj-list .late .sj-badge{color:var(--warn); background:color-mix(in srgb, var(--warn) 13%, transparent)}
+.sj-list .missing .sj-badge{color:var(--bad); background:color-mix(in srgb, var(--bad) 11%, transparent)}
+
+@media (max-width:1100px){
+  .pg-hero,.sj-hero{grid-template-columns:minmax(0,1fr); padding:30px 22px; gap:26px}
+  .pg-ring{width:200px; height:200px; justify-self:center}
+  .pg-flow{grid-template-columns:repeat(2, minmax(0,1fr))} .pg-flow::before{display:none} .pg-flow li{min-height:0}
+  .pg-cols,.sj-choices,.pb-detail{grid-template-columns:minmax(0,1fr)} .sj-steps{grid-template-columns:repeat(2, minmax(0,1fr))}
+  .pg-most{margin-left:0} .sj-start{padding:4px 18px 22px}
+}

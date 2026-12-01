@@ -20,6 +20,10 @@ DOING = {"code": "Reading the code and the commits", "build": "Building and test
 # 27 s, Sonnet deep review 63-82 s, GitHub checks 69-198 s), rounded up. Build is GitHub's own time, not a worker's.
 DEFAULT_SECONDS = {"facts": 15, "build": 120, "vision": 15, "review": 40, "rank": 40, "deep": 85}
 GITHUB_AT_ONCE = 18                    # Arbiter keeps at most 18 GitHub checks in flight (engine.max_builds)
+# 1 Dec: what a waiting team is waiting FOR, so nobody wonders ("waiting for its turn" said nothing)
+WAITING = {"code": "Waiting to be read", "build": "Waiting for a free test computer at GitHub", "site": "Waiting to open its live site",
+           "report": "Waiting for its report to be written", "rank": "Report ready · waiting for every team to be ranked",
+           "deep": "Waiting for its closer look", "done": "Ready"}
 PLAIN = {"code": "Reading the code", "build": "Testing it on a clean computer", "site": "Opening the live site",
          "report": "Writing the report", "rank": "Ranking all the teams", "deep": "A closer look (top teams)",
          "done": "Ready for the judges"}
@@ -148,7 +152,7 @@ def board(db: DB, event: dict) -> dict:
         failed = [k for k, _ in STEPS if st[k] == "failed"]
         status = "failed" if failed else ("done" if current == "done" else ("active" if st[current] == "active" else "waiting"))
         line = why.get(failed[0]) if failed else (DOING[current] + ("…" if status == "active" else "") if status != "waiting"
-                                                   else ("Waiting for its turn" if judging else "Waiting for the deadline"))
+                                                   else (WAITING[current] if judging else "Waiting for judging to start"))
         if status == "active" and why.get(current):
             line = why[current]
         rows.append({"team": t, "steps": [(k, label, st[k], why.get(k, "")) for k, label in STEPS], "current": current,
@@ -284,3 +288,60 @@ def founder_details(db: DB, event: dict) -> dict:
         t["rupees"] += rupees
     out["calls"], out["failed_calls"] = calls, failed
     return out
+
+
+def submissions(db: DB, event: dict) -> dict:
+    """1 Dec (boss): what an organizer needs before pressing Start judging. Every team at the deadline: submitted on time,
+    changed its code after the deadline (Arbiter keeps watching commits until judging starts), or not submitted."""
+    from datetime import datetime
+    from . import clock, engine
+    tzn = event.get("timezone") or "Asia/Kolkata"
+    tz = clock.tz(tzn)
+    phase = engine.final_phase(db, event)
+    deadline = (phase or {}).get("deadline") or event.get("ends_at") or ""
+    end = clock.to_utc(deadline, tzn) if deadline else None
+    now = clock.utcnow()
+
+    def local(raw):
+        try:
+            d = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        return d if d.tzinfo else d.replace(tzinfo=tz)
+
+    def say(d):
+        return d.astimezone(tz).strftime("%a %d %b, %I:%M %p").replace(" 0", " ").replace("AM", "am").replace("PM", "pm") if d else ""
+
+    teams = db.all("SELECT * FROM teams WHERE event_id = ? AND status = 'active' ORDER BY LOWER(COALESCE(NULLIF(project_name, ''), name))",
+                   (event["id"],))
+    subs = {r["team_id"]: r for r in db.all("SELECT * FROM submissions WHERE phase_id = ?", ((phase or {}).get("id", ""),))}
+    commits: dict[str, list] = {}
+    for c in db.all("SELECT c.team_id, c.committed_at, c.after_deadline FROM commits c JOIN teams t ON t.id = c.team_id "
+                    "WHERE t.event_id = ?", (event["id"],)):
+        commits.setdefault(c["team_id"], []).append(c)
+    rows = []
+    for t in teams:
+        sub, cs = subs.get(t["id"]), commits.get(t["id"], [])
+        times = [x for x in (local(c["committed_at"]) for c in cs) if x]
+        last = max(times) if times else None
+        late_n = sum(1 for c in cs if c["after_deadline"]) or (sum(1 for x in times if end and x > end) if end else 0)
+        sent = local(sub["submitted_at"]) if sub and sub["submitted_at"] else None
+        submitted = bool(sub and sub["status"] == "submitted") and bool(t["repo_url"])
+        if not submitted:
+            kind = "missing"
+            line = ("Gave a repository but has not pressed Submit" if t["repo_url"] else "No repository given yet")
+        elif late_n or (sent and end and sent > end):
+            kind = "late"
+            line = (f"{late_n} change{'s' if late_n != 1 else ''} after the deadline" if late_n else "Submitted after the deadline") + \
+                   (f" · last at {say(last)}" if last else "")
+        else:
+            kind = "on_time"
+            line = "Submitted" + (f" · last change {say(last)}" if last else "")
+        rows.append({"team": t, "kind": kind, "line": line, "late": late_n})
+    counts = {k: sum(1 for r in rows if r["kind"] == k) for k in ("on_time", "late", "missing")}
+    counts["all"] = len(rows)
+    mins = int((now - end).total_seconds() // 60) if end else None
+    return {"rows": sorted(rows, key=lambda r: {"late": 0, "missing": 1, "on_time": 2}[r["kind"]]), "counts": counts,
+            "deadline": say(end) if end else "", "passed": bool(end and now >= end),
+            "since": say_minutes(abs(mins)) if mins is not None else "", "mins": mins,
+            "eta": say_minutes(max(10, min(25, 8 + len(rows) // 12)))}

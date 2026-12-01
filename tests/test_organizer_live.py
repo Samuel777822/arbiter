@@ -14,7 +14,7 @@ def test_teams_progress_announcements_and_starting_judging_early(app, monkeypatc
     c, token, org, slug = live_event(app)
     run_all("2026-12-05T10:00")
     page = c.get(f"/org/{org['slug']}/e/{slug}/teams").get_data(as_text=True)
-    assert "FarmAssist" in page and "Start judging now" in page and "Arbiter" not in page.split("<thead>")[1].split("</thead>")[0]
+    assert "FarmAssist" in page and f"/org/{org['slug']}/e/{slug}/judging" in page and "Arbiter" not in page.split("<thead>")[1].split("</thead>")[0]
     c.post(f"/org/{org['slug']}/e/{slug}/announce", data={"csrf": token, "title": "Pizza at 9", "body": "Ground floor", "email": "1"})
     lead = app.test_client()
     sign_in(lead, "lead0@college.edu")

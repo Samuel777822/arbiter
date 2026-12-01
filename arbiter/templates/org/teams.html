@@ -13,9 +13,7 @@
   <p style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap">
     <a class="btn quiet" href="/org/{{ org.slug }}/e/{{ event.slug }}/export.csv">Download as a spreadsheet</a>
     {% if event.status in ('ready', 'live') %}
-    <form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/start-judging" class="inline" onsubmit="return confirm('Stop submissions now and start judging?')">
-      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirm" value="yes">
-      <button class="btn quiet" type="submit">Start judging now</button></form>
+    <a class="btn" href="/org/{{ org.slug }}/e/{{ event.slug }}/judging">Start judging…</a>
     {% endif %}
   </p>
 </div>

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{# 1 Dec (boss): the page the deadline email opens. The organizer decides when judging starts, sees exactly who submitted,
+   who changed code after the deadline and who hasn't, chooses which code is judged, and knows what happens next. #}
+{% block look %}new{% endblock %}
+{% block title %}Start judging · {{ event.name }}{% endblock %}
+{% block nav %}{% include "org/_event_nav.html" %}{% endblock %}
+{% block crumbs %}<span>{{ event.name }}</span><span aria-hidden="true">/</span><b>Start judging</b>{% endblock %}
+{% block content %}
+{% set c = s.counts %}
+<section class="stage sj-hero">
+  <div class="beams" aria-hidden="true">
+    <i style="--x:40%; --w:80px; --o:.5"></i><i style="--x:50%; --w:130px"></i><i style="--x:61%; --w:90px; --o:.8"></i><i style="--x:72%; --w:150px; --o:.6"></i><i style="--x:83%; --w:70px; --o:.45"></i>
+  </div>
+  <div class="grid-lines"></div>
+  <div class="sj-hero-l">
+    <div class="lbl rv"><b>§ The deadline</b> &nbsp;{{ event.name }}</div>
+    {% if s.passed %}
+    <h1 class="rv" style="--d:1">The deadline passed {{ s.since }} ago.<br><span class="serif">Start judging when you're ready.</span></h1>
+    <p class="sub rv" style="--d:2">It was <b>{{ s.deadline }}</b>. Arbiter has not started yet: <b>you decide when.</b> Until you press
+      Start, it keeps watching every team's code, so you can see who is still making changes.</p>
+    {% elif s.deadline %}
+    <h1 class="rv" style="--d:1">The deadline is in {{ s.since }}.<br><span class="serif">You can also start early.</span></h1>
+    <p class="sub rv" style="--d:2">It is <b>{{ s.deadline }}</b>. When it passes, you and your judges get an email, and Arbiter waits
+      for you to press Start.</p>
+    {% else %}
+    <h1 class="rv" style="--d:1">Ready when you are.<br><span class="serif">You decide when judging starts.</span></h1>
+    {% endif %}
+  </div>
+  <div class="sj-tally rv" style="--d:3" aria-label="Where the teams are">
+    <div class="sj-n ok"><b>{{ c.on_time }}</b><span>submitted on time</span></div>
+    <div class="sj-n late"><b>{{ c.late }}</b><span>changed their code after the deadline</span></div>
+    <div class="sj-n miss"><b>{{ c.missing }}</b><span>have not submitted</span></div>
+    {% if s.rows %}<div class="segs sj-segs" style="--n:{{ s.rows | length }}" aria-hidden="true">{% for r in s.rows | sort(attribute='kind') %}<i class="{{ r.kind }}" title="{{ r.team.project_name or r.team.name }}: {{ r.line }}"></i>{% endfor %}</div>{% endif %}
+  </div>
+</section>
+
+<form class="sj-start spot" method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/start-judging"
+      onsubmit="return confirm('Start judging now? Arbiter will read, test and rank every team with the code you chose.')">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirm" value="yes">
+  <div class="sechead"><div><div class="lbl"><b>§ 01</b> &nbsp;Which code should Arbiter judge?</div>
+    <h2>Choose once. <span class="serif">It is the same for every team.</span></h2></div></div>
+  <div class="sj-choices">
+    <label class="sj-choice"><input type="radio" name="code" value="deadline" checked>
+      <span class="sj-dot" aria-hidden="true"></span>
+      <b>The code at the deadline</b>
+      <span>Each team's last change before {{ s.deadline or 'the deadline' }}. Later changes are shown to the judges, not judged.
+        The fairest choice when every team had the same time.</span></label>
+    <label class="sj-choice"><input type="radio" name="code" value="latest">
+      <span class="sj-dot" aria-hidden="true"></span>
+      <b>The latest code, late changes included</b>
+      <span>Everything up to the moment you press Start{% if c.late %}, including the {{ c.late }} team{{ 's' if c.late != 1 }} that
+        changed code after the deadline{% endif %}. Choose this if you accepted late submissions.</span></label>
+  </div>
+  <div class="sj-go">
+    <button class="btn hot big" type="submit">Start judging now <span class="arr">→</span></button>
+    <p>For {{ c.all }} team{{ 's' if c.all != 1 }}, the judging room usually opens within <b>about {{ s.eta }}</b>. You can watch every
+      step live, and you and your judges get an email the moment it opens.</p>
+  </div>
+  <ol class="sj-steps" aria-label="What happens when you press Start">
+    <li><i>1</i><b>Every team's code is run</b><span>On a clean computer at GitHub, many teams at once, about a minute each.</span></li>
+    <li><i>2</i><b>Every live site is opened</b><span>On a laptop and a phone, with screenshots, while the code is read.</span></li>
+    <li><i>3</i><b>Every team gets a report</b><span>What works, what doesn't, and the claims checked against the code.</span></li>
+    <li><i>4</i><b>The judging room opens</b><span>Teams ranked on your criteria; the top ones get a closer look. Judges decide.</span></li>
+  </ol>
+</form>
+
+<section class="sj-teams">
+  <div class="sechead"><div><div class="lbl"><b>§ 02</b> &nbsp;Every team</div>
+    <h2>Who has submitted. <span class="serif">Live until you start.</span></h2></div></div>
+  {% if c.missing %}<p class="sj-note">Teams that have not submitted are still judged on whatever is in their repository when you start;
+    a team with no repository gets a report that says so.</p>{% endif %}
+  <ul class="sj-list">{% for r in s.rows %}
+    <li class="{{ r.kind }}"><span class="sj-badge">{{ {'on_time': 'On time', 'late': 'After the deadline', 'missing': 'Not submitted'}[r.kind] }}</span>
+      <b>{{ r.team.project_name or r.team.name }}</b>{% if r.team.project_name and r.team.project_name != r.team.name %}<small>{{ r.team.name }}</small>{% endif %}
+      <span class="sj-line">{{ r.line }}</span></li>
+  {% else %}<li class="missing"><b>No teams yet.</b><span class="sj-line">Share the join code, or add teams on the Teams page.</span></li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}

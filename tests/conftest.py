@@ -13,8 +13,11 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setenv("ARBITER_DEV_LOGIN", "1")
     monkeypatch.setenv("FOUNDER_EMAILS", "founder@arbiter.test")
     monkeypatch.setenv("ARBITER_UPLOADS", str(tmp_path / "uploads"))
-    from arbiter import clock, limits, linkcheck
+    from arbiter import clock, engine, limits, linkcheck
     clock.set_now(None)
+    # 1 Dec: in production the organizer presses Start judging; the older end-to-end tests let it start at the deadline
+    # (tests/test_start_judging.py covers the organizer's flow with this off)
+    monkeypatch.setattr(engine, "AUTO_START_JUDGING", True)
     monkeypatch.setattr(linkcheck, "check_repo", lambda url: {"ok": True, "text": "Found on GitHub, and public."} if url else {})
     monkeypatch.setattr(linkcheck, "check_live", lambda url: {"ok": True, "text": "Your live site opens."} if url else {})
     limits.reset()                                        # rate limits count per test, not across the whole run

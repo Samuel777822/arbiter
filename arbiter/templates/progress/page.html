@@ -1,15 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Progress · {{ event.name }}{% endblock %}
-{% block subtitle %}{{ {'founder': "founders' console", 'organizer': org.name if org else '', 'judge': 'the judging room'}[role] }}{% endblock %}
+{% block look %}new{% endblock %}
+{% block title %}Judging progress · {{ event.name }}{% endblock %}
 {% block nav %}{% if role == 'judge' %}{% include "judge/_nav.html" %}{% elif role == 'organizer' %}{% include "org/_event_nav.html" %}{% else %}{% include "founders/_nav.html" %}{% endif %}{% endblock %}
+{% block crumbs %}<span>{{ event.name }}</span><span aria-hidden="true">/</span><b>Judging progress</b> <span id="live-dot" class="live-dot" data-state="on">● Live</span>{% endblock %}
 {% block content %}
-<div class="hero" style="min-height:0">
-  <div class="over">{{ event.name }}</div>
-  <h1>Judging progress, <span class="serif">live, team by team.</span></h1>
-  <p class="lede">{% if role == 'founder' %}Everything, live: every team's steps with their times, tries and errors, every AI call
-    and what it cost. Open a team for its details.{% else %}Every team goes through the same steps, all at the same time. A ring means
-    Arbiter is working on that step right now; a tick means done.{% endif %} <span id="live-dot" class="live-dot" data-state="on">● Live</span></p>
-</div>
 <div id="board" data-live="/progress/{{ event.slug }}/live">{{ board_html|safe }}</div>
 <script>
 (function () {
