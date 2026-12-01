@@ -101,6 +101,17 @@ def register(app):
                                    "SELECT * FROM judge_scores WHERE event_id = ? AND team_id = ? AND judge_email = ?",
                                    (event["id"], team["id"], g.user["email"]))})
 
+    @app.get("/judge/<slug>/t/<team_slug>/questions")
+    @login_required
+    def judge_questions(slug, team_slug):
+        """The question sheet (1 Dec, boss): one page to keep open while the team presents: what it is, Arbiter's verdict, the
+        strengths and things to weigh, and only the questions this judge picked (remembered on their device), each with what a
+        strong and a worrying answer sound like, and a tick for 'asked'."""
+        event = room(slug)
+        team = team_in(event, team_slug)
+        view = reports.team_view(g.db, event, team)
+        return render_template("judge/questions.html", event=event, v=view, tab="team")
+
     @app.post("/judge/<slug>/t/<team_slug>/score")
     @login_required
     def judge_score(slug, team_slug):

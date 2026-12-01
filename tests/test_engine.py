@@ -387,3 +387,28 @@ def test_deepseek_is_asked_to_answer_without_thinking(monkeypatch):
     assert sent["deepseek/deepseek-v4.1-flash"]["reasoning"] == {"enabled": False}
     assert sent["deepseek/deepseek-v4.1-flash"]["stream"] is True                  # long answers stream (27 Nov)
     assert "reasoning" not in sent["anthropic/claude-haiku-5.5"]
+
+
+def test_builds_wait_in_our_queue_when_every_github_slot_is_busy(app, monkeypatch):
+    """1 Dec: GitHub Free runs 20 jobs at once for the whole account and queues the rest on its side, where a private repo's
+    short-lived download link expires and our 25-minute timer kept running. Arbiter now keeps at most max_builds() checks in
+    flight and holds the rest in its own queue; a build only goes out when a slot is free."""
+    from arbiter import engine
+    fake = FakeGitHub(monkeypatch, runner=True)
+    c, token, org, slug = live_event(app)
+    monkeypatch.setattr(engine, "max_builds", lambda: 1)
+    run_all("2026-12-05T10:00")
+    run_all("2026-12-06T09:20", rounds=1)                       # the deadline passes: facts, then builds
+    d = DB()
+    in_flight = engine.builds_in_flight(d)
+    waiting = d.value("SELECT COUNT(*) AS n FROM jobs WHERE kind = 'build' AND status = 'queued'", (), 0)
+    d.close()
+    assert in_flight <= 1                                         # never more than the slots
+    assert len(fake.dispatched) <= 1 or in_flight + waiting >= 1
+    for t in ("2026-12-06T09:22", "2026-12-06T09:24", "2026-12-06T09:26", "2026-12-06T09:30", "2026-12-06T09:35", "2026-12-06T09:45"):
+        run_all(t, rounds=40)
+    d = DB()
+    assert engine.builds_in_flight(d) == 0
+    built = d.value("SELECT COUNT(*) AS n FROM facts f JOIN teams t ON t.id = f.team_id WHERE f.kind = 'build' AND t.repo_url != ''", (), 0)
+    d.close()
+    assert built == 3 and len(fake.dispatched) == 3               # every team still got its check, one at a time

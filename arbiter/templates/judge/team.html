@@ -36,7 +36,7 @@
       {% if t.live_url %}<a class="btn sm glass" href="{{ t.live_url }}" target="_blank" rel="noopener">Live site ↗</a>{% endif %}
       {% if t.repo_url %}<a class="btn sm glass" href="{{ t.repo_url }}" target="_blank" rel="noopener">Code ↗</a>{% endif %}
       {% if video.url %}<a class="btn sm glass" href="{{ video.url }}" target="_blank" rel="noopener">Demo video ↗</a>{% endif %}
-      {% if v.place and v.place.g and v.place.g.ai_rank %}<span class="delta">Arbiter #{{ v.place.g.ai_rank }}{% if v.place.rank != v.place.g.ai_rank %} → #{{ v.place.rank }}{% endif %}</span>{% endif %}
+      {% if v.place and v.place.g and v.place.g.ai_rank %}<span class="delta" title="The place Arbiter suggested{{ ', and the place now' if v.place.rank != v.place.g.ai_rank }}">Arbiter's place #{{ v.place.g.ai_rank }}{% if v.place.rank != v.place.g.ai_rank %} → now #{{ v.place.rank }}{% endif %}</span>{% endif %}
       {% if v.place and v.place.g and v.place.g.pick %}<span class="chip a"><i></i>Arbiter's pick</span>{% elif v.report and v.report.kind == 'deep' %}<span class="chip"><i></i>Looked at closely</span>{% endif %}
     </div>
   </div>
@@ -54,13 +54,13 @@
 <div class="warnband"><span class="lbl">⚠ Ask about this first</span><p><b>Ask about this first:</b> {{ x.why }} Arbiter's place and score assume the team can explain it.</p></div>
 {% endfor %}
 
-<details class="howto">
-  <summary><span class="kbd">?</span> How to use this page <span class="faint">· about 10 minutes per team</span></summary>
+<details class="howto" id="tm-how" open data-remember="arb-how-team">
+  <summary><span class="kbd">?</span> How to use this page <span class="faint">· about 10 minutes per team · scoring is in Your scores</span></summary>
   <ol>
     <li><b>Read the verdict</b>Six answers, then the two-minute overview.</li>
-    <li><b>Pick your questions</b>In “Ask at the demo”, add the ones you want to your list.</li>
-    <li><b>Watch the demo and ask</b>Each question says what a strong answer sounds like.</li>
-    <li><b>Give your scores</b>In the panel on the right. Yours decide; Arbiter only recommends.</li>
+    <li><b>Pick your questions</b>In “Questions to ask while they present”, add the ones you want; your <em>question sheet</em> keeps just those.</li>
+    <li><b>Ask while they present</b>Each question says what a strong answer sounds like.</li>
+    <li><b>Give your scores</b>In <em>Your scores</em> (on the right; on a phone, the <em>Score this team</em> button takes you there). Yours decide.</li>
   </ol>
 </details>
 
@@ -99,14 +99,15 @@
   </div></div>{% endcall %}
   {% endif %}
 
-  {% call sec(4, 'Ask at the demo', (qs | length ~ ' question' ~ ('s' if qs | length != 1 else '')) if qs else '', id='questions', icon='flag', preview='Pick yours; each has a strong and a worrying answer') %}<div class="sec-body wide">
+  {% call sec(4, 'Questions to ask while they present', (qs | length ~ ' question' ~ ('s' if qs | length != 1 else '')) if qs else '', id='questions', icon='flag', preview='Pick yours; each has a strong and a worrying answer') %}<div class="sec-body wide">
     <p class="muted" style="max-width:70ch">Arbiter wrote these from what it found, for this team and this hackathon. Pick the ones you want; each says
       why it matters and what a strong or a worrying answer sounds like. You don't need to ask them all.</p>
     {% if qs %}
     <div class="qf" role="group" aria-label="Show questions about">
       <button type="button" class="chip" aria-pressed="true" data-cat="">All {{ qs | length }}</button>
       {% for cat in qs | map(attribute='category') | unique %}<button type="button" class="chip" aria-pressed="false" data-cat="{{ cat }}">{{ cat }}</button>{% endfor %}
-      <button type="button" class="chip" aria-pressed="false" data-cat="__mine">★ My list <span data-count>0</span></button></div>
+      <button type="button" class="chip" aria-pressed="false" data-cat="__mine">★ My list <span data-count>0</span></button>
+      <a class="btn sm qf-sheet" href="/judge/{{ event.slug }}/t/{{ t.slug }}/questions">Open my question sheet →</a></div>
     <ol class="qs" data-team="{{ t.id }}">{% for q in qs %}
       <li data-cat="{{ q.category }}" data-i="{{ loop.index0 }}"><div>
         <div class="meta"><span class="chip">{{ q.category }}</span>{% if q.level %}<span class="chip {{ 'a' if 'hard' in q.level else '' }}">{{ q.level | capitalize }}</span>{% endif %}</div>
@@ -187,6 +188,8 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% set ns = namespace(mine=0) %}{% for c in criteria if mine.get(c.id) %}{% set ns.mine = ns.mine + 1 %}{% endfor %}
   <div class="sp-head"><div class="lbl"><b>FIG 3.1</b> &nbsp;Your scores</div><span class="chip a" id="sp-n"><i></i>{{ ns.mine }} of {{ n }}</span></div>
+  <a class="btn sm quiet wide" href="/judge/{{ event.slug }}/t/{{ t.slug }}/questions" style="margin-top:12px">Your question sheet: the questions you picked →</a>
+  <p class="sp-how">Give each part a score from <b>0</b> (missing) to <b>10</b> (outstanding). Arbiter's mark is underlined for reference; yours decides. Then <b>Save &amp; next</b>.</p>
   {% if n >= 3 %}
   {% set R = 86 %}
   <svg class="radar" viewBox="0 0 260 250" aria-hidden="true">
@@ -200,7 +203,7 @@
   {% endif %}
   {% for c in criteria %}{% set m = mine.get(c.id) %}{% set arb = rows_by.get(c.name) %}
   <div class="crit" data-weight="{{ c.weight }}">
-    <div class="crit-h">{{ c.name }}<span>×{{ c.weight }}{% if arb and arb.score is not none %} · Arbiter {{ arb.score_txt }}{% endif %}</span></div>
+    <div class="crit-h">{{ c.name }}<span>counts {{ c.weight }}%{% if arb and arb.score is not none %} · Arbiter {{ arb.score_txt }}/10{% endif %}</span></div>
     {% if c.description %}<div class="crit-d">{{ c.description }}</div>{% endif %}
     <fieldset class="dots" aria-label="Your score for {{ c.name }}, 0 to 10"{{ ' disabled' if locked }}>{% for k in range(11) %}
       <label class="{{ 'ai' if arb and arb.score is not none and (arb.score | round | int) == k }}"><input type="radio" name="s_{{ c.id }}" value="{{ k }}"{{ ' checked' if m and m.score == k }}><span>{{ k }}</span></label>{% endfor %}</fieldset>
@@ -221,4 +224,4 @@
 </div>
 {% endblock %}
 
-{% block scripts %}<script src="{{ url_for('static', filename='js/team.js') }}?v=1" defer></script>{% endblock %}
+{% block scripts %}{% if not (g.as_judge is defined and not g.as_judge) %}<a class="sp-jump" href="#your-scores">Score this team ↓</a>{% endif %}<script src="{{ url_for('static', filename='js/team.js') }}?v=2" defer></script>{% endblock %}

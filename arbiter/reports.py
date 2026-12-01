@@ -31,7 +31,7 @@ def team_view(db: DB, event: dict, team: dict, order: list | None = None) -> dic
             "problem": ps, "track": tr,
             "repo": engine.get_facts(db, team["id"], "repo"), "commits": engine.get_facts(db, team["id"], "commits"),
             "build": engine.get_facts(db, team["id"], "build"), "browser": engine.get_facts(db, team["id"], "browser"),
-            "watch": engine.get_facts(db, team["id"], "watch"), "arch_svg": arch_svg(data.get("architecture") or {}),
+            "watch": engine.get_facts(db, team["id"], "watch"), "arch_stack": arch_stack(data.get("architecture") or {}),
             "arch_links": arch_links(data.get("architecture") or {}),
             "breakdown": score_breakdown(ev.load(db, event), data), "brief": brief_of(data),
             "story": engine.get_facts(db, team["id"], "story"),
@@ -124,102 +124,15 @@ KIND_WORD = {"device": "device", "frontend": "app", "backend": "server", "ai": "
              "other": ""}
 
 
-def _wrap(text: str, width: int, lines: int = 2) -> list[str]:
-    words, out, cur = str(text).split(), [], ""
-    for w in words:
-        if len(cur) + len(w) + (1 if cur else 0) <= width:
-            cur = f"{cur} {w}".strip()
-        else:
-            if cur:
-                out.append(cur)
-            cur = w[:width]
-        if len(out) == lines:
-            break
-    if cur and len(out) < lines:
-        out.append(cur)
-    if len(out) == lines and len(" ".join(words)) > len(" ".join(out)):
-        out[-1] = out[-1][:max(1, width - 1)].rstrip() + "…"
-    return out
-
-
-def arch_svg(arch: dict) -> str:
-    """Top to bottom, in layers: people → what they see → the server → data, AI and outside services. At most 3 boxes a row
-    (more wrap onto the next row), names wrapped onto two lines, arrows only downwards or sideways, so labels never overlap and it
-    stays readable on a phone (360 wide, scaled to fit)."""
+def arch_stack(arch: dict) -> list[dict]:
+    """'Built with' (1 Dec, boss: scrap the drawn diagram): the team's parts grouped by layer, in order (what users see, the
+    server, data / AI / outside services), each as {name, tech}. Drawn as a strip of chips, so it follows both themes."""
     comps = [c for c in (arch.get("components") or []) if isinstance(c, dict) and c.get("name")][:12]
-    if not comps:
-        return ""
     by_layer: dict[str, list] = {}
     for c in comps:
-        by_layer.setdefault(LAYER_OF.get(c.get("kind"), "data"), []).append(c)
-    if "user" not in by_layer:
-        by_layer["user"] = [{"id": "__user", "name": "Visitors", "kind": "device", "tech": "phone or computer"}]
-    W, per_row, bw, bh, gap_x, row_gap, head = 360, 3, 110, 58, 15, 46, 18
-    parts, pos, y = [], {}, 8
-    layer_index = {}
-    for li, (key, label) in enumerate(LAYERS):
-        items = by_layer.get(key) or []
-        if not items:
-            continue
-        parts.append(f'<rect x="0" y="{y}" width="{len(label) * 7.4 + 6:.0f}" height="15" rx="3" fill="#FCFAF6"/>'
-                     f'<text x="3" y="{y + 11}" font-family="Inter" font-size="9.5" fill="#8E7F72" '
-                     f'letter-spacing="1.4">{escape(label.upper())}</text>')
-        y += head
-        for start in range(0, len(items), per_row):
-            row = items[start:start + per_row]
-            total = len(row) * bw + (len(row) - 1) * gap_x
-            x0 = (W - total) / 2
-            for i, c in enumerate(row):
-                x = x0 + i * (bw + gap_x)
-                pos[str(c.get("id"))] = (x, y)
-                layer_index[str(c.get("id"))] = li
-                name = _wrap(c.get("name", ""), 14)
-                tech = _wrap(c.get("tech", "") or KIND_WORD.get(c.get("kind"), ""), 17, 1)
-                fill = "#F3E6E1" if key == "user" else "#FFFDF9"
-                parts.append(f'<rect x="{x}" y="{y}" width="{bw}" height="{bh}" rx="10" fill="{fill}" stroke="#D6CABA"/>')
-                ty = y + (19 if len(name) == 2 else 25)
-                for line in name:
-                    parts.append(f'<text x="{x + bw / 2}" y="{ty}" text-anchor="middle" font-family="Inter" font-size="12.5" font-weight="600" fill="#2E2520">{escape(line)}</text>')
-                    ty += 15
-                for line in tech:
-                    parts.append(f'<text x="{x + bw / 2}" y="{y + bh - 8}" text-anchor="middle" font-family="Inter" font-size="10.5" fill="#8E7F72">{escape(line)}</text>')
-            y += bh + 14
-        y += row_gap - 14
-    height = y - row_gap + 22
-    links = [lk for lk in (arch.get("links") or []) if isinstance(lk, dict)][:20]
-    if not links:                                                   # no links given: each layer talks to the next one
-        ordered = [str(c.get("id")) for key, _ in LAYERS for c in by_layer.get(key) or []]
-        for a in ordered:
-            nxt = [b for b in ordered if layer_index[b] == next((layer_index[o] for o in ordered if layer_index[o] > layer_index[a]), -1)]
-            links += [{"from": a, "to": b} for b in nxt]
-    elif "__user" in pos:
-        links = [{"from": "__user", "to": str(c.get("id"))} for c in by_layer.get("frontend") or []] + links
-    arrows = []
-    for lk in links:
-        a, b = pos.get(str(lk.get("from"))), pos.get(str(lk.get("to")))
-        if not a or not b or a == b:
-            continue
-        if b[1] < a[1]:                                             # drawn downwards: the arrow points back up
-            a, b, back = b, a, True
-        else:
-            back = False
-        (x1, y1), (x2, y2) = a, b
-        if y1 == y2:                                                # side by side
-            left, right = (a, b) if x1 < x2 else (b, a)
-            sx, sy, ex, ey = left[0] + bw, left[1] + bh / 2, right[0], right[1] + bh / 2
-            d = f"M{sx} {sy} L{ex} {ey}"
-        else:
-            sx, sy, ex, ey = x1 + bw / 2, y1 + bh, x2 + bw / 2, y2
-            my = (sy + ey) / 2
-            d = f"M{sx} {sy} C{sx} {my}, {ex} {my}, {ex} {ey - 3}"
-        marker = ' marker-start="url(#ahs)"' if back else ' marker-end="url(#ah)"'
-        arrows.append(f'<path d="{d}" fill="none" stroke="#A8998A" stroke-width="1.3"{marker}/>')
-
-    return (f'<svg viewBox="0 0 {W} {height:.0f}" role="img" aria-label="How it is built, from the people using it down to its data" '
-            f'style="max-width:500px; margin:0 auto">'
-            '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#A8998A"/></marker>'
-            '<marker id="ahs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0L0 5L10 10z" fill="#A8998A"/></marker></defs>'
-            + "".join(arrows) + "".join(parts) + "</svg>")
+        by_layer.setdefault(LAYER_OF.get(c.get("kind"), "data"), []).append(
+            {"name": str(c.get("name", ""))[:60], "tech": str(c.get("tech", "") or KIND_WORD.get(c.get("kind"), ""))[:60]})
+    return [{"key": key, "label": label, "parts": by_layer[key]} for key, label in LAYERS if key != "user" and by_layer.get(key)]
 
 
 def arch_links(arch: dict) -> list[str]:

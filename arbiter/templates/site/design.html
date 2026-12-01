@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_blackhole.html" import blackhole %}
+{% from "_armillary.html" import armillary %}
 {% from "judge/_parts.html" import arc %}
 {% block layout %}site{% endblock %}
 {% block look %}new{% endblock %}
@@ -94,11 +94,11 @@
     <div class="coach" style="width:100%; margin:0"><span class="coach-ic"><b>▲</b><b>▼</b></span><p><b>This order is yours to change.</b> Use the ▲ ▼ arrows to move any team.</p><button class="btn sm quiet" type="button">Got it</button></div></div>
 </div>
 
-<div class="sechead"><div><div class="lbl"><b>§ 06</b> &nbsp;The portal</div><h2>The black hole. <span class="serif">One per gate.</span></h2></div></div>
+<div class="sechead"><div><div class="lbl"><b>§ 06</b> &nbsp;The portal</div><h2>The armillary. <span class="serif">One per gate.</span></h2></div></div>
 <div class="spot" style="display:flex; gap:40px; align-items:center; justify-content:center; padding:48px 24px; overflow:hidden">
-  {% call blackhole('arbiter', 'small', 8) %}<svg class="mark" viewBox="0 0 32 32"><use href="#m-b1"/></svg>{% endcall %}
-  {% call blackhole('daemon', 'small', 8) %}{% endcall %}
-  {% call blackhole('gatehub', 'small', 8) %}{% endcall %}
+  {% call armillary('arbiter', 'small', 8) %}<svg class="mark" viewBox="0 0 32 32"><use href="#m-b1"/></svg>{% endcall %}
+  {% call armillary('daemon', 'small', 8) %}{% endcall %}
+  {% call armillary('gatehub', 'small', 8) %}{% endcall %}
 </div>
 
 <div class="sechead"><div><div class="lbl"><b>§ 07</b> &nbsp;Both themes</div><h2>Dark by default. <span class="g">Light, first-class.</span></h2></div></div>

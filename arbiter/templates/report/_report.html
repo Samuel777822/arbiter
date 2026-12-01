@@ -46,8 +46,10 @@
     {% if v.browser.screens.mobile %}<img src="/screens/{{ v.team.id }}/mobile" alt="Phone screenshot of the live site" loading="lazy">{% endif %}</div></div>
 {% endif %}
 
-{% if v.arch_svg %}
-<div class="panel arch"><h2>How it is built</h2><p class="hint">From the people using it at the top, down to where its data lives.</p>{{ v.arch_svg|safe }}
+{% if v.arch_stack %}
+<div class="panel arch"><h2>How it is built</h2><p class="hint">Built with: the parts of the project, from what users see to where its data lives.</p>
+  <div class="bw">{% for layer in v.arch_stack %}<div class="bw-row"><span class="bw-l">{{ layer.label }}</span><div class="bw-chips">
+    {% for c in layer.parts %}<span class="bw-chip"><b>{{ c.name }}</b>{% if c.tech %}<i>{{ c.tech }}</i>{% endif %}</span>{% endfor %}</div></div>{% endfor %}</div>
   {% if v.arch_links %}<ul class="arch-links">{% for l in v.arch_links %}<li>{{ l }}</li>{% endfor %}</ul>{% endif %}</div>
 {% endif %}
 

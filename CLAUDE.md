@@ -124,6 +124,8 @@ worker.py (10 threads) ──► engine.py job queue (jobs table, leases, dedupe
 - **Ranking = ▲ ▼ arrows (boss, 1 Dec; replaces drag-and-drop, which felt slow).** Every row has ▲ ▼ beside its number; a click moves
   the team at once and saves in the background (fetch + X-CSRF-Token, saves queued in order); undo toast; "Arbiter #5 → #1" on moved rows;
   the coach strip says "Use the ▲ ▼ arrows…"; row 2's arrows glow once on a first visit. Keyboard: Tab to an arrow, Enter.
+- **Home pages: the armillary** (boss, 1 Dec; replaces the black hole): `_armillary.html`, pure CSS 3D after agentdaemon.xyz's hero.
+- **Capacity:** 20 worker threads; at most 18 GitHub checks in flight (GitHub Free = 20 per account; raise with `ARBITER_MAX_BUILDS` on Pro = 40).
 - **Speed rules (boss, 1 Dec: "the website is too slow"):** no `backdrop-filter`, no `mix-blend-mode`, no `background-attachment:fixed`,
   no animated `filter`/blur; big soft light = gradients or pre-rendered art (`static/art/stage-*.webp`, drawn by `cards.stage_background`);
   only `transform`/`opacity` animate. One query per list, never one per team (`engine.latest_reports`).

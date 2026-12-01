@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_blackhole.html" import blackhole %}
+{% from "_armillary.html" import armillary %}
 {% from "_brand.html" import mark %}
 {% from "judge/_parts.html" import arc %}
 {% block layout %}site{% endblock %}
@@ -16,7 +16,7 @@
     <i style="--x:85%; --w:75px; --t:14s; --dl:-5s; --o:.5"></i><i style="--x:95%; --w:120px; --t:20s; --dl:-8s; --o:.45"></i>
   </div>
   <div class="lp-grid" aria-hidden="true"></div>
-  <a class="lp-hole" href="{{ go }}" data-fall aria-label="{{ 'Host a hackathon' if me else 'Sign in to get started' }}">{% call blackhole('arbiter', 'big', 22) %}{{ mark() }}{% endcall %}</a>
+  <a class="lp-hole" href="{{ go }}" data-fall aria-label="{{ 'Host a hackathon' if me else 'Sign in to get started' }}">{% call armillary('arbiter', 'big', 22) %}{{ mark() }}{% endcall %}</a>
   <div class="lp-copy">
     <div class="lbl rv"><b>§ 00</b> &nbsp;For hackathon organizers, judges and participants</div>
     <h1 class="rv" style="--d:1">Every project, read.<br><span class="serif">Every app, tested.</span></h1>
@@ -94,7 +94,7 @@
 </section>
 
 <section class="lp-end stage">
-  <a class="lp-end-hole" href="{{ go }}" data-fall aria-hidden="true" tabindex="-1">{% call blackhole('arbiter', 'small', 8) %}{{ mark() }}{% endcall %}</a>
+  <a class="lp-end-hole" href="{{ go }}" data-fall aria-hidden="true" tabindex="-1">{% call armillary('arbiter', 'small', 8) %}{{ mark() }}{% endcall %}</a>
   <div><div class="lbl"><b>§ 05</b> &nbsp;Running a hackathon soon?</div>
     <h2>Step through. <span class="serif">We'll do the reading.</span></h2>
     <p>Free for organizers: each team pays a small fee when it joins. Sign in, set up your hackathon, and we send you the fee to accept.</p></div>

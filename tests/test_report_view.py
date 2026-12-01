@@ -37,10 +37,6 @@ def test_the_journey_puts_the_screenshots_beside_the_first_steps():
     assert steps[0]["shot"] == "/screens/T1/desktop" and steps[1]["view"] == "mobile" and "shot" not in steps[2]
 
 
-def _boxes(svg):
-    return [tuple(float(v) for v in m) for m in re.findall(r'<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" rx="10"', svg)]
-
-
 def test_the_architecture_is_drawn_top_to_bottom_without_overlaps():
     arch = {"components": [{"id": "c1", "name": "Bible reading web app with notes", "kind": "frontend", "tech": "React + Vite"},
                            {"id": "c2", "name": "API server", "kind": "backend", "tech": "Flask"},
@@ -50,25 +46,12 @@ def test_the_architecture_is_drawn_top_to_bottom_without_overlaps():
                            {"id": "c6", "name": "Payments", "kind": "external_api", "tech": "Stripe"}],
              "links": [{"from": "c1", "to": "c2", "label": "asks for verses"}, {"from": "c2", "to": "c3"}, {"from": "c2", "to": "c4"},
                        {"from": "c2", "to": "c5", "label": "fetches chapters"}]}
-    svg = reports.arch_svg(arch)
+    stack = reports.arch_stack(arch)                                            # 1 Dec: the drawn diagram is scrapped
     assert reports.arch_links(arch)[0] == "Bible reading web app with notes → API server: asks for verses"
-    assert svg.startswith("<svg viewBox=\"0 0 360 ") and "PEOPLE USING IT" in svg and "asks for verses" not in svg and "WHAT USERS SEE" in svg and "SERVER" in svg
-    boxes = _boxes(svg)
-    assert len(boxes) == 7                                                      # the 6 parts + the people using it
-    for i, (x, y, w, h) in enumerate(boxes):
-        assert x >= 0 and x + w <= 360
-        for (x2, y2, w2, h2) in boxes[i + 1:]:
-            assert x + w <= x2 or x2 + w2 <= x or y + h <= y2 or y2 + h2 <= y   # no two boxes overlap
-    tops = {name: y for (x, y, w, h), name in zip(boxes, ["user", "front", "back", "d1", "d2", "d3", "d4"])}
-    assert tops["user"] < tops["front"] < tops["back"] < tops["d1"]           # people at the top, data at the bottom
-    assert ">Bible reading<" in svg and ">web app with…<" in svg              # a long name wraps onto two lines
-    assert svg.count("marker-end") + svg.count("marker-start") == 5           # 4 links + people → the app
-    assert reports.arch_svg({}) == ""
-
-
-def test_without_links_each_layer_points_to_the_next():
-    svg = reports.arch_svg({"components": [{"id": "a", "name": "App", "kind": "frontend"}, {"id": "b", "name": "Server", "kind": "backend"}]})
-    assert svg.count("marker-end") == 2                                         # people → app → server
+    assert [layer["label"] for layer in stack] == ["What users see", "Server", "Data, AI and outside services"]   # in order, no 'people'
+    assert stack[0]["parts"] == [{"name": "Bible reading web app with notes", "tech": "React + Vite"}]
+    assert [c["tech"] for c in stack[2]["parts"]] == ["SQLite", "OpenAI", "bible-api.com", "Stripe"]
+    assert reports.arch_stack({}) == []
 
 
 def test_the_prompts_ask_for_plain_words_explained_terms_and_short_bullets():

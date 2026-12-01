@@ -53,7 +53,7 @@ def test_every_team_gets_its_story_after_the_ranking_and_judges_read_it_first(ap
     sign_in(judge, "founder@arbiter.test")
     page = c.get(f"/judge/{slug}/t/{teams[0]['slug']}").get_data(as_text=True)
     for text in ("How to use this page", "FarmAssist is a website", "How someone uses it", "What Arbiter checked", "and what it found",
-                 "How they built it", "Arbiter's score", "part by part", "Ask at the demo", "Everything they submitted",
+                 "How they built it", "Arbiter's score", "part by part", "Questions to ask while they present", "Everything they submitted",
                  "Full findings", "Judges' scores"):              # 30 Nov redesign: the same sections, layered           # seen as the organizer: no score form
         assert text in page, text
     assert page.index("FarmAssist is a website") < page.index("The investigators' own notes")

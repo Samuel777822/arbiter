@@ -10,7 +10,7 @@
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="{{ url_for('static', filename='art/mark.svg') }}?v=1" type="image/svg+xml">
 <link rel="preload" href="{{ url_for('static', filename='fonts/SpaceGrotesk.woff2') }}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=204">
+<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=207">
 {% if false %}{% block look %}{% endblock %}{% endif %}
 {% set new_look = (self.look() | trim) == "new" %}
 {% if not new_look %}<link rel="stylesheet" href="{{ url_for('static', filename='legacy.css') }}?v=203">{% endif %}
@@ -77,7 +77,7 @@
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-txt"></span><span class="sv" id="toast-sv">● saved</span><button class="btn sm" type="button" id="toast-undo">Undo</button></div>
-<script src="{{ url_for('static', filename='js/shell.js') }}?v=1" defer></script>
+<script src="{{ url_for('static', filename='js/shell.js') }}?v=2" defer></script>
 {% block scripts %}{% endblock %}
 {% if support_api_base %}
 <script src="{{ support_api_base }}/support-widget.js" data-product="arbiter" data-api-base="{{ support_api_base }}" defer></script>

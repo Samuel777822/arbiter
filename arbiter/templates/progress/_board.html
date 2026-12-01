@@ -19,7 +19,8 @@
         <span class="pb-eta-label">Ready in</span>
         <b class="countdown" data-seconds="{{ b.eta.seconds }}">{{ b.eta.text|replace('about ', '') }}</b>
         <span>{{ b.eta.text|capitalize }}, {{ b.eta.most_text }}{% if when.ready_by %} · ready by about {{ when.ready_by }}{% endif %}</span>
-        {% if b.eta.retrying %}<span class="pb-note">Includes a short wait: a step is being tried again.</span>{% endif %}
+        {% if b.eta.why %}<span class="pb-note">The countdown includes extra time for: {% for w in b.eta.why %}{{ w }}{{ '; ' if not loop.last else '.' }}{% endfor %}</span>
+        {% elif b.eta.retrying %}<span class="pb-note">Includes a short wait: a step is being tried again.</span>{% endif %}
       {% else %}<b>Not started</b><span>Arbiter starts as soon as the last deadline passes.</span>{% endif %}
     </div>
   </div>

@@ -105,6 +105,13 @@
     if (go && (e.key === "j" || e.key === "k")) { e.preventDefault(); go.click(); }
   });
 
+  /* ── how-to blocks: open on a first visit; once someone folds one away it stays folded (on this device) ── */
+  $$("details[data-remember]").forEach(function (d) {
+    var key = d.getAttribute("data-remember");
+    try { if (localStorage.getItem(key) === "closed") d.open = false; } catch (e) {}
+    d.addEventListener("toggle", function () { try { localStorage.setItem(key, d.open ? "open" : "closed"); } catch (e) {} });
+  });
+
   /* ── spotlight: cards with .spot light up under the cursor ── */
   var spotEv = null, spotQueued = false;                      // at most one update per frame, not one per mouse event
   document.addEventListener("pointermove", function (e) {

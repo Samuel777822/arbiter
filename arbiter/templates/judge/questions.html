@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "judge/_parts.html" import arc %}
+{% set t = v.team %}{% set s = v.story or {} %}{% set qs = s.questions or [] %}
+{% block look %}new{% endblock %}
+{% block title %}Question sheet · {{ t.project_name or t.name }} · {{ event.name }}{% endblock %}
+{% block nav %}{% include "judge/_nav.html" %}{% endblock %}
+{% block find_label %}Find a team…{% endblock %}
+{% block crumbs %}<a href="/judge/{{ event.slug }}">Ranking</a><span aria-hidden="true">/</span><a href="/judge/{{ event.slug }}/t/{{ t.slug }}">{{ t.project_name or t.name }}</a><span aria-hidden="true">/</span><b>Question sheet</b>{% endblock %}
+{% block content %}
+{% set score = v.report.score if v.report else none %}
+{% set vtext = s.verdict or v.r.plain_summary or '' %}{% set cut = vtext.find('. ') %}
+<section class="dm-sheet">
+  <header class="dm-top">
+    <div>
+      <div class="lbl"><b>§ Your question sheet</b> &nbsp;{{ t.name }}{% if v.members %} · {% for m in v.members %}{{ m.name or m.email.split('@')[0] }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}</div>
+      <h1>{{ t.project_name or t.name }}</h1>
+      {% if s.one_line or t.tagline %}<p class="dm-pitch">{{ s.one_line or t.tagline }}</p>{% endif %}
+    </div>
+    <div class="dm-actions">
+      {{ arc(score, 'lg') }}<span class="faint small">Arbiter's score</span>
+      <button class="btn sm quiet" type="button" onclick="window.print()">Print</button>
+      <a class="btn sm" href="/judge/{{ event.slug }}/t/{{ t.slug }}#your-scores">Score this team →</a>
+    </div>
+  </header>
+
+  {% for x in s.at_a_glance or [] if x.label == 'Built during the event?' and x.tone == 'bad' %}
+  <div class="warnband"><span class="lbl">⚠ Ask about this first</span><p>{{ x.why }}</p></div>{% endfor %}
+
+  <div class="dm-cols">
+    <div class="dm-card">
+      <div class="lbl"><b>01</b> &nbsp;What it is</div>
+      {% if vtext %}<p class="dm-lead">{{ vtext[:cut + 1] if cut > 0 else vtext }}</p>{% endif %}
+      {% if s.what_it_is %}<p class="dm-text">{{ (s.what_it_is[0] if s.what_it_is is not string else s.what_it_is).split('\n\n')[0] }}</p>{% endif %}
+      {% if t.live_url or t.repo_url %}<p class="dm-links">{% if t.live_url %}<a href="{{ t.live_url }}" target="_blank" rel="noopener">Live site ↗</a>{% endif %}{% if t.repo_url %}<a href="{{ t.repo_url }}" target="_blank" rel="noopener">Code ↗</a>{% endif %}</p>{% endif %}
+    </div>
+    <div class="dm-card">
+      <div class="lbl"><b>02</b> &nbsp;Strengths &amp; what to weigh</div>
+      <ul class="dm-sw">{% for x in (s.strengths or [])[:3] %}<li class="ok"><i>✓</i>{{ x }}</li>{% endfor %}
+        {% for x in (s.concerns or [])[:3] %}<li class="warn"><i>!</i>{{ x }}</li>{% endfor %}</ul>
+    </div>
+  </div>
+
+  <div class="dm-qhead">
+    <div><div class="lbl"><b>03</b> &nbsp;Your questions</div><h2>Ask these while they present. <span class="serif">Tick each one as you go.</span></h2></div>
+    <span class="chip a" id="dm-count"><i></i><span>0</span> picked</span>
+  </div>
+  <p class="dm-none muted" id="dm-none" hidden>You haven't picked any questions for this team yet, so here are all {{ qs | length }} of Arbiter's.
+    <a href="/judge/{{ event.slug }}/t/{{ t.slug }}#questions">Pick yours on the team page →</a></p>
+  {% if qs %}
+  <ol class="dm-qs" id="dm-qs" data-team="{{ t.id }}">
+    {% for q in qs %}
+    <li data-i="{{ loop.index0 }}">
+      <label class="dm-asked"><input type="checkbox" data-asked><span>Asked</span></label>
+      <div>
+        <div class="dm-q-meta"><span class="chip">{{ q.category }}</span></div>
+        <p class="dm-ask">“{{ q.ask }}”</p>
+        {% if q.why %}<p class="dm-why"><b>Why ask:</b> {{ q.why }}</p>{% endif %}
+        {% if q.strong_answer or q.weak_answer %}<div class="dm-ans"><div class="good"><b>A strong answer</b>{{ q.strong_answer }}</div><div class="weak"><b>A worrying answer</b>{{ q.weak_answer }}</div></div>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}<div class="panel empty"><p>Arbiter is still writing the questions for this team.</p></div>{% endif %}
+
+  <div class="dm-foot"><a class="btn big" href="/judge/{{ event.slug }}/t/{{ t.slug }}#your-scores">Done? Score {{ t.project_name or t.name }} →</a>
+    <a class="btn quiet" href="/judge/{{ event.slug }}/t/{{ t.slug }}">Back to the full report</a></div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  /* only the questions this judge picked on the team page (remembered on this device, key arb-q-<team>); none picked = all */
+  var list = document.getElementById("dm-qs"); if (!list) return;
+  var team = list.dataset.team, picked = [], asked = [];
+  try { picked = JSON.parse(localStorage.getItem("arb-q-" + team) || "[]"); asked = JSON.parse(localStorage.getItem("arb-asked-" + team) || "[]"); } catch (e) {}
+  var items = Array.prototype.slice.call(list.children);
+  if (picked.length) items.forEach(function (li) { li.hidden = picked.indexOf(+li.dataset.i) < 0; });
+  else document.getElementById("dm-none").hidden = false;
+  document.querySelector("#dm-count span").textContent = picked.length || items.length;
+  if (!picked.length) document.querySelector("#dm-count").lastChild.nodeValue = " questions";
+  items.forEach(function (li) {
+    var box = li.querySelector("[data-asked]"), i = +li.dataset.i;
+    box.checked = asked.indexOf(i) >= 0; li.classList.toggle("done", box.checked);
+    box.addEventListener("change", function () {
+      asked = asked.filter(function (x) { return x !== i; }); if (box.checked) asked.push(i);
+      li.classList.toggle("done", box.checked);
+      try { localStorage.setItem("arb-asked-" + team, JSON.stringify(asked)); } catch (e) {}
+    });
+  });
+})();
+</script>
+{% endblock %}

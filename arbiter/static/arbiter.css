@@ -26,7 +26,7 @@
   --arb:"Arbiter Display", var(--sans);                            /* Arbiter's own lettering */
   --ease:cubic-bezier(.2,.8,.2,1); --spring:cubic-bezier(.34,1.56,.64,1);
   --r:12px; --r-lg:20px; --r-xl:28px;
-  --rail:76px; --top:60px;
+  --rail:84px; --top:60px;
   --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   /* Crimson: b1 = beam, b2 = beam core, b3 = beam shadow, on = text on a lit button */
   --b1:#ff2d4a; --b2:#ffb35c; --b3:#5c0a1c; --on:#fff;
@@ -290,65 +290,71 @@ table.plain tr:last-child td{border-bottom:0}
 .pal li .k{font:500 11px var(--mono); width:30px; color:var(--a); flex:none}
 .pal-foot{display:flex; gap:14px; padding:10px 18px; border-top:1px solid var(--line); font-size:11.5px; color:var(--fg-3)}
 
-/* ── THE BLACK HOLE (rebuilt 1 Dec after studying the Interstellar / Thorne renders and the EHT images): a pure-black shadow,
-   a razor-thin photon ring, the far side of the disk lensed into a halo OVER and UNDER the hole, a thin tilted disk crossing in
-   front, Doppler beaming (the side coming towards you is white-hot, the side going away is dim Crimson), fine turbulent streaks
-   that spin, a horizontal lens flare, and matter falling in. Speed: no filters, no blend modes; only transform and opacity move,
-   so the GPU just turns cached layers. Tones: arbiter (Crimson), daemon (violet), gatehub (gold). ── */
-.bh{--s:440px; --tilt:-12deg; --h1:var(--b1); --h2:var(--b2); --h3:var(--b3); --hot:#fff6e8; position:relative; display:block; width:var(--s); height:var(--s);
-  max-width:86vw; max-height:86vw; isolation:isolate; color:#fff; flex:none}
-.bh.bh-small{--s:104px}
-.bh.bh-daemon{--h1:#9b5cff; --h2:#ff6fae; --h3:#2a0b52; --hot:#f3ecff}
-.bh.bh-gatehub{--h1:#ff9a3d; --h2:#ffe08a; --h3:#4a2400; --hot:#fffbe8}
-.bh > *{position:absolute; pointer-events:none}
-/* the light it throws: soft, static (a gradient, no blur filter) */
-.bh-glow{inset:-30%; border-radius:50%; z-index:-4; rotate:var(--tilt);
-  background:radial-gradient(50% 30% at 50% 50%, color-mix(in srgb, var(--h1) 34%, transparent), transparent 100%),
-             radial-gradient(closest-side, color-mix(in srgb, var(--h3) 55%, transparent), transparent 85%)}
-[data-theme="light"] .bh-glow{background:radial-gradient(50% 30% at 50% 50%, color-mix(in srgb, var(--h1) 26%, transparent), transparent 100%),
-             radial-gradient(closest-side, color-mix(in srgb, var(--h2) 18%, transparent), transparent 85%)}
-/* the lens flare: one thin horizontal streak, as a camera sees a bright disk */
-.bh-flare{left:-55%; right:-55%; top:50%; height:2px; translate:0 -50%; rotate:var(--tilt); z-index:0; opacity:.75;
-  background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--h2) 60%, transparent) 30%, var(--hot) 50%, color-mix(in srgb, var(--h2) 60%, transparent) 70%, transparent)}
-/* the far side of the disk, lensed into a halo over and under the shadow: a ring, taller than wide, white-hot on the
-   approaching (left) side */
-.bh-lens{left:25%; right:25%; top:19%; bottom:19%; border-radius:50%; z-index:-1; rotate:var(--tilt);
-  background:conic-gradient(from 180deg, var(--hot), var(--h2) 14%, var(--h1) 30%, var(--h3) 50%, var(--h1) 70%, var(--h2) 86%, var(--hot));
-  -webkit-mask:radial-gradient(closest-side, transparent 76%, #000 81%, #000 87%, rgba(0,0,0,.35) 95%, transparent);
-  mask:radial-gradient(closest-side, transparent 76%, #000 81%, #000 87%, rgba(0,0,0,.35) 95%, transparent)}
-/* the accretion disk: thin, flat, tilted; Doppler-bright on the left. Its texture spins; its brightness stays put. */
-.bh-disk{left:-26%; right:-26%; top:50%; aspect-ratio:1; translate:0 -50%; transform:rotate(var(--tilt)) rotateX(80deg); z-index:-2; border-radius:50%;
-  background:conic-gradient(from 90deg, color-mix(in srgb, var(--h3) 80%, transparent), var(--h1) 18%, var(--h2) 38%, var(--hot) 50%, var(--h2) 62%, var(--h1) 82%, color-mix(in srgb, var(--h3) 80%, transparent));
-  -webkit-mask:radial-gradient(closest-side, transparent 30%, #000 33%, #000 52%, rgba(0,0,0,.5) 70%, transparent 100%);
-  mask:radial-gradient(closest-side, transparent 30%, #000 33%, #000 52%, rgba(0,0,0,.5) 70%, transparent 100%)}
-.bh-disk::before{content:""; position:absolute; inset:0; border-radius:50%; will-change:transform;
-  background:repeating-conic-gradient(from 0deg, rgba(0,0,0,.28) 0 1.6deg, transparent 1.6deg 4.2deg, rgba(255,255,255,.12) 4.2deg 5deg, transparent 5deg 9deg);
-  animation:bh-spin 14s linear infinite}
-.bh-disk.front{z-index:2; clip-path:inset(50% 0 0 0)}
-.bh-disk.front::before{opacity:.55}
-@keyframes bh-spin{to{rotate:360deg}}
-/* the photon ring: a razor-thin bright circle right at the edge of the dark */
-.bh-ring{inset:32.6%; border-radius:50%; z-index:1;
-  box-shadow:0 0 0 1.5px color-mix(in srgb, var(--hot) 92%, transparent), 0 0 10px 1px var(--h2), 0 0 34px 4px color-mix(in srgb, var(--h1) 70%, transparent)}
-/* the shadow (event horizon), pure black */
-.bh-core{inset:33.4%; border-radius:50%; z-index:1; background:#000; display:grid; place-items:center; transition:transform .5s cubic-bezier(.7,0,.2,1)}
-.bh-core > *{opacity:.95; transition:transform .5s var(--spring)}
-.bh-core svg.mark{width:44%; height:44%; color:color-mix(in srgb, #fff 75%, var(--h2))}
-.bh-core img{width:54%; height:auto; border-radius:50%}
-/* matter falling in: each speck circles inward, faster as it nears the dark (transform + opacity only) */
-.bh-p{left:50%; top:50%; width:3px; height:3px; margin:-1.5px; border-radius:50%; z-index:0; background:var(--hot); box-shadow:0 0 6px 1px var(--h2);
-  animation:bh-fall var(--d, 5s) cubic-bezier(.5,0,.9,.4) infinite; animation-delay:var(--w, 0s); opacity:0; will-change:transform, opacity}
-@keyframes bh-fall{0%{opacity:0; transform:rotate(var(--a)) translateX(var(--r)) scale(1)} 12%{opacity:1}
-  100%{opacity:0; transform:rotate(calc(var(--a) + 420deg)) translateX(calc(var(--s) * .17)) scale(.2)}}
-/* pull: hover spins the streaks faster and opens the dark a little */
-a:hover > .bh .bh-disk::before,a:focus-visible > .bh .bh-disk::before{animation-duration:5s}
-a:hover > .bh .bh-core,a:focus-visible > .bh .bh-core{transform:scale(1.05)}
-a:hover > .bh .bh-core > *,a:focus-visible > .bh .bh-core > *{transform:scale(1.1)}
+/* ── THE ARMILLARY (1 Dec, after Agent Daemon's command centre): rings of gold and Crimson turning in 3D, crystal spikes, a gold
+   wireframe globe, a glowing coral diamond core, floating specks. Pure CSS 3D; only transform and opacity animate (cheap). ── */
+.am{--s:520px; --g1:#f3c45e; --g2:#b9832c; --g3:#5a3a10; --rim:#ff2d4a; --core1:#ff8a6b; --core2:#c4452f; --dk:#160c10;
+  position:relative; display:block; width:var(--s); height:var(--s); max-width:90vw; max-height:90vw; flex:none; isolation:isolate; color:var(--g1)}
+.am.am-small{--s:130px}
+.am.am-daemon{--g1:#c9a8ff; --g2:#7a4fd6; --g3:#2a1458; --rim:#ff6fae; --core1:#d7b8ff; --core2:#7a4fd6}
+.am.am-gatehub{--g1:#ffe08a; --g2:#d38a2c; --g3:#4a2a00; --rim:#ff9a3d; --core1:#ffd27a; --core2:#c9761e}
+.am > *,.am-3d > *{position:absolute; pointer-events:none}
+.am-glow{inset:-14%; border-radius:50%; z-index:-2;
+  background:radial-gradient(closest-side, color-mix(in srgb, var(--core2) 30%, transparent), color-mix(in srgb, var(--rim) 10%, transparent) 55%, transparent)}
+/* the big outer ring: still, thin, a Crimson line inside a dark metal band */
+.am-r0{inset:2%; border-radius:50%; border:3px solid color-mix(in srgb, #fff 14%, var(--dk));
+  box-shadow:inset 0 0 0 2px color-mix(in srgb, var(--rim) 70%, transparent), inset 0 0 0 5px color-mix(in srgb, #000 40%, transparent), 0 0 30px -8px var(--rim)}
+.am-3d{inset:0; transform-style:preserve-3d; perspective:none; animation:am-turn 60s linear infinite}
+@keyframes am-turn{to{transform:rotateZ(360deg)}}
+.am-ring{border-radius:50%; transform-style:preserve-3d; will-change:transform}
+/* a ring of polished metal: a bright edge on one side, darker on the other */
+.am-r1{inset:9%; border:7px solid; border-color:var(--g1) var(--g2) var(--g3) var(--g2);
+  box-shadow:0 0 18px -6px var(--g1), inset 0 0 10px -4px var(--g1); animation:am-tumble-a 14s linear infinite}
+.am-r2{inset:16%; border:9px solid; border-color:#3b3240 #1a1420 #4a4152 #221a28; box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--rim) 55%, transparent);
+  animation:am-tumble-b 19s linear infinite}
+.am-r3{inset:33%; border:4px solid; border-color:var(--g1) var(--g2) var(--g1) var(--g3); box-shadow:0 0 14px -4px var(--g1);
+  animation:am-tumble-c 11s linear infinite}
+@keyframes am-tumble-a{from{transform:rotateY(-62deg) rotateX(8deg)} to{transform:rotateY(298deg) rotateX(8deg)}}
+@keyframes am-tumble-b{from{transform:rotateX(68deg) rotateY(0)} to{transform:rotateX(68deg) rotateY(360deg)}}
+@keyframes am-tumble-c{from{transform:rotateX(74deg) rotateZ(0)} to{transform:rotateX(74deg) rotateZ(360deg)}}
+/* crystal spikes: dark glass with a gold edge, radiating from the centre */
+.am-spike{left:50%; top:50%; width:43%; height:6.5%; margin-top:-3.25%; transform-origin:0 50%;
+  transform:rotate(calc(var(--k) * 45deg + 22deg)) translateX(16%) scaleX(var(--len, 1));
+  clip-path:polygon(0 50%, 22% 0, 100% 50%, 22% 100%);
+  background:linear-gradient(180deg, color-mix(in srgb, var(--g1) 85%, transparent) 0 10%, #1d1418 30%, #0c080a 60%, color-mix(in srgb, var(--g2) 70%, transparent) 100%)}
+.am-spike:nth-child(odd){--len:.78}
+/* the wireframe globe */
+.am-globe{inset:26%; width:48%; height:48%; color:var(--g1); opacity:.75; filter:drop-shadow(0 0 4px color-mix(in srgb, var(--g1) 60%, transparent));
+  animation:am-spin 26s linear infinite reverse}
+@keyframes am-spin{to{transform:rotate(360deg)}}
+/* the core: a coral diamond, lit from inside */
+.am-core{left:50%; top:50%; width:15%; height:15%; margin:-7.5% 0 0 -7.5%; z-index:2; display:grid; place-items:center;
+  transform:rotate(45deg); border-radius:6%;
+  background:linear-gradient(135deg, color-mix(in srgb, #fff 30%, var(--core1)), var(--core1) 40%, var(--core2));
+  box-shadow:0 0 34px 6px color-mix(in srgb, var(--core1) 55%, transparent), inset 0 0 12px color-mix(in srgb, #fff 45%, transparent);
+  animation:am-breathe 4s ease-in-out infinite alternate}
+@keyframes am-breathe{to{box-shadow:0 0 50px 10px color-mix(in srgb, var(--core1) 70%, transparent), inset 0 0 12px color-mix(in srgb, #fff 45%, transparent)}}
+.am-core > *{transform:rotate(-45deg)}
+.am-core svg.mark{width:70%; height:70%; color:#fff}
+.am-core img{width:80%; height:auto; border-radius:50%}
+/* floating specks: gold squares, some coral, some hexagons */
+.am-p{left:var(--x); top:var(--y); width:7px; height:7px; background:var(--g1); opacity:.85; transform:rotate(45deg);
+  animation:am-float var(--d, 8s) ease-in-out infinite alternate; animation-delay:var(--w, 0s)}
+.am-p.c{background:var(--core1); width:12px; height:12px}
+.am-p.h{clip-path:polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); transform:none}
+.am-small .am-p{width:3px; height:3px} .am-small .am-p.c{width:5px; height:5px}
+@keyframes am-float{to{transform:translate3d(10px, -18px, 0) rotate(135deg)}}
+/* hover: the rings speed up and the core glows */
+a:hover > .am .am-r1,a:focus-visible > .am .am-r1{animation-duration:6s}
+a:hover > .am .am-r3,a:focus-visible > .am .am-r3{animation-duration:5s}
+a:hover > .am .am-core,a:focus-visible > .am .am-core{animation-duration:1.2s}
+[data-theme="light"] .am-r2{border-color:#6b5e70 #3a3040 #7a6d80 #4a3e50}
+[data-theme="light"] .am-spike{background:linear-gradient(180deg, color-mix(in srgb, var(--g1) 85%, transparent) 0 10%, #3a2a30 30%, #1a1014 60%, color-mix(in srgb, var(--g2) 70%, transparent) 100%)}
+@media (prefers-reduced-motion:reduce){ .am *{animation:none} }
 /* falling in: "Enter" grows the horizon over the whole screen, then the next page loads (blackhole.js) */
 .bh-fall-in{position:fixed; inset:0; z-index:500; pointer-events:none; background:#000; clip-path:circle(0 at var(--fx, 50%) var(--fy, 50%));
   transition:clip-path .75s cubic-bezier(.7,0,.2,1)}
 .bh-fall-in.on{clip-path:circle(150vmax at var(--fx, 50%) var(--fy, 50%))}
-@media (prefers-reduced-motion:reduce){ .bh *,.bh *::before{animation:none} .bh-p{display:none} .bh-fall-in{display:none} }
+@media (prefers-reduced-motion:reduce){ .bh-fall-in{display:none} }
 
 /* the brand */
 .mark{display:block; color:var(--fg)}
@@ -384,6 +390,12 @@ a:hover > .bh .bh-core > *,a:focus-visible > .bh .bh-core > *{transform:scale(1.
 .ri[aria-current] .ri-num{border-color:var(--a); color:var(--a)}
 .rail-nav{overflow-y:auto; scrollbar-width:none; max-height:calc(100vh - 150px)}
 .rail-sp{flex:1}
+/* 1 Dec (new-judge audit): the rail shows its words, not only icons on hover */
+.rail a.ri,.rail button.ri{width:68px; height:auto; min-height:54px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:7px 2px}
+.rail .ri .tip{position:static; opacity:1; transform:none; background:none; color:inherit; padding:0; border-radius:0; box-shadow:none;
+  font:500 10px/1.15 var(--sans); letter-spacing:0; white-space:normal; text-align:center; max-width:64px; pointer-events:none}
+.rail a.ri[aria-current]::before{left:-8px}
+
 .ext{font-size:.8em; opacity:.7}
 
 /* ── top bar ── */
@@ -1030,7 +1042,7 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
   background-image:linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px); background-size:64px 64px;
   -webkit-mask:radial-gradient(60% 70% at 30% 50%, #000, transparent); mask:radial-gradient(60% 70% at 30% 50%, #000, transparent)}
 .lp-hole{justify-self:center; display:block; border-radius:50%; text-decoration:none}
-.lp-hole .bh{--s:min(560px, 44vw)}
+.lp-hole .am{--s:min(560px, 42vw)}
 .lp-copy{position:relative; z-index:3}
 .lp-copy h1{font-size:clamp(46px, 6.4vw, 96px); letter-spacing:-.055em; line-height:.92; margin-top:20px}
 .lp-lede{margin-top:24px; max-width:48ch; color:#c2bdc6; font-size:17px; line-height:1.6}
@@ -1069,7 +1081,7 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
 .lp-ic svg{width:20px; height:20px}
 .lp-fair .spot{padding:24px} .lp-fair h3{margin:14px 0 8px; font-size:18px} .lp-fair p{font-size:14px; color:var(--fg-2)}
 .lp-end{display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:34px; align-items:center; margin-top:72px; padding:40px 44px}
-.lp-end .bh{--s:150px}
+.lp-end .am{--s:150px}
 .lp-end h2{font-size:clamp(28px, 3.2vw, 44px); letter-spacing:-.04em; margin-top:12px}
 .lp-end p{color:#c2bdc6; margin-top:10px; max-width:56ch}
 
@@ -1097,7 +1109,7 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
 .tp-meta b{color:#ff4d63; font-weight:500; margin-right:6px}
 .tp-arbiter{display:flex; flex-direction:column; align-items:center; gap:6px}
 .tp-arbiter .tgp-gate{display:block; border-radius:50%}
-.tp-arbiter .bh{--s:min(600px, 46vw)}
+.tp-arbiter .am{--s:min(560px, 44vw)}
 .tp-arb-name{display:flex; align-items:center; gap:14px; margin-top:-28px; position:relative; z-index:4}
 .tp-arb-word{height:30px; color:#f4f1ec}
 .tp-main{width:100%; max-width:1280px; margin:0 auto; padding:0 24px 80px}
@@ -1122,12 +1134,12 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
 .tgp-svc{display:flex; align-items:center; gap:22px; padding:22px 26px 22px 12px; text-decoration:none; color:var(--fg); overflow:hidden;
   transition:transform .3s var(--spring), border-color .2s}
 .tgp-svc:hover{transform:translateY(-4px); border-color:color-mix(in srgb, var(--a) 40%, transparent)}
-.tgp-svc .bh{--s:150px; margin:-10px 0}
+.tgp-svc .am{--s:120px; margin:-6px 0}
 .tgp-svc > span{flex:1; display:flex; flex-direction:column; gap:4px}
 .tgp-svc b{font-size:20px; letter-spacing:.02em} .tgp-svc small{font-size:13.5px; color:var(--fg-2)}
 .tgp-svc > i{font-style:normal; font-size:18px; color:var(--fg-3)}
 .name-daemon{font-family:var(--sans); color:color-mix(in srgb, #9b5cff 55%, var(--fg))} .name-gatehub{color:color-mix(in srgb, #ff9a3d 55%, var(--fg))}
-.bh-core img.pt-crest,.bh-core img.pt-emblem{width:58%}
+.am-core img.pt-crest,.am-core img.pt-emblem{width:86%}
 .tgp-about{display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr); gap:0; margin-top:72px; border-radius:var(--r-xl); overflow:hidden;
   border:1px solid var(--line); background:var(--panel)}
 .tp-about-art{min-height:100%; background:#050304 url("art/stage-tall.webp") center / cover no-repeat}
@@ -1147,7 +1159,7 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
 .tp-foot{padding:22px; text-align:center; font-size:12.5px; color:var(--fg-3); border-top:1px solid var(--line)} .tp-foot a{color:var(--fg-2)}
 @media (max-width:900px){
   .tp-hero,.tp-door,.tgp-about{grid-template-columns:minmax(0,1fr)}
-  .tp-arbiter{order:-1} .tp-arbiter .bh{--s:min(420px, 90vw)}
+  .tp-arbiter{order:-1} .tp-arbiter .am{--s:min(380px, 86vw)}
   .tp-stage{background-position:70% center} .tp-stage::after{background:linear-gradient(180deg, rgba(5,3,4,.2) 0%, rgba(5,3,4,.88) 55%, #050304 100%)}
   .tgp-row,.tgp-prods{grid-template-columns:minmax(0,1fr)}
   .tp-about-art{min-height:180px} .tp-door,.tp-about-body{padding:26px 20px} .tp-brand small{display:none}
@@ -1245,6 +1257,95 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
   .tm-verdict{padding:22px 20px}
 }
 
+/* ─────────────── the judging room, after the new-judge audit (1 Dec) ─────────────── */
+.jb-how{margin:28px 0 0; padding:0 26px; border-radius:var(--r-lg); border:1px solid var(--line); background:linear-gradient(160deg, color-mix(in srgb, var(--b1) 9%, var(--panel)), var(--panel) 55%)}
+.jb-how > summary{list-style:none; display:flex; align-items:center; gap:14px; padding:18px 0}
+.jb-how > summary::-webkit-details-marker{display:none}
+.jb-how-t{color:var(--fg-3); font-size:12.5px}
+.jb-how .pm{margin-left:auto; width:30px; height:30px; border-radius:50%; border:1px solid var(--line-2); display:grid; place-items:center; font:500 14px/1 var(--mono); transition:transform .3s var(--spring)}
+.jb-how[open] .pm{transform:rotate(45deg); background:var(--a); border-color:var(--a); color:var(--bg)}
+.jb-steps{list-style:none; margin:0; padding:0 0 22px; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px}
+.jb-steps li{margin:0; padding:18px; border-radius:var(--r); background:color-mix(in srgb, var(--fg) 3%, transparent); border:1px solid var(--line)}
+.jb-n{display:block; font:400 34px/1 var(--serif); font-style:italic; color:transparent; background:linear-gradient(180deg, var(--b2), var(--b1)); -webkit-background-clip:text;
+  background-clip:text; margin-bottom:10px; padding-right:.06em}
+.jb-steps b{display:block; font-size:15.5px; margin-bottom:4px}
+.jb-steps span{font-size:13.5px; color:var(--fg-2); line-height:1.5}
+.jb-steps em{font-style:normal; color:var(--fg)}
+.rk-head{display:grid; grid-template-columns:34px 64px minmax(0,1fr) 120px 88px; gap:18px; padding:0 18px 8px 10px; font:500 10px/1.3 var(--mono); letter-spacing:.1em;
+  text-transform:uppercase; color:var(--fg-3)}
+.rk-head .delta{font-size:9.5px; padding:2px 5px; text-transform:none; letter-spacing:0}
+.rk-head span:nth-child(4){text-align:center}
+.un-sc{display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#9a95a0}
+.chg-say{font-size:12.5px; color:var(--fg-2); margin:10px 0 0; line-height:1.5}
+.sp-how{font-size:13px; color:var(--fg-2); margin:10px 0 4px; padding:10px 12px; border-radius:10px; background:color-mix(in srgb, var(--a) 7%, transparent);
+  border:1px solid color-mix(in srgb, var(--a) 20%, transparent)}
+.sp-how b{color:var(--fg)}
+.sp-jump{display:none}
+@media (max-width:1100px){
+  .jb-steps{grid-template-columns:repeat(2, minmax(0,1fr))}
+  .sp-jump{display:inline-flex; position:fixed; left:14px; bottom:calc(84px + env(safe-area-inset-bottom)); z-index:44; align-items:center; gap:8px; padding:12px 18px;
+    border-radius:999px; font-weight:600; font-size:14px; color:var(--on); text-decoration:none; background:linear-gradient(135deg, var(--b1), var(--b2)); box-shadow:0 10px 30px -10px var(--b1)}
+}
+@media (max-width:760px){ .rk-head{display:none} .jb-steps{grid-template-columns:minmax(0,1fr)} .jb-how{padding:0 16px} }
+
+/* 'Built with' (1 Dec): the team's parts by layer, as chips (replaces the drawn architecture diagram) */
+.bw{display:flex; flex-direction:column; gap:10px; margin-top:14px}
+.bw-row{display:grid; grid-template-columns:170px minmax(0,1fr); gap:14px; align-items:start; padding:12px 0; border-top:1px solid var(--line)}
+.bw-row:first-child{border-top:0}
+.bw-l{font:500 10.5px/1.6 var(--mono); letter-spacing:.12em; text-transform:uppercase; color:var(--a)}
+.bw-chips{display:flex; flex-wrap:wrap; gap:8px}
+.bw-chip{display:inline-flex; flex-direction:column; gap:2px; padding:9px 14px; border-radius:12px; border:1px solid var(--line-2); background:var(--panel-2)}
+.bw-chip b{font-size:14px; font-weight:600}
+.bw-chip i{font-style:normal; font:400 11.5px var(--mono); color:var(--fg-3)}
+.arch-links{margin:14px 0 0; padding-left:1.1em; color:var(--fg-2); font-size:13.5px}
+@media (max-width:760px){ .bw-row{grid-template-columns:minmax(0,1fr); gap:8px} }
+
+/* ─────────────── the demo sheet: one page to keep open while the team presents (1 Dec) ─────────────── */
+.dm-sheet{max-width:1040px}
+.dm-top{display:flex; justify-content:space-between; align-items:flex-end; gap:24px; flex-wrap:wrap; padding:30px 34px; border-radius:var(--r-xl); color:#f4f1ec;
+  background:#050304 url("art/stage-wide.webp") right center / cover no-repeat; position:relative; isolation:isolate; overflow:hidden;
+  --fg:#f4f1ec; --fg-2:#c2bdc6; --fg-3:#9a95a0; --line-2:rgba(255,255,255,.16); --panel:rgba(255,255,255,.06)}
+.dm-top::after{content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg, #050304 0%, rgba(5,3,4,.8) 55%, rgba(5,3,4,.3))}
+.dm-top h1{font-size:clamp(40px, 5.4vw, 72px); letter-spacing:-.05em; line-height:.95; margin-top:14px}
+.dm-pitch{font:400 21px/1.35 var(--serif); font-style:italic; color:#ddd7e0; margin-top:10px; max-width:44ch}
+.dm-actions{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+.dm-cols{display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:14px; margin-top:16px}
+.dm-card{padding:22px 24px; border-radius:var(--r-lg); border:1px solid var(--line); background:var(--panel)}
+.dm-lead{font:400 21px/1.4 var(--serif); font-style:italic; margin:10px 0 0}
+.dm-text{font-size:15px; line-height:1.65; color:var(--fg-2); margin-top:10px}
+.dm-links{display:flex; gap:14px; margin-top:12px; font-weight:600}
+.dm-sw{list-style:none; margin:12px 0 0; padding:0; display:flex; flex-direction:column; gap:8px}
+.dm-sw li{display:grid; grid-template-columns:22px minmax(0,1fr); gap:10px; margin:0; font-size:14px; line-height:1.5}
+.dm-sw i{width:22px; height:22px; border-radius:50%; display:grid; place-items:center; font:600 11px/1 var(--mono); font-style:normal}
+.dm-sw .ok i{color:var(--ok); background:color-mix(in srgb, var(--ok) 12%, transparent)} .dm-sw .warn i{color:var(--warn); background:color-mix(in srgb, var(--warn) 12%, transparent)}
+.dm-qhead{display:flex; justify-content:space-between; align-items:flex-end; gap:16px; margin:34px 0 14px}
+.dm-qhead h2{font-size:clamp(24px, 2.6vw, 34px); letter-spacing:-.04em; margin-top:10px} .dm-qhead h2 .serif{color:var(--a)}
+.dm-none{margin:0 0 14px}
+.dm-qs{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; counter-reset:dq}
+.dm-qs > li{counter-increment:dq; display:grid; grid-template-columns:92px minmax(0,1fr); gap:18px; margin:0; padding:20px 22px; border-radius:var(--r-lg);
+  border:1px solid var(--line); background:var(--panel); transition:opacity .2s, border-color .2s}
+.dm-qs > li.done{opacity:.55; border-color:color-mix(in srgb, var(--ok) 40%, transparent)}
+.dm-asked{display:flex; flex-direction:column; align-items:center; gap:8px; cursor:pointer; font:500 10.5px var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--fg-3)}
+.dm-asked::before{content:counter(dq, decimal-leading-zero); font:400 32px/1 var(--serif); font-style:italic; color:var(--a); letter-spacing:0; text-transform:none}
+.dm-asked input{width:22px; height:22px}
+.dm-ask{font-size:18px; font-weight:500; line-height:1.45; margin:8px 0 0}
+.dm-why{font-size:14px; color:var(--fg-2); margin-top:8px}
+.dm-ans{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; margin-top:12px}
+.dm-ans div{padding:12px 14px; border-radius:var(--r); font-size:13.5px; color:var(--fg-2); border:1px solid var(--line)}
+.dm-ans b{display:block; font:500 10.5px/1.4 var(--mono); letter-spacing:.1em; text-transform:uppercase; margin-bottom:4px}
+.dm-ans .good{background:color-mix(in srgb, var(--ok) 7%, var(--panel))} .dm-ans .good b{color:var(--ok)}
+.dm-ans .weak{background:color-mix(in srgb, var(--warn) 7%, var(--panel))} .dm-ans .weak b{color:var(--warn)}
+.dm-foot{display:flex; gap:10px; flex-wrap:wrap; margin-top:26px}
+.qf-sheet{margin-left:auto}
+@media (max-width:760px){ .dm-cols,.dm-ans{grid-template-columns:minmax(0,1fr)} .dm-qs > li{grid-template-columns:minmax(0,1fr)} .dm-top{padding:22px 20px} }
+@media print{
+  .rail,.topbar,.tabnav,.site-foot,.ticker,.dm-actions .btn,.dm-foot,.pal,.toast,.sp-jump{display:none}
+  .app{display:block} body,html{background:#fff} body::before,body::after,html::after{display:none}
+  .dm-sheet{--fg:#141013; --fg-2:#3a3540; --panel:#fff; --line:#ddd; color:#141013}
+  .dm-top{background:#fff; color:#141013} .dm-top::after{display:none} .dm-top h1,.dm-pitch{color:#141013}
+  .dm-qs > li{break-inside:avoid}
+}
+
 /* ─────────────── /design: the style guide ─────────────── */
 .ds-cover{padding:60px 56px 0; min-height:540px; display:flex; flex-direction:column}
 .ds-cover h1{font-size:clamp(36px, 4.4vw, 64px); letter-spacing:-.045em; margin-top:22px; max-width:17ch}
@@ -1322,7 +1423,7 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
 }
 @media (max-width:760px){
   .lp-hero{grid-template-columns:minmax(0,1fr); min-height:0; padding-top:12px; text-align:left; gap:0}
-  .lp-hole .bh{--s:min(380px, 92vw)}
+  .lp-hole .am{--s:min(360px, 86vw)}
   .lp-figs,.lp-steps,.lp-who,.lp-fair{grid-template-columns:minmax(0,1fr)}
   .lp-figs div{border-left:0; border-top:1px solid var(--line); padding:20px 0} .lp-figs div:first-child{border-top:0}
   .lp-end{grid-template-columns:minmax(0,1fr); padding:28px 22px; gap:18px}

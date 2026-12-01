@@ -108,3 +108,17 @@ def test_judges_compare_two_teams_see_their_own_totals_and_go_on_to_the_next(app
     assert "Compare two teams" in cmp and "FarmAssist" in cmp and "MediQueue" in cmp and "Not scored yet" in cmp
     assert "Arbiter <b>" in cmp and "you <b>8</b>" in cmp
     assert app.test_client().get(f"/judge/{slug}/compare").status_code == 302                      # signed out: sign in first
+
+
+def test_the_question_sheet_shows_the_summary_and_the_questions(app, monkeypatch):
+    """1 Dec: one page to keep open while they present: what it is, strengths, and the questions (only the picked ones, on the device)."""
+    c, token, org, slug, judge, jtoken = judged_event(app, monkeypatch)
+    team = one("SELECT * FROM teams WHERE project_name = 'FarmAssist'")
+    page = judge.get(f"/judge/{slug}/t/{team['slug']}/questions").get_data(as_text=True)
+    assert "Your question sheet" in page and "while they present" in page and "FarmAssist" in page and "Your questions" in page and 'id="dm-qs"' in page
+    assert f'href="/judge/{slug}/t/{team["slug"]}#your-scores"' in page
+    report = judge.get(f"/judge/{slug}/t/{team['slug']}").get_data(as_text=True)
+    assert f'/judge/{slug}/t/{team["slug"]}/questions' in report                      # linked from the team page
+    stranger = app.test_client()
+    sign_in(stranger, "nosy@example.com")
+    assert stranger.get(f"/judge/{slug}/t/{team['slug']}/questions").status_code == 404

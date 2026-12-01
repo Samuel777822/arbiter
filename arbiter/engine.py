@@ -10,6 +10,7 @@ here from the organizer's weights, never made up by a model."""
 from __future__ import annotations
 
 import json
+import os
 import math
 import threading
 import traceback
@@ -45,6 +46,21 @@ def enqueue(db: DB, kind: str, event_id: str, team_id: str = "", payload: dict |
 
 LEASE_MIN = 30
 BUILD_POLL_S = 60                    # how often a GitHub check is asked whether it has finished
+BUILD_WAIT_S = 20                    # a build waiting for a free GitHub slot looks again this often
+BUILD_RUN_MAX_MIN = 25               # GitHub's own run time we wait for (the workflow's timeout-minutes is 25)
+BUILD_QUEUE_MAX_MIN = 45             # time a dispatched check may sit in GitHub's own queue before we give up on it
+BUILD_LOCK = threading.Lock()        # "is there a free slot? then send it" by one worker at a time (check-then-act must be atomic)
+
+
+def max_builds() -> int:
+    """How many GitHub checks Arbiter keeps in flight at once, for the whole account (1 Dec, boss: "the best number").
+    GitHub Free runs at most 20 jobs at once across ALL of the account's repositories (Pro 40, Team 60), and queues the rest
+    on its side, where a private repository's short-lived download link can expire and our timer would keep running.
+    So Arbiter keeps its own queue and sends at most 18 (2 spare for the account's other workflows)."""
+    try:
+        return max(1, int(os.getenv("ARBITER_MAX_BUILDS", "18")))
+    except ValueError:
+        return 18
 ADVANCE_LOCK = threading.Lock()      # "is everyone done? then start the next stage" is decided by one worker at a time
 WAKE = threading.Event()             # set after a form is sent in this process: a resting worker looks for new jobs at once
 SOON_MIN = 35                        # a hackathon starting this soon keeps the worker awake
@@ -392,6 +408,11 @@ def _per_hour(rows, start, hours):
 
 
 # ---------------------------------------------------------------- build + screenshots on GitHub Actions
+def builds_in_flight(db: DB) -> int:
+    """Checks sent to GitHub and not finished yet, across every event (each has exactly one build_poll job waiting)."""
+    return db.value("SELECT COUNT(*) AS n FROM jobs WHERE kind = 'build_poll' AND status IN ('queued', 'running')", (), 0) or 0
+
+
 def job_build(db: DB, job: dict) -> None:
     event, team = _event(db, job), _team(db, job)
     sha = get_facts(db, team["id"], "repo").get("sha", "")
@@ -399,13 +420,19 @@ def job_build(db: DB, job: dict) -> None:
         put_facts(db, team["id"], "build", {"ran": False, "why": "The test runner is not set up yet." if sha else "No code to build."})
         enqueue(db, "review", event["id"], team["id"], dedupe=f"review:{team['id']}")
         return
-    run_id = f"{team['id'][:8]}-{sha[:7]}-{new_id()[:6]}"
-    code_url = ""
-    if (get_facts(db, team["id"], "repo").get("info") or {}).get("private"):
-        owner, repo = _repo(team)
-        code_url = github.code_download_url(owner, repo, sha)        # expires in minutes; no token is stored on the runner
-    github.dispatch_check(run_id=run_id, repo_url=team["repo_url"], sha=sha, live_url=team["live_url"], code_url=code_url)
-    enqueue(db, "build_poll", event["id"], team["id"], {"run_id": run_id, "tries": 0, "private": bool(code_url)}, delay_s=BUILD_POLL_S)
+    with BUILD_LOCK:
+        if builds_in_flight(db) >= max_builds():                      # every GitHub slot is busy: wait in OUR queue, not GitHub's
+            enqueue(db, "build", event["id"], team["id"], delay_s=BUILD_WAIT_S)
+            return
+        run_id = f"{team['id'][:8]}-{sha[:7]}-{new_id()[:6]}"
+        code_url = ""
+        if (get_facts(db, team["id"], "repo").get("info") or {}).get("private"):
+            owner, repo = _repo(team)
+            code_url = github.code_download_url(owner, repo, sha)        # expires in minutes; no token is stored on the runner
+        github.dispatch_check(run_id=run_id, repo_url=team["repo_url"], sha=sha, live_url=team["live_url"], code_url=code_url)
+        enqueue(db, "build_poll", event["id"], team["id"], {"run_id": run_id, "tries": 0, "queued": 0, "private": bool(code_url)},
+                delay_s=BUILD_POLL_S)
+        db.commit()                                                     # the slot counts at once for the other workers
 
 
 def job_build_poll(db: DB, job: dict) -> None:
@@ -413,11 +440,16 @@ def job_build_poll(db: DB, job: dict) -> None:
     payload = json.loads(job["payload"])
     run = github.find_check(payload["run_id"])
     if not run or run["status"] != "completed":
-        if payload["tries"] >= max(25, 1500 // max(1, BUILD_POLL_S)):               # ~25 minutes: give up on this check
-            put_facts(db, team["id"], "build", {"ran": False, "why": "GitHub did not finish the check in time."})
+        # only GitHub's own run time counts towards the 25 minutes; time in GitHub's queue has its own, longer limit
+        waiting = not run or run["status"] in ("queued", "waiting", "pending", "requested")
+        tries, queued = payload.get("tries", 0) + (0 if waiting else 1), payload.get("queued", 0) + (1 if waiting else 0)
+        per_min = max(1, 60 // max(1, BUILD_POLL_S))
+        if tries >= BUILD_RUN_MAX_MIN * per_min or queued >= BUILD_QUEUE_MAX_MIN * per_min:
+            put_facts(db, team["id"], "build", {"ran": False, "why": "GitHub did not finish the check in time." if tries else
+                                                "GitHub did not start the check in time."})
             enqueue(db, "review", event["id"], team["id"], dedupe=f"review:{team['id']}")
             return
-        enqueue(db, "build_poll", event["id"], team["id"], {**payload, "tries": payload["tries"] + 1}, delay_s=BUILD_POLL_S)
+        enqueue(db, "build_poll", event["id"], team["id"], {**payload, "tries": tries, "queued": queued}, delay_s=BUILD_POLL_S)
         return
     art = runner.read_artifact(github.check_artifact(run["id"]) or b"")
     if payload.get("private"):

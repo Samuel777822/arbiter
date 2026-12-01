@@ -53,8 +53,8 @@
     <div class="lbl">{{ 'Up next' if ns.next else 'All scored' }}</div>
     {% if ns.next %}
     <div class="nm">{{ ns.next.team.project_name or ns.next.team.name }}</div>
-    <div class="meta"><span>#{{ ns.next.rank }}{% if not ns.next.same_name %} · {{ ns.next.team.name }}{% endif %}</span>{{ arc(ns.next.score, 'xs') }}</div>
-    {% else %}<div class="nm">Every team scored.</div><div class="meta">Thank you. You can still change a score: open any team below.</div>{% endif %}
+    <div class="meta"><span>#{{ ns.next.rank }} in the ranking{% if not ns.next.same_name %} · {{ ns.next.team.name }}{% endif %}</span><span class="un-sc">{{ arc(ns.next.score, 'xs') }} Arbiter's score</span></div>
+    {% else %}<div class="nm">Every team scored.</div><div class="meta">Thank you. The organizers publish the results; until then you can still change any score or move any team.</div>{% endif %}
     <div class="segs" style="--n:{{ room.total }}" aria-hidden="true">{% for r in room.all %}<i class="{{ 'done' if r.team.id in scored else ('next' if ns.next and r.team.id == ns.next.team.id) }}" title="{{ r.team.project_name or r.team.name }}"></i>{% endfor %}</div>
     <div class="count" role="progressbar" aria-valuemin="0" aria-valuemax="{{ room.total }}" aria-valuenow="{{ scored | length }}"><span>Your scores</span><span><b>{{ scored | length }}</b> of {{ room.total }} scored</span></div>
     {% if ns.next %}<a class="btn" href="/judge/{{ event.slug }}/t/{{ ns.next.team.slug }}">{{ 'Start with' if not scored else 'Next:' }} {{ ns.next.team.project_name or ns.next.team.name }} <span class="arr">→</span></a>{% endif %}
@@ -68,6 +68,18 @@
   </div>
   {% endif %}
 </section>
+
+{% if room.all and judge_mode %}
+<details class="jb-how" id="jb-how" open data-remember="arb-how-room">
+  <summary><span class="lbl"><b>§ 00</b> &nbsp;Your job here, in four steps</span><span class="jb-how-t">about 10 minutes per team</span><span class="pm" aria-hidden="true">+</span></summary>
+  <ol class="jb-steps">
+    <li><span class="jb-n">01</span><b>Open the next team</b><span>Press <em>{{ 'Start with' if not scored else 'Next:' }} {{ (ns.next.team.project_name or ns.next.team.name) if ns.next else 'a team' }}</em>. Arbiter's order is a suggestion of where to start.</span></li>
+    <li><span class="jb-n">02</span><b>Read its report</b><span>About two minutes: the verdict, what works, what to weigh. Every claim shows its evidence.</span></li>
+    <li><span class="jb-n">03</span><b>Questions to ask while they present</b><span>Pick questions on the team's page; each says what a strong and a worrying answer sound like.</span></li>
+    <li><span class="jb-n">04</span><b>Score, then next</b><span>Give each part 0 to 10 in the panel on the right, then <em>Save &amp; next</em>. Your scores decide, not Arbiter's.</span></li>
+  </ol>
+</details>
+{% endif %}
 
 {% if room.all %}
 <div class="sechead" id="ranking">
@@ -86,6 +98,8 @@
 {% endif %}
 
 <div class="room-grid">
+  <div>
+  <div class="rk-head" aria-hidden="true"><span>{{ 'Move' if not locked else '' }}</span><span>Place</span><span>Team · <i class="delta">Arbiter #N</i> = the place Arbiter suggested</span><span>Arbiter's score</span><span>{{ 'You' if judge_mode else '' }}</span></div>
   <ol class="rk-list{{ ' can-move' if not locked }}" id="rk-list" data-move-url="/judge/{{ event.slug }}/move" data-csrf="{{ csrf }}"
       data-team-url="/judge/{{ event.slug }}/t/" aria-label="The ranking, best first.{{ ' Use the up and down arrows on a team to change its place.' if not locked }}">
   {% for r in room.all %}{% set t = r.team %}{% set done = t.id in scored %}{% set feat = loop.index <= 3 %}
@@ -107,12 +121,14 @@
     </li>
   {% endfor %}
   </ol>
+  </div>
 
   <aside class="chg">
     <div class="spot">
       <div class="chg-head"><div class="lbl"><b>FIG 2.1</b> &nbsp;Changes vs Arbiter</div>
         {% set mv = room.all | selectattr('g') | list %}{% set ns2 = namespace(n=0) %}{% for r in mv %}{% if r.g.ai_rank and r.g.ai_rank != r.rank %}{% set ns2.n = ns2.n + 1 %}{% endif %}{% endfor %}
         <span class="chip a" id="moved-n"><i></i>{{ ns2.n }} moved</span></div>
+      <p class="chg-say">{% if ns2.n %}How judges and organizers have changed Arbiter's suggested order: left is Arbiter's place, right is the place now.{% else %}When anyone moves a team, this shows Arbiter's place (left) and the new place (right). Nobody has moved one yet.{% endif %}</p>
       {{ slope(room.all) }}
       {{ timeline(moves) }}
       {% if not locked %}

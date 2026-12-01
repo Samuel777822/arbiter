@@ -1,0 +1,22 @@
+{# The armillary (1 Dec, boss: "use the Agent Daemon command-centre look, scrap the black hole"): gold and Crimson rings turning in
+   3D on different axes, dark crystal spikes, a gold wireframe globe, a glowing coral diamond at the core, floating gold specks.
+   Pure CSS 3D (no WebGL, no library): only transform and opacity move, so it is cheap to draw. CSS: arbiter.css, "THE ARMILLARY".
+   kind: arbiter | daemon | gatehub (tones); size: big | small; n: floating specks. The caller's content sits on the core. #}
+{% macro armillary(kind, size, n) -%}
+<span class="am am-{{ kind }} am-{{ size }}" aria-hidden="true">
+  <span class="am-glow"></span>
+  <span class="am-ring am-r0"></span>
+  <span class="am-3d">
+    {% for k in range(8) %}<i class="am-spike" style="--k:{{ k }}"></i>{% endfor %}
+    <span class="am-ring am-r1"></span>
+    <span class="am-ring am-r2"></span>
+    <span class="am-ring am-r3"></span>
+    <svg class="am-globe" viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width=".6">
+      <circle cx="50" cy="50" r="46"/><ellipse cx="50" cy="50" rx="46" ry="16"/><ellipse cx="50" cy="50" rx="46" ry="33"/>
+      <ellipse cx="50" cy="50" rx="16" ry="46"/><ellipse cx="50" cy="50" rx="33" ry="46"/>
+      <path d="M50 4 L82 30 L82 70 L50 96 L18 70 L18 30 Z M50 4 L50 96 M18 30 L82 70 M82 30 L18 70"/></g></svg>
+  </span>
+  <span class="am-core">{{ caller() }}</span>
+  {% for i in range(n) %}<b class="am-p{{ ' c' if i % 4 == 0 }}{{ ' h' if i % 3 == 1 }}" style="--x:{{ (i * 37) % 100 }}%; --y:{{ (i * 61 + 13) % 100 }}%; --d:{{ 6 + (i * 7) % 7 }}s; --w:-{{ (i * 0.9) | round(1) }}s"></b>{% endfor %}
+</span>
+{%- endmacro %}

@@ -9,11 +9,11 @@
 <script>(function(){var t;try{t=localStorage.getItem("arb-theme")}catch(e){}document.documentElement.setAttribute("data-theme",t==="light"?"light":"dark")})()</script>
 <link rel="preload" href="{{ url_for('static', filename='fonts/SpaceGrotesk.woff2') }}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{{ url_for('static', filename='art/stage-wide.webp') }}" as="image">
-<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=204">
+<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=207">
 </head>
 <body class="tg-portal">
 {% include "_sprite.html" %}
-{% from "_blackhole.html" import blackhole as portal %}
+{% from "_armillary.html" import armillary as portal %}
 
 {# ── THE STAGE: the Crimson light (pre-rendered art, so it costs nothing to scroll), the TechGates bar, three doors ── #}
 <section class="tp-stage">

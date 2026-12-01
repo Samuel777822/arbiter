@@ -19,7 +19,7 @@ DOING = {"code": "Reading the code and the commits", "build": "Building and test
 # Seconds a step takes when nothing has been measured yet, from the 23 Nov live test (Haiku screenshots 13 s, DeepSeek report
 # 27 s, Sonnet deep review 63-82 s, GitHub checks 69-198 s), rounded up. Build is GitHub's own time, not a worker's.
 DEFAULT_SECONDS = {"facts": 15, "build": 120, "vision": 15, "review": 40, "rank": 40, "deep": 85}
-GITHUB_AT_ONCE = 20                    # GitHub Actions runs at most 20 checks at once on our plan
+GITHUB_AT_ONCE = 18                    # Arbiter keeps at most 18 GitHub checks in flight (engine.max_builds)
 PLAIN = {"code": "Reading the code", "build": "Testing it on a clean computer", "site": "Opening the live site",
          "report": "Writing the report", "rank": "Ranking all the teams", "deep": "A closer look (top teams)",
          "done": "Ready for the judges"}
@@ -27,9 +27,9 @@ PLAIN = {"code": "Reading the code", "build": "Testing it on a clean computer", 
 
 def workers() -> int:
     try:
-        return max(1, int(os.getenv("ARBITER_WORKERS", "10")))
+        return max(1, int(os.getenv("ARBITER_WORKERS", "20")))
     except ValueError:
-        return 10
+        return 20
 
 
 def plain_error(text: str) -> str:
@@ -191,13 +191,17 @@ def estimate(db: DB, event: dict, rows: list[dict]) -> dict:
     deep_left = sum(1 for r in rows if dict((k, s) for k, _l, s, _w in r["steps"])["deep"] not in ("done", "skipped", "failed"))
     if not ranked:
         deep_left = engine.shortlist_size(db, event, max(1, sum(1 for r in rows if r["team"]["repo_url"])))
-    build_wall = math.ceil(builds_left / GITHUB_AT_ONCE) * sec["build"]
+    from . import engine as _eng
+    build_wall = math.ceil(builds_left / _eng.max_builds()) * sec["build"]
     # 27 Nov: a step waiting to be tried again (after a failure) holds the ranking back until then; count that wait
     from datetime import datetime, timezone
     from . import clock
     now = clock.utcnow()
     retry_wait = 0.0
-    for j in db.all("SELECT run_at, kind FROM jobs WHERE event_id = ? AND status = 'queued' AND attempts > 0", (event["id"],)):
+    why: dict[str, int] = {}                        # 1 Dec: say WHY the countdown grew, in plain words, with how many teams
+    for j in db.all("SELECT run_at, kind, last_error FROM jobs WHERE event_id = ? AND status = 'queued' AND attempts > 0", (event["id"],)):
+        reason = plain_error(j["last_error"]).replace("; Arbiter will try again", "").rstrip(".")
+        why[reason] = why.get(reason, 0) + 1
         try:
             due = datetime.fromisoformat(j["run_at"].replace("Z", "+00:00"))
             if due.tzinfo is None:
@@ -206,10 +210,18 @@ def estimate(db: DB, event: dict, rows: list[dict]) -> dict:
         except (ValueError, AttributeError):
             pass
     seconds = max(work / w, build_wall + sec["vision"] + sec["review"] if builds_left else 0, retry_wait) + rank + math.ceil(deep_left / w) * sec["deep"]
+    in_flight = engine.builds_in_flight(db)
+    if builds_left > engine.max_builds() and in_flight >= engine.max_builds():
+        ahead = builds_left - in_flight
+        why[f"{ahead} team{'s' if ahead != 1 else ''} waiting for a free test computer at GitHub ({engine.max_builds()} run at once)"] = 0
+    failed = sum(1 for r in rows if r["status"] == "failed")
+    if failed:
+        why[f"{failed} team{'s' if failed != 1 else ''} hit a problem; each still gets a report from what Arbiter could see"] = 0
     minutes = max(1, math.ceil(seconds / 60))
     most = max(minutes + 2, math.ceil(minutes * 1.5 / 5) * 5)
     return {"minutes": minutes, "at_most": most, "seconds": int(seconds), "text": "about " + say_minutes(minutes),
-            "most_text": "at most " + say_minutes(most), "retrying": retry_wait > 0}
+            "most_text": "at most " + say_minutes(most), "retrying": retry_wait > 0,
+            "why": [(f"{k} ({n} team{'s' if n != 1 else ''})" if n else k) for k, n in why.items()]}
 
 
 def say_minutes(minutes: int) -> str:

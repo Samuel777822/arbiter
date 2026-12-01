@@ -1,9 +1,9 @@
 """The worker: moves hackathons along and runs the engine's jobs. Production runs it as its own process (python worker.py);
 run_local.py starts it inside the web app so one command is enough on a laptop.
 
-Jobs run in parallel: ARBITER_WORKERS threads (default 10), each with its own database connection. engine.claim makes sure
+Jobs run in parallel: ARBITER_WORKERS threads (default 20), each with its own database connection. engine.claim makes sure
 two threads never take the same job; one thread also moves the clock (engine.tick) every 15 seconds. Most of a job is
-waiting for GitHub or a model, so threads are the right tool: 10 of them do the work of 10 people waiting on the phone.
+waiting for GitHub or a model, so threads are the right tool: 20 of them do the work of 20 people waiting on the phone.
 
 Resting (27 Nov, for the free database): when there is nothing to do (no jobs, no hackathon running or starting within
 35 minutes) the workers stop asking the database every 2 seconds. Worker 0 looks once every ARBITER_REST_MIN minutes
@@ -45,9 +45,9 @@ class Pace:
 
 def workers() -> int:
     try:
-        return max(1, int(os.getenv("ARBITER_WORKERS", "10")))
+        return max(1, int(os.getenv("ARBITER_WORKERS", "20")))
     except ValueError:
-        return 10
+        return 20
 
 
 def run_once() -> int:

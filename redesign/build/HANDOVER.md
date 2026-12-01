@@ -128,6 +128,14 @@ fix ranking.order() N+1; ask the boss to pick typeface + mark.
    sections hand-designed (verdict card, device frames, counted strengths/weigh tiles, lit journey, claim rows, commit timeline, equaliser).
    Live first-visit TTFB ~3.3 s vs 0.35 s warm = Render/Neon waking up (server, not front end).
 
+20. **1 Dec, second round**: new-judge audit of the judging room (rail labels, "Your job here, in four steps", list column labels,
+   plain FIG sentences, score-panel instruction, "counts 25% · Arbiter 4/10", phone "Score this team ↓", what happens after the last
+   team); architecture diagram SCRAPPED (boss) → "Built with" chips (`reports.arch_stack`); black hole SCRAPPED (boss) → the
+   **armillary** (`_armillary.html`, CSS 3D after agentdaemon.xyz's WebGL hero; no library); **question sheet** `/judge/<ev>/t/<team>/questions` (renamed from "demo sheet": boss, judges would not know "demo")
+   (summary + only the picked questions + "Asked" ticks, printable); capacity: `ARBITER_WORKERS` default 20, `engine.max_builds()` 18
+   in flight at GitHub (Free = 20 for the whole account) with our own queue, poll timeout counts GitHub run time only (queue limit 45 min);
+   countdown says why it grew (`progress.estimate()["why"]`).
+
 ## Decisions (boss)
 - **Mark: B1, the refined line (boss, 30 Nov, final).** Used everywhere (rail, header, footer, cards via cards.draw_mark). The favicon
   stays the B2 Crimson tile (reads best at 16 px). Typeface: **Beam** (boss, 30 Nov, final; CHOSEN = "beam" in tools/make_arbiter_font.py).
