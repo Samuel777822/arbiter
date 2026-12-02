@@ -45,6 +45,47 @@ class AIUnavailable(RuntimeError):
     pass
 
 
+# ---------------------------------------------------------------- 2 Dec: a circuit breaker per model
+# When a model fails BREAKER_FAILS times in a row (across every worker), it is "open": calls skip it at once and go to the
+# next model, instead of each waiting minutes for it to time out. After BREAKER_COOL_S one call may try it again
+# ("half-open"); an answer closes it, a failure keeps it open. Only a model that could not answer counts as a failure.
+import threading as _threading
+
+BREAKER_FAILS = int(os.getenv("ARBITER_AI_BREAKER_FAILS", "5"))
+BREAKER_COOL_S = float(os.getenv("ARBITER_AI_BREAKER_COOL_S", "120"))
+_breakers: dict[str, dict] = {}
+_breaker_lock = _threading.Lock()
+_clock = time.monotonic
+
+
+def breaker_allows(model: str) -> bool:
+    """May this model be called now? Closed: yes. Open: no, until the cool-down ends; then exactly one call (half-open)."""
+    with _breaker_lock:
+        b = _breakers.get(model)
+        if not b or b["fails"] < BREAKER_FAILS:
+            return True
+        if _clock() >= b["until"]:
+            b["until"] = _clock() + BREAKER_COOL_S        # this call is the probe; others keep skipping until it answers
+            return True
+        return False
+
+
+def breaker_record(model: str, ok: bool) -> None:
+    with _breaker_lock:
+        b = _breakers.setdefault(model, {"fails": 0, "until": 0.0})
+        if ok:
+            b["fails"], b["until"] = 0, 0.0
+        else:
+            b["fails"] += 1
+            if b["fails"] >= BREAKER_FAILS:
+                b["until"] = _clock() + BREAKER_COOL_S
+
+
+def breaker_reset() -> None:
+    with _breaker_lock:
+        _breakers.clear()
+
+
 def models_for(role: str) -> list[str]:
     env, defaults = ROLE_MODELS[role]
     chosen = os.getenv(env, "").strip()
@@ -146,6 +187,9 @@ def call(db: DB, *, event: dict, team_id: str, step: str, role: str, system: str
     messages = [{"role": "system", "content": system}, {"role": "user", "content": content}]
     errors = []
     for model in (["demo (no AI key)"] if demo_mode else (models or models_for(role))):
+        if not demo_mode and not breaker_allows(model):
+            errors.append(f"{model}: skipped, it failed {BREAKER_FAILS} times in a row (trying again within {int(BREAKER_COOL_S)} s)")
+            continue                                         # 2 Dec: no waiting on a model that keeps failing
         for attempt in range(2):
             run = db.insert("agent_runs", {"id": new_id(), "event_id": event["id"], "team_id": team_id, "step": step,
                                            "model": model if transport is not None else "", "tokens_in": 0, "tokens_cached": 0,
@@ -157,7 +201,11 @@ def call(db: DB, *, event: dict, team_id: str, step: str, role: str, system: str
             except (AIUnavailable, OSError, TimeoutError) as exc:   # anything that stops the answer: the call is marked failed
                 db.update("agent_runs", {"id": run["id"]}, {"status": "failed", "error": str(exc)[:300], "finished_at": now()})
                 errors.append(str(exc))
+                if not demo_mode:
+                    breaker_record(model, ok=False)
                 break                                            # try the next model
+            if not demo_mode:
+                breaker_record(model, ok=True)                   # it answered (even a cut-off or bad-JSON answer means it is up)
             usd = out.get("cost_usd")
             if usd is None:
                 usd = cost_usd(model, out.get("tokens_in", 0), out.get("tokens_out", 0), out.get("cached", 0))

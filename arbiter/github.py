@@ -5,6 +5,7 @@ All HTTP goes through `request()`, which tests replace with a fake GitHub."""
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import threading
 import time
@@ -144,11 +145,10 @@ def runner_repo() -> str:
     return os.getenv("ARBITER_RUNNER_REPO", "").strip()            # e.g. "Samuel777822/arbiter-runner"
 
 
-def dispatch_check(*, run_id: str, repo_url: str, sha: str, live_url: str, code_url: str = "") -> None:
+def dispatch_check(*, run_id: str, teams: list[dict]) -> None:
+    """One GitHub run for several teams: teams = [{id, repo, sha, live, code}] (code: a private repository's short-lived link)."""
     owner_repo = runner_repo()
-    inputs = {"run_id": run_id, "repo": repo_url, "sha": sha, "live_url": live_url or ""}
-    if code_url:
-        inputs["code_url"] = code_url
+    inputs = {"run_id": run_id, "teams": json.dumps(teams, separators=(",", ":"))}
     request("POST", f"/repos/{owner_repo}/actions/workflows/arbiter-check.yml/dispatches", json={"ref": "main", "inputs": inputs})
 
 
@@ -195,7 +195,23 @@ def delete_check_logs(gh_run_id: int) -> None:
         pass
 
 
+_artifacts: dict[int, tuple[float, bytes]] = {}
+
+
 def check_artifact(gh_run_id: int) -> bytes | None:
+    """The run's results (one zip for every team it checked). Kept 10 minutes, so the teams of one run download it once."""
+    hit = _artifacts.get(gh_run_id)
+    if hit and time.time() - hit[0] < 600:
+        return hit[1]
+    data = _check_artifact(gh_run_id)
+    if data:
+        for k in [k for k, v in _artifacts.items() if time.time() - v[0] >= 600]:
+            _artifacts.pop(k, None)
+        _artifacts[gh_run_id] = (time.time(), data)
+    return data
+
+
+def _check_artifact(gh_run_id: int) -> bytes | None:
     owner_repo = runner_repo()
     arts = request("GET", f"/repos/{owner_repo}/actions/runs/{gh_run_id}/artifacts").get("artifacts") or []
     art = next((a for a in arts if a.get("name", "").startswith("arbiter-") and not a.get("expired")), None)

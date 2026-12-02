@@ -19,7 +19,7 @@ DOING = {"code": "Reading the code and the commits", "build": "Building and test
 # Seconds a step takes when nothing has been measured yet, from the 23 Nov live test (Haiku screenshots 13 s, DeepSeek report
 # 27 s, Sonnet deep review 63-82 s, GitHub checks 69-198 s), rounded up. Build is GitHub's own time, not a worker's.
 DEFAULT_SECONDS = {"facts": 15, "build": 120, "vision": 15, "review": 40, "rank": 40, "deep": 85}
-GITHUB_AT_ONCE = 18                    # Arbiter keeps at most 18 GitHub checks in flight (engine.max_builds)
+GITHUB_AT_ONCE = 18                    # GitHub runs in flight (engine.max_builds); each checks engine.teams_per_check() teams
 # 1 Dec: what a waiting team is waiting FOR, so nobody wonders ("waiting for its turn" said nothing)
 WAITING = {"code": "Waiting to be read", "build": "Waiting for a free test computer at GitHub", "site": "Waiting to open its live site",
            "report": "Waiting for its report to be written", "rank": "Report ready · waiting for every team to be ranked",
@@ -196,7 +196,8 @@ def estimate(db: DB, event: dict, rows: list[dict]) -> dict:
     if not ranked:
         deep_left = engine.shortlist_size(db, event, max(1, sum(1 for r in rows if r["team"]["repo_url"])))
     from . import engine as _eng
-    build_wall = math.ceil(builds_left / _eng.max_builds()) * sec["build"]
+    lanes = _eng.max_builds() * _eng.teams_per_check()                             # 2 Dec: each GitHub run checks several teams
+    build_wall = math.ceil(builds_left / lanes) * sec["build"]
     # 27 Nov: a step waiting to be tried again (after a failure) holds the ranking back until then; count that wait
     from datetime import datetime, timezone
     from . import clock
@@ -215,9 +216,9 @@ def estimate(db: DB, event: dict, rows: list[dict]) -> dict:
             pass
     seconds = max(work / w, build_wall + sec["vision"] + sec["review"] if builds_left else 0, retry_wait) + rank + math.ceil(deep_left / w) * sec["deep"]
     in_flight = engine.builds_in_flight(db)
-    if builds_left > engine.max_builds() and in_flight >= engine.max_builds():
-        ahead = builds_left - in_flight
-        why[f"{ahead} team{'s' if ahead != 1 else ''} waiting for a free test computer at GitHub ({engine.max_builds()} run at once)"] = 0
+    if builds_left > engine.max_builds() * engine.teams_per_check() and in_flight >= engine.max_builds():
+        ahead = builds_left - in_flight * engine.teams_per_check()
+        why[f"{ahead} team{'s' if ahead != 1 else ''} waiting for a free test computer at GitHub ({engine.max_builds() * engine.teams_per_check()} checked at once)"] = 0
     failed = sum(1 for r in rows if r["status"] == "failed")
     if failed:
         why[f"{failed} team{'s' if failed != 1 else ''} hit a problem; each still gets a report from what Arbiter could see"] = 0

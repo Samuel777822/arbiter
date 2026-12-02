@@ -210,7 +210,7 @@ def test_from_live_event_to_the_judges_room(app, monkeypatch):
     assert commits["before_start"] == 1 and commits["lines_before_start"] == 2500 and commits["repo_created_before_start"]
     assert commits["contributors"][0]["who"] in ("ananya-r", "Team 0", "lead0@college.edu") or commits["contributors"]
     build = json.loads(one("SELECT data FROM facts WHERE team_id = ? AND kind = 'build'", (team["id"],))["data"])
-    assert build["ran"] and not build["tests_passed"] and fake_gh.dispatched[0]["sha"] == "c3" * 20
+    assert build["ran"] and not build["tests_passed"] and fake_gh.dispatched[0]["teams"][0]["sha"] == "c3" * 20
     browser = json.loads(one("SELECT data FROM facts WHERE team_id = ? AND kind = 'browser'", (team["id"],))["data"])
     assert browser["seen"]["looks_finished"] == "yes"
     vision = [x for x in models.calls if "screenshots of one team's LIVE site" in x["system"]]
@@ -411,7 +411,9 @@ def test_builds_wait_in_our_queue_when_every_github_slot_is_busy(app, monkeypatc
     assert engine.builds_in_flight(d) == 0
     built = d.value("SELECT COUNT(*) AS n FROM facts f JOIN teams t ON t.id = f.team_id WHERE f.kind = 'build' AND t.repo_url != ''", (), 0)
     d.close()
-    assert built == 3 and len(fake.dispatched) == 3               # every team still got its check, one at a time
+    sent = [t["id"] for d in fake.dispatched for t in d["teams"]]
+    assert built == 3 and len(sent) == 3 == len(set(sent))       # every team got its check, exactly once
+    assert len(fake.dispatched) == 1                              # 2 Dec: with one slot, the waiting teams share one run
 
 
 def test_a_stuck_team_never_holds_the_judges_past_the_clock(app, monkeypatch):
@@ -467,7 +469,8 @@ def test_one_answer_is_given_up_at_its_deadline(monkeypatch):
 def test_the_check_runs_the_browser_alongside_the_build_with_the_machines_chrome():
     from arbiter.runner import WORKFLOW, CHECK_SCRIPT
     assert "timeout-minutes: 10" in WORKFLOW and "playwright install" not in WORKFLOW and 'channel: "chrome"' in WORKFLOW
-    assert WORKFLOW.index("runs while the code is built") < WORKFLOW.index("install, build and test") < WORKFLOW.index("the browser's results")
+    assert (WORKFLOW.index("- name: the live sites in a real browser (run while the code is built)")
+            < WORKFLOW.index("- name: install, build and test") < WORKFLOW.index("- name: the browsers' results"))
     assert "END = time.time() + 360" in CHECK_SCRIPT
 
 
@@ -488,5 +491,39 @@ def test_the_clock_declares_the_reports_ready_even_if_a_deep_review_hangs(app, m
         d.run("UPDATE jobs SET status = 'done' WHERE dedupe = ?", (f"rank:{event['id']}",))   # ranked; a deep review still hangs
         engine.judging_clock(d, e)
         assert d.one("SELECT 1 AS x FROM jobs WHERE dedupe = ? AND status = 'queued'", (f"finish:{event['id']}",))
+    finally:
+        d.close()
+
+
+def test_the_ai_circuit_breaker_stops_waiting_on_a_failing_model_then_tries_it_again(app, monkeypatch):
+    """2 Dec (boss): if the AI provider is down, Arbiter must not wait minutes per team. After 5 failures in a row a model
+    is skipped at once (straight to the next model); after the cool-down one call tries it again."""
+    calls = []
+    up = {"deepseek/deepseek-v4.1-flash": False, "anthropic/claude-haiku-5.5": False}
+
+    def transport(model, messages, max_tokens, json_mode):
+        calls.append(model)
+        if not up[model]:
+            raise ai.AIUnavailable(f"{model}: HTTP 503")
+        return {"text": '{"ok": true}', "tokens_in": 10, "tokens_out": 5, "cached": 0, "cost_usd": 0.0}
+    monkeypatch.setattr(ai, "TRANSPORT", transport)
+    now = {"t": 1000.0}
+    monkeypatch.setattr(ai, "_clock", lambda: now["t"])
+    c, token, org, slug = live_event(app)
+    d = DB()
+    try:
+        event = d.one("SELECT * FROM events WHERE slug = ?", (slug,))
+        ask = lambda: ai.call(d, event=event, team_id="", step="review", role="review", system="s", user="u")
+        for _ in range(5):                                                  # 5 failures each: both breakers open
+            with pytest.raises(ai.AIUnavailable):
+                ask()
+        assert len(calls) == 10
+        with pytest.raises(ai.AIUnavailable) as fast:                        # now: no call at all, an instant answer
+            ask()
+        assert len(calls) == 10 and "skipped" in str(fast.value)
+        now["t"] += ai.BREAKER_COOL_S + 1                                    # cool-down over: the provider is back
+        up["deepseek/deepseek-v4.1-flash"] = True
+        assert ask()["model"] == "deepseek/deepseek-v4.1-flash"              # the one probe call goes through and closes it
+        assert ask()["model"] == "deepseek/deepseek-v4.1-flash" and calls.count("deepseek/deepseek-v4.1-flash") == 7
     finally:
         d.close()

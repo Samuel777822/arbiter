@@ -58,6 +58,16 @@ BUILD_QUEUE_MAX_MIN = 10             # time a dispatched check may sit in GitHub
 BUILD_LOCK = threading.Lock()        # "is there a free slot? then send it" by one worker at a time (check-then-act must be atomic)
 
 
+def teams_per_check() -> int:
+    """2 Dec (boss: throughput): how many teams one GitHub run checks side by side. GitHub limits the RUNS at once (18 of
+    the account's 20 on Free), not the teams, so 3 per run checks 54 teams at once. A private repository's machine has 2
+    cores; 3 installs at once share it well (most of an install is waiting on the network)."""
+    try:
+        return max(1, min(6, int(os.getenv("ARBITER_TEAMS_PER_CHECK", "3"))))
+    except ValueError:
+        return 3
+
+
 def max_builds() -> int:
     """How many GitHub checks Arbiter keeps in flight at once, for the whole account (1 Dec, boss: "the best number").
     GitHub Free runs at most 20 jobs at once across ALL of the account's repositories (Pro 40, Team 60), and queues the rest
@@ -492,8 +502,15 @@ def _per_hour(rows, start, hours):
 
 # ---------------------------------------------------------------- build + screenshots on GitHub Actions
 def builds_in_flight(db: DB) -> int:
-    """Checks sent to GitHub and not finished yet, across every event (each has exactly one build_poll job waiting)."""
-    return db.value("SELECT COUNT(*) AS n FROM jobs WHERE kind = 'build_poll' AND status IN ('queued', 'running')", (), 0) or 0
+    """GitHub RUNS sent and not finished yet, across every event. Each team waiting on a run has one build_poll job; teams
+    that share a run share its run_id, so this counts runs (what GitHub limits), not teams."""
+    runs = set()
+    for r in db.all("SELECT payload FROM jobs WHERE kind = 'build_poll' AND status IN ('queued', 'running')"):
+        try:
+            runs.add(json.loads(r["payload"] or "{}").get("run_id") or r["payload"])
+        except ValueError:
+            runs.add(r["payload"])
+    return len(runs)
 
 
 def job_build(db: DB, job: dict) -> None:
@@ -507,14 +524,41 @@ def job_build(db: DB, job: dict) -> None:
         if builds_in_flight(db) >= max_builds():                      # every GitHub slot is busy: wait in OUR queue, not GitHub's
             enqueue(db, "build", event["id"], team["id"], delay_s=BUILD_WAIT_S)
             return
-        run_id = f"{team['id'][:8]}-{sha[:7]}-{new_id()[:6]}"
-        code_url = ""
-        if (get_facts(db, team["id"], "repo").get("info") or {}).get("private"):
-            owner, repo = _repo(team)
-            code_url = github.code_download_url(owner, repo, sha)        # expires in minutes; no token is stored on the runner
-        github.dispatch_check(run_id=run_id, repo_url=team["repo_url"], sha=sha, live_url=team["live_url"], code_url=code_url)
-        enqueue(db, "build_poll", event["id"], team["id"], {"run_id": run_id, "tries": 0, "queued": 0, "private": bool(code_url)},
-                delay_s=BUILD_POLL_S)
+        # 2 Dec (throughput): this run also takes other teams that are waiting for a slot, up to teams_per_check() in all.
+        # Each is claimed only if still queued (one atomic UPDATE), so no two workers can ever send the same team twice.
+        batch, claimed = [(event, team, sha)], []
+        for other in db.all("SELECT * FROM jobs WHERE kind = 'build' AND status = 'queued' AND id != ? ORDER BY run_at, created_at "
+                            "LIMIT 40", (job["id"],)):
+            if len(batch) >= teams_per_check():
+                break
+            o_team = db.one("SELECT * FROM teams WHERE id = ?", (other["team_id"],))
+            o_sha = get_facts(db, other["team_id"], "repo").get("sha", "") if o_team else ""
+            if not o_sha or any(b[1]["id"] == other["team_id"] for b in batch):
+                continue                                                # left alone: its own job handles it as usual
+            took = db.run("UPDATE jobs SET status = 'done', finished_at = ?, last_error = '' WHERE id = ? AND status = 'queued'",
+                          (now(), other["id"]))
+            if (took.rowcount or 0) == 1:
+                claimed.append(other["id"])
+                batch.append((db.one("SELECT * FROM events WHERE id = ?", (other["event_id"],)), o_team, o_sha))
+        run_id = f"b{new_id()[:12]}"
+        teams, polls = [], []
+        for ev_row, t, t_sha in batch:
+            key = f"{t['id'][:8]}-{t_sha[:7]}"
+            code_url = ""
+            if (get_facts(db, t["id"], "repo").get("info") or {}).get("private"):
+                owner, repo = _repo(t)
+                code_url = github.code_download_url(owner, repo, t_sha)    # expires in minutes; no token is stored on the runner
+            teams.append({"id": key, "repo": t["repo_url"], "sha": t_sha, "live": t["live_url"] or "", "code": code_url})
+            polls.append((ev_row, t, {"run_id": run_id, "team": key, "tries": 0, "queued": 0, "private": bool(code_url)}))
+        try:
+            github.dispatch_check(run_id=run_id, teams=teams)
+        except Exception:
+            for jid in claimed:                                         # nothing was sent: the claimed teams wait again
+                db.run("UPDATE jobs SET status = 'queued', finished_at = '' WHERE id = ?", (jid,))
+            db.commit()
+            raise
+        for ev_row, t, payload in polls:
+            enqueue(db, "build_poll", ev_row["id"], t["id"], payload, delay_s=BUILD_POLL_S)
         db.commit()                                                     # the slot counts at once for the other workers
 
 
@@ -534,7 +578,7 @@ def job_build_poll(db: DB, job: dict) -> None:
             return
         enqueue(db, "build_poll", event["id"], team["id"], {**payload, "tries": tries, "queued": queued}, delay_s=BUILD_POLL_S)
         return
-    art = runner.read_artifact(github.check_artifact(run["id"]) or b"")
+    art = runner.read_artifact(github.check_artifact(run["id"]) or b"", team=payload.get("team", ""))
     if payload.get("private"):
         github.delete_check_logs(run["id"])
     put_facts(db, team["id"], "build", runner.summarize_build(art["results"]) if art["results"] else

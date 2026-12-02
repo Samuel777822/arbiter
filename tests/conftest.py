@@ -21,6 +21,8 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setattr(linkcheck, "check_repo", lambda url: {"ok": True, "text": "Found on GitHub, and public."} if url else {})
     monkeypatch.setattr(linkcheck, "check_live", lambda url: {"ok": True, "text": "Your live site opens."} if url else {})
     limits.reset()                                        # rate limits count per test, not across the whole run
+    from arbiter import ai as _ai
+    _ai.breaker_reset()                                   # 2 Dec: AI circuit breakers start closed in every test
     monkeypatch.delenv("APP_ENV", raising=False)
     pg = os.getenv("ARBITER_TEST_DATABASE_URL", "")       # run every test on PostgreSQL too (an empty, throwaway database)
     if pg:

@@ -54,6 +54,7 @@ class FakeGitHubHTTP:
         self.waits, self.check_s, self.at_once, self.dates = waits or {}, check_s, at_once, dates
         self.calls: list[tuple[str, str]] = []
         self.dispatched: list[tuple[float, str]] = []
+        self.teams_sent: list[str] = []                     # 2 Dec: one run can check several teams
         self.lock = threading.Lock()
         self.tar, self.zip = _tarball(), _artifact()
         self.start = "2026-12-05T09:30:00Z"
@@ -95,6 +96,8 @@ class FakeGitHubHTTP:
             self._wait("dispatch")
             with self.lock:
                 self.dispatched.append((time.time(), json["inputs"]["run_id"]))
+                import json as _json
+                self.teams_sent += [t["id"] for t in _json.loads(json["inputs"].get("teams") or "[]")] or [json["inputs"]["run_id"]]
             return {}
         if method == "DELETE":
             return {}

@@ -77,7 +77,8 @@ def test_the_whole_pipeline_in_parallel_starts_each_stage_exactly_once(app, monk
     assert one("SELECT COUNT(*) AS n FROM jobs WHERE kind = 'finish' AND event_id = ?", (e["id"],))["n"] == 1
     assert one("SELECT COUNT(*) AS n FROM ranking WHERE event_id = ?", (e["id"],))["n"] == 5
     assert one("SELECT COUNT(*) AS n FROM jobs WHERE status = 'failed'")["n"] == 0
-    assert len(fake.dispatched) == 5
+    assert sorted(fake.teams_sent) == sorted(set(fake.teams_sent)) and len(fake.teams_sent) == 5   # every team once, never twice
+    assert len(fake.dispatched) <= 5                                                      # in fewer GitHub runs
 
 
 def test_github_calls_per_team_stay_inside_the_hourly_limit_for_200_teams(app, monkeypatch, tmp_path):

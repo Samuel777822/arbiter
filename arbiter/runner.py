@@ -15,7 +15,7 @@ import zipfile
 
 CHECK_SCRIPT = r'''
 import json, os, subprocess, time, pathlib
-root = pathlib.Path("team"); out = pathlib.Path("out"); out.mkdir(exist_ok=True)
+root = pathlib.Path(os.environ.get("CHECK_ROOT", "team")); out = pathlib.Path(os.environ.get("CHECK_OUT", "out")); out.mkdir(parents=True, exist_ok=True)
 steps, stacks = [], []
 END = time.time() + 360                       # 1 Dec: install + build + test share 6 minutes in all, so a check never runs long
 def run(stack, name, cmd, cwd, timeout=240):
@@ -63,7 +63,7 @@ print(json.dumps([(s["stack"], s["name"], s["rc"]) for s in steps]))
 SHOT_SCRIPT = r'''
 const { chromium } = require("playwright-core");
 (async () => {
-  const url = process.env.LIVE_URL, out = {url, ok: false, console_errors: [], failed_requests: [], views: []};
+  const url = process.env.LIVE_URL, dir = process.env.SHOT_OUT || "out", out = {url, ok: false, console_errors: [], failed_requests: [], views: []};
   // 1 Dec: GitHub's Ubuntu machines already have Google Chrome, so no browser is downloaded for each check
   let browser;
   try { browser = await chromium.launch({channel: "chrome"}); }
@@ -81,76 +81,134 @@ const { chromium } = require("playwright-core");
         sideways_scroll: await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2)};
       if (name === "desktop") { out.text = (await page.evaluate(() => document.body.innerText)).slice(0, 4000);
         out.links = await page.evaluate(() => [...document.querySelectorAll("a,button")].slice(0, 40).map(e => (e.innerText || "").trim().slice(0, 40)).filter(Boolean)); }
-      await page.screenshot({path: `out/${name}.png`, fullPage: false});
+      await page.screenshot({path: `${dir}/${name}.png`, fullPage: false});
       out.views.push(view); out.ok = out.ok || (view.status > 0 && view.status < 400);
     } catch (e) { out.views.push({name, error: String(e).slice(0, 300)}); }
     await ctx.close();
   }
   await browser.close();
-  require("fs").writeFileSync("out/browser.json", JSON.stringify(out));
+  require("fs").writeFileSync(`${dir}/browser.json`, JSON.stringify(out));
 })();
 '''
 
-WORKFLOW = """# arbiter-check v3: managed by Arbiter. Runs one team's code on GitHub's machines. Read-only, no secrets.
+BATCH_SCRIPT = r'''
+# 2 Dec: one GitHub run checks several teams side by side (GitHub Free runs 20 jobs at once, not 20 teams). Team data
+# arrives only as JSON in an environment variable and reaches commands only as list arguments or environment variables:
+# never through a shell, so a repository name can never become a command.
+import json, os, pathlib, re, shutil, subprocess, sys, tarfile, tempfile, threading, time, urllib.request
+teams = json.loads(os.environ.get("TEAMS_JSON") or "[]")
+if not teams and os.environ.get("REPO"):          # the older one-team inputs: results at the top of the artifact
+    teams = [{"id": "", "repo": os.environ["REPO"], "sha": os.environ.get("SHA", ""), "live": os.environ.get("LIVE_URL", ""),
+              "code": os.environ.get("CODE_URL", "")}]
+safe = [t for t in teams if re.fullmatch(r"[A-Za-z0-9-]{0,40}", t.get("id", ""))]
+def dirs(t):
+    base = pathlib.Path("t") / (t["id"] or "_one")
+    return base / "team", pathlib.Path("out") / t["id"] if t["id"] else pathlib.Path("out")
+def fetch(t):
+    team, out = dirs(t); out.mkdir(parents=True, exist_ok=True); team.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if t.get("code"):                          # a private repository: GitHub's short-lived link, no token stored here
+            with tempfile.NamedTemporaryFile(delete=False) as f, urllib.request.urlopen(t["code"], timeout=120) as r:
+                shutil.copyfileobj(r, f)
+            with tarfile.open(f.name, "r:gz") as tar:
+                members = [m for m in tar.getmembers() if "/" in m.name and not m.name.startswith("/") and ".." not in m.name.split("/")]
+                for m in members:
+                    m.name = m.name.split("/", 1)[1]
+                tar.extractall(team, members=[m for m in members if m.name], filter="data")
+        else:
+            subprocess.run(["git", "clone", "--quiet", "--filter=blob:none", t["repo"], str(team)], check=True, timeout=240)
+            subprocess.run(["git", "checkout", "--quiet", t["sha"]], cwd=team, check=True, timeout=60)
+    except Exception as e:
+        print("could not fetch", t["id"] or "the team", type(e).__name__)
+mode = sys.argv[1]
+if mode == "fetch":
+    threads = [threading.Thread(target=fetch, args=(t,)) for t in safe]
+    [x.start() for x in threads]; [x.join() for x in threads]
+elif mode == "browse":                             # each live site in its own background browser, while the code builds
+    for t in safe:
+        if t.get("live"):
+            team, out = dirs(t)
+            env = {**os.environ, "LIVE_URL": t["live"], "SHOT_OUT": str(out)}
+            subprocess.Popen(["timeout", "150", "node", "shot/shot.js"], env=env, start_new_session=True,
+                             stdout=open(out / "shot.log", "w"), stderr=subprocess.STDOUT)
+elif mode == "check":                              # every team's install, build and test at the same time
+    procs = []
+    for t in safe:
+        team, out = dirs(t)
+        env = {**os.environ, "CHECK_ROOT": str(team), "CHECK_OUT": str(out)}
+        procs.append(subprocess.Popen([sys.executable, "check.py"], env=env))
+    for p in procs:
+        p.wait()
+elif mode == "wait":                               # the browsers: done, or out of time
+    end = time.time() + 160
+    while time.time() < end and any(t.get("live") and not (dirs(t)[1] / "browser.json").exists() for t in safe):
+        time.sleep(1)
+'''
+
+WORKFLOW = """# arbiter-check v4: managed by Arbiter. Checks up to a few teams' code side by side on GitHub's machines. Read-only, no secrets.
 name: arbiter check
 run-name: arbiter ${{ inputs.run_id }}
 on:
   workflow_dispatch:
     inputs:
       run_id: {description: "Arbiter run id", required: true}
-      repo: {description: "Team repository URL", required: true}
-      sha: {description: "Commit to check", required: true}
-      live_url: {description: "Live site", required: false, default: ""}
-      code_url: {description: "Private repositories only: GitHub's short-lived download link", required: false, default: ""}
+      teams: {description: "The teams, as JSON: [{id, repo, sha, live, code}] (code: a private repository's short-lived link)", required: false, default: ""}
+      repo: {description: "One team (older form): repository URL", required: false, default: ""}
+      sha: {description: "One team (older form): commit to check", required: false, default: ""}
+      live_url: {description: "One team (older form): live site", required: false, default: ""}
+      code_url: {description: "One team (older form), private repositories only: GitHub's short-lived download link", required: false, default: ""}
 permissions:
   contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      REPO: ${{ inputs.repo }}
-      SHA: ${{ inputs.sha }}
-      LIVE_URL: ${{ inputs.live_url }}
     steps:
       - uses: actions/setup-node@v4
         with: {node-version: "20"}
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - name: the team's code at the frozen commit
+      - name: the teams' code at their frozen commits
         continue-on-error: true
         env:
+          TEAMS_JSON: ${{ inputs.teams }}
+          REPO: ${{ inputs.repo }}
+          SHA: ${{ inputs.sha }}
+          LIVE_URL: ${{ inputs.live_url }}
           CODE_URL: ${{ inputs.code_url }}
         run: |
-          if [ -n "$CODE_URL" ]; then
-            mkdir -p team && curl -sSfL "$CODE_URL" | tar -xz --strip-components=1 -C team
-          else
-            git clone --quiet --filter=blob:none "$REPO" team && cd team && git checkout --quiet "$SHA"
-          fi
-      - name: the live site in a real browser (runs while the code is built)
-        if: ${{ inputs.live_url != '' }}
-        continue-on-error: true
-        run: |
-          mkdir -p out shot && cd shot && npm init -y >/dev/null && npm install --silent --no-audit --no-fund playwright-core@1.49.1 >/dev/null
-          cat > shot.js <<'JS'
-""" + "\n".join("          " + line for line in SHOT_SCRIPT.strip().splitlines()) + """
-          JS
-          cd ..
-          nohup setsid sh -c 'timeout 150 node shot/shot.js > out/shot.log 2>&1; touch out/shot.done' >/dev/null 2>&1 &
-      - name: install, build and test
-        continue-on-error: true
-        run: |
-          mkdir -p out
+          cat > batch.py <<'PY'
+""" + "\n".join("          " + line for line in BATCH_SCRIPT.strip().splitlines()) + """
+          PY
           cat > check.py <<'PY'
 """ + "\n".join("          " + line for line in CHECK_SCRIPT.strip().splitlines()) + """
           PY
-          python check.py
-      - name: the browser's results
-        if: ${{ inputs.live_url != '' }}
+          python batch.py fetch
+      - name: the live sites in a real browser (run while the code is built)
         continue-on-error: true
+        env:
+          TEAMS_JSON: ${{ inputs.teams }}
+          REPO: ${{ inputs.repo }}
+          LIVE_URL: ${{ inputs.live_url }}
         run: |
-          for i in $(seq 1 160); do [ -f out/shot.done ] && break; sleep 1; done
-          tail -n 5 out/shot.log 2>/dev/null || true
+          mkdir -p shot && cd shot && npm init -y >/dev/null && npm install --silent --no-audit --no-fund playwright-core@1.49.1 >/dev/null
+          cat > shot.js <<'JS'
+""" + "\n".join("          " + line for line in SHOT_SCRIPT.strip().splitlines()) + """
+          JS
+          cd .. && python batch.py browse
+      - name: install, build and test (every team at once)
+        continue-on-error: true
+        env:
+          TEAMS_JSON: ${{ inputs.teams }}
+          REPO: ${{ inputs.repo }}
+        run: python batch.py check
+      - name: the browsers' results
+        continue-on-error: true
+        env:
+          TEAMS_JSON: ${{ inputs.teams }}
+          REPO: ${{ inputs.repo }}
+          LIVE_URL: ${{ inputs.live_url }}
+        run: python batch.py wait
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -161,19 +219,21 @@ jobs:
 """
 
 
-def read_artifact(zip_bytes: bytes) -> dict:
-    """{'results': {...}, 'browser': {...}, 'screens': {'desktop': png bytes, 'mobile': png bytes}}"""
+def read_artifact(zip_bytes: bytes, team: str = "") -> dict:
+    """{'results': {...}, 'browser': {...}, 'screens': {'desktop': png bytes, 'mobile': png bytes}} for one team. A shared run
+    keeps each team in its own folder (team = its id); a one-team run, or an older one, keeps it at the top."""
     out = {"results": {}, "browser": {}, "screens": {}}
     try:
         with zipfile.ZipFile(io.BytesIO(zip_bytes)) as z:
             names = set(z.namelist())
-            if "results.json" in names:
-                out["results"] = json.loads(z.read("results.json").decode("utf-8", "replace"))
-            if "browser.json" in names:
-                out["browser"] = json.loads(z.read("browser.json").decode("utf-8", "replace"))
+            pre = f"{team}/" if team and (f"{team}/results.json" in names or f"{team}/browser.json" in names) else ""
+            if pre + "results.json" in names:
+                out["results"] = json.loads(z.read(pre + "results.json").decode("utf-8", "replace"))
+            if pre + "browser.json" in names:
+                out["browser"] = json.loads(z.read(pre + "browser.json").decode("utf-8", "replace"))
             for view in ("desktop", "mobile"):
-                if f"{view}.png" in names and z.getinfo(f"{view}.png").file_size < 4_000_000:
-                    out["screens"][view] = z.read(f"{view}.png")
+                if f"{pre}{view}.png" in names and z.getinfo(f"{pre}{view}.png").file_size < 4_000_000:
+                    out["screens"][view] = z.read(f"{pre}{view}.png")
     except (zipfile.BadZipFile, ValueError, KeyError):
         pass
     return out

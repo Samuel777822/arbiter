@@ -136,15 +136,19 @@ def test_a_private_repository_reaches_the_runner_by_a_short_lived_link(app, monk
     for t in ("2026-12-06T09:20", "2026-12-06T09:22", "2026-12-06T09:24"):
         run_all(t, rounds=40)
     assert deleted and set(deleted) == {7}                                    # the run's log (with the link) is removed
-    assert fake.dispatched and all(d["code_url"] == "https://codeload.example/x?token=short" for d in fake.dispatched)
+    assert fake.dispatched and all(t["code"] == "https://codeload.example/x?token=short" for d in fake.dispatched for t in d["teams"])
     assert asked and all(len(a[2]) == 40 for a in asked)                        # the frozen commit, never a branch name
 
 
 def test_the_runner_workflow_fetches_private_code_without_any_stored_token():
-    from arbiter.runner import WORKFLOW
-    assert "code_url:" in WORKFLOW and 'curl -sSfL "$CODE_URL"' in WORKFLOW
-    clone_step = WORKFLOW.split("the team's code at the frozen commit")[1].split("- name:")[0]
-    assert "CODE_URL: ${{ inputs.code_url }}" in clone_step                   # only this step sees the link
+    from arbiter.runner import BATCH_SCRIPT, WORKFLOW
+    assert "teams:" in WORKFLOW and "code_url:" in WORKFLOW                    # several teams, and the older one-team form
+    fetch_step = WORKFLOW.split("the teams' code at their frozen commits")[1].split("- name:")[0]
+    assert "TEAMS_JSON: ${{ inputs.teams }}" in fetch_step and "CODE_URL: ${{ inputs.code_url }}" in fetch_step
+    for step in WORKFLOW.split("\n      - ")[1:]:                              # team data reaches commands only as env vars
+        if "run:" in step:
+            assert "${{ inputs" not in step.split("run:", 1)[1], step[:60]
+    assert "shell=True" not in BATCH_SCRIPT and 'filter="data"' in BATCH_SCRIPT   # no shell; a tarball can't write outside its folder
     assert "${{ secrets" not in WORKFLOW
 
 
