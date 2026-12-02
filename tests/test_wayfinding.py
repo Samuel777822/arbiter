@@ -189,8 +189,10 @@ def test_teams_sharing_a_github_machine_are_walled_off_from_each_other():
     check = BATCH_SCRIPT.split('elif mode == "check":')[1].split('elif mode == "wait":')[0]
     assert '"sudo", "-n", "-u", user' in check and '"env", "-i"' in check          # its own user, an empty environment
     assert "{**os.environ" not in check and "TEAMS_JSON" not in check              # no team list, no private links
-    assert '"chmod", "700", home' in check and '"pkill", "-KILL", "-u"' in check     # a private folder; nothing left running
+    assert '"chmod", "750", home' in check and '"pkill", "-KILL", "-u"' in check     # a private folder; nothing left running
     assert 'sudo("chmod", "700", os.path.expanduser("~"))' in check                  # GitHub's event.json holds the links
     assert "TMPDIR=" in check and "umask 077" in check                               # no shared temp files
-    assert '"-type", "f"' in check and "json.loads(data)" in check and '"cp", "-a", f"/srv/arb/{i}/out' not in check
+    assert '"sudo", "-n", "-u", f"arb{i}", "head"' in check and "json.loads(data)" in check   # read as the team, never as root
+    assert '"sudo", "-n", "cat"' not in check and '"cp", "-a", f"/srv/arb/{i}/out' not in check
+    assert 'sudo("chown", f"root:{user}", home)' in check and "/etc/cron.deny" in check and '"pgrep", "-u"' in check
 

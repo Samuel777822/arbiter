@@ -155,27 +155,35 @@ elif mode == "check":                              # every team's install, build
         team, out = dirs(t)
         user, home = f"arb{i}", f"/srv/arb/{i}"
         sudo("useradd", "--create-home", "--home-dir", f"/home/arb{i}", "--shell", "/bin/bash", user)
+        for deny in ("/etc/cron.deny", "/etc/at.deny"):         # no scheduled jobs that outlive the check
+            subprocess.run(["sudo", "-n", "tee", "-a", deny], input=user + chr(10), text=True, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, check=False)
         sudo("mkdir", "-p", f"{home}/team", f"{home}/out", f"{home}/tmp")
         if team.exists():
             sudo("cp", "-a", f"{team}/.", f"{home}/team/")
-        sudo("chown", "-R", f"{user}:{user}", home); sudo("chmod", "700", home)
+        for sub_dir in ("team", "out", "tmp"):                   # the team owns what is inside its folders...
+            sudo("chown", "-R", f"{user}:{user}", f"{home}/{sub_dir}"); sudo("chmod", "700", f"{home}/{sub_dir}")
+        sudo("chown", f"root:{user}", home); sudo("chmod", "750", home)   # ...but can't swap the folders themselves
         clean = ["env", "-i", f"PATH={plain_path}", f"HOME=/home/{user}", "CI=true", "LANG=C.UTF-8", f"TMPDIR={home}/tmp",
                  f"CHECK_ROOT={home}/team", f"CHECK_OUT={home}/out", f"PYBIN={sys.executable}",
                  "sh", "-c", 'umask 077; exec "$PYBIN" /srv/arb/check.py']          # a fixed command: no team data in it
         procs.append(subprocess.Popen(["sudo", "-n", "-u", user, "-H", *clean]))
     for proc in procs:
         proc.wait()
-    for i, t in enumerate(safe):                     # stop anything a team left running, then collect its results
-        sudo("pkill", "-KILL", "-u", f"arb{i}")
+    for i, t in enumerate(safe):                     # stop everything a team left running, until nothing is left
+        for _ in range(20):
+            sudo("pkill", "-KILL", "-u", f"arb{i}")
+            if subprocess.run(["pgrep", "-u", f"arb{i}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
+                break
+            time.sleep(0.2)
     for i, t in enumerate(safe):
         team, out = dirs(t)
         out.mkdir(parents=True, exist_ok=True)
         src = f"/srv/arb/{i}/out/results.json"
-        # only results.json, only a real file (never a link a team planted), only if small and valid JSON
-        found = subprocess.run(["sudo", "-n", "find", src, "-maxdepth", "0", "-type", "f", "-size", "-2048k"],
-                               capture_output=True, text=True).stdout.strip()
-        if found == src:
-            data = subprocess.run(["sudo", "-n", "cat", src], capture_output=True).stdout
+        # read AS THE TEAM'S OWN USER, never as root: whatever it planted (a link, a swapped file), it can only ever get
+        # what that team could already read; then only if small and valid JSON
+        data = subprocess.run(["sudo", "-n", "-u", f"arb{i}", "head", "-c", "2097153", src], capture_output=True).stdout
+        if 0 < len(data) <= 2097152:
             try:
                 json.loads(data)
                 (out / "results.json").write_bytes(data)
