@@ -19,16 +19,15 @@ def safe_next(target: str) -> str:
 
 def register(app):
     @app.get("/")
-    def portal():
-        """29 Nov: the TechGates home. Three gates: Arbiter (large, in the middle), Agent Daemon and GateHub."""
-        from .site import FOUNDERS
-        auth.load_user()
-        return render_template("portal.html", founders=FOUNDERS)
-
-    @app.get("/arbiter")
     def landing():
+        """2 Dec (boss + co-founder): Arbiter's own page is the home again. The TechGates portal (Arbiter, Incident Agent,
+        GateHub on one page) confused people; it moves to agentdaemon.xyz, and Arbiter shows short notes about them."""
         auth.load_user()
         return render_template("landing.html")
+
+    @app.get("/arbiter")
+    def landing_old():
+        return redirect("/", code=301)                       # old links and shared URLs keep working
 
     @app.get("/login")
     def login():

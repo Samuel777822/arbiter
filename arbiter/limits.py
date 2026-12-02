@@ -1,9 +1,10 @@
 """Rate limits for the forms a stranger could hammer: sign-up, contact, hackathon codes and team codes.
 
 Kept in memory, which is right for one web process (Render runs one). Each person is counted by their account when signed in,
-else by their address as Cloudflare or Render passes it on. Too many tries in the window get a calm "please wait"."""
+else by their address (client_ip: never a header a visitor could forge). Too many tries in the window get a calm "please wait"."""
 from __future__ import annotations
 
+import ipaddress
 import threading
 import time
 from collections import defaultdict, deque
@@ -23,12 +24,51 @@ _hits: dict[tuple[str, str], deque] = defaultdict(deque)
 _lock = threading.Lock()
 
 
+# 2 Dec (security review): Cloudflare's published ranges (cloudflare.com/ips). CF-Connecting-IP is believed only when the
+# request really reached us from one of them; anyone else could write that header themselves.
+CLOUDFLARE = [ipaddress.ip_network(n) for n in (
+    "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18", "108.162.192.0/18",
+    "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
+    "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22", "2400:cb00::/32", "2606:4700::/32", "2803:f800::/32",
+    "2405:b500::/32", "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32")]
+
+
+INTERNAL = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "100.64.0.0/10",
+                                             "::1/128", "fc00::/7", "fe80::/10")]
+
+
+def _internal(addr: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(addr)
+    except ValueError:
+        return True
+    return any(ip in net for net in INTERNAL)
+
+
+def _from_cloudflare(addr: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(addr)
+    except ValueError:
+        return False
+    return any(ip in net for net in CLOUDFLARE)
+
+
+def client_ip() -> str:
+    """The visitor's address, from what can't be forged: the LAST X-Forwarded-For entry is the address that connected to our
+    host (Render's proxy adds it; a client can only add entries before it), else the socket's own address. Only when that
+    connection came from Cloudflare is Cloudflare's CF-Connecting-IP believed."""
+    chain = [x.strip() for x in (request.headers.get("X-Forwarded-For") or "").split(",") if x.strip()]
+    hops = [x for x in reversed(chain) if not _internal(x)]       # our own host's internal proxies don't count as visitors
+    peer = hops[0] if hops else (chain[-1] if chain else (request.remote_addr or ""))
+    real = (request.headers.get("CF-Connecting-IP") or "").strip()
+    return real if real and _from_cloudflare(peer) else peer
+
+
 def who() -> str:
     user = getattr(g, "user", None)
     if user:
         return "u:" + user["id"]
-    ip = request.headers.get("CF-Connecting-IP") or (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
-    return "ip:" + (ip or request.remote_addr or "?")
+    return "ip:" + (client_ip() or "?")
 
 
 def too_many(endpoint: str) -> bool:

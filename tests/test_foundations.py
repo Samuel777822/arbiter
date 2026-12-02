@@ -25,7 +25,7 @@ def test_every_table_exists_and_creating_them_twice_is_safe(app):
 
 
 def test_public_pages_are_calm_and_the_test_sign_in_is_only_for_localhost(client, app):
-    home = client.get("/arbiter").get_data(as_text=True)
+    home = client.get("/").get_data(as_text=True)
     assert "Every project, read." in home and "art/mark.svg" in home and "SpaceGrotesk.woff2" in home and 'class="am am-arbiter' in home
     assert "Pinyon" not in home                                   # no hard-to-read script font
     assert "Test sign-in" in client.get("/login").get_data(as_text=True)

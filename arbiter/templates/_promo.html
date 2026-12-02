@@ -1,0 +1,55 @@
+{# 2 Dec (boss): short notes about the other TechGates products, now that the portal moved to agentdaemon.xyz.
+   One card at a time, bottom-left (the chat bubble is bottom-right), after 40 seconds, at most once a day; × hides it for
+   3 days, a click for a week. Never in the judging room, on payment, sign-in or certificate-check pages. #}
+{% set p = request.path %}
+{% if not (p.startswith('/judge') or p.startswith('/login') or p.startswith('/dev-login') or p.startswith('/c/') or p.startswith('/verify')
+          or '/pay' in p or p.startswith('/founders')) %}
+<template id="promo-data">
+  <a data-key="daemon" data-tone="daemon" href="https://agentdaemon.xyz" data-icon="code"
+     data-k="From TechGates" data-t="Meet Agent Daemon" data-d="Our studio's AI agents: they watch your code, find what breaks and fix it, so you can keep building." data-c="Visit agentdaemon.xyz"></a>
+  <a data-key="incident" data-tone="incident" href="https://incidentagent.agentdaemon.xyz" data-icon="pulse"
+     data-k="Also by TechGates" data-t="Bugs fixed while you sleep" data-d="Incident Agent watches every push and your live app, then finds the bug, fixes it, tests it and opens a pull request." data-c="Try Incident Agent"></a>
+  <a data-key="gatehub" data-tone="gatehub" href="https://samuel777822.github.io/GateHub/" data-icon="cap"
+     data-k="Free, from TechGates" data-t="Preparing for GATE?" data-d="GATE HUB: past questions with worked answers, timed mock tests and notes for computer science. Free, on a phone or a laptop." data-c="Explore GATE HUB"></a>
+</template>
+<aside class="promo" id="promo" aria-label="From TechGates" hidden>
+  <span class="promo-ic" aria-hidden="true"><svg viewBox="0 0 20 20"><use id="promo-icon" href="#i-code"/></svg></span>
+  <div class="promo-body">
+    <span class="promo-k" id="promo-k"></span>
+    <b class="promo-t" id="promo-t"></b>
+    <p class="promo-d" id="promo-d"></p>
+    <a class="promo-go" id="promo-go" href="#" target="_blank" rel="noopener"><span id="promo-c"></span> <i aria-hidden="true">→</i></a>
+  </div>
+  <button class="promo-x" type="button" id="promo-x" aria-label="Close">×</button>
+</aside>
+<script>
+(function () {
+  var box = document.getElementById("promo"), data = document.getElementById("promo-data");
+  if (!box || !data) return;
+  var now = Date.now(), DAY = 864e5, get = function (k) { try { return +localStorage.getItem(k) || 0; } catch (e) { return 0; } },
+      set = function (k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} };
+  if (now < get("tg-promo-quiet") || now - get("tg-promo-seen") < DAY) return;      // closed lately, or already shown today
+  var items = Array.prototype.slice.call(data.content.querySelectorAll("a"));
+  var item = items[get("tg-promo-next") % items.length];
+  setTimeout(function () {
+    if (document.hidden) return;
+    document.getElementById("promo-k").textContent = item.dataset.k;
+    document.getElementById("promo-t").textContent = item.dataset.t;
+    document.getElementById("promo-d").textContent = item.dataset.d;
+    document.getElementById("promo-c").textContent = item.dataset.c;
+    document.getElementById("promo-icon").setAttribute("href", "#i-" + item.dataset.icon);
+    var go = document.getElementById("promo-go");
+    go.href = item.getAttribute("href");
+    box.dataset.tone = item.dataset.tone;
+    box.hidden = false;
+    requestAnimationFrame(function () { box.classList.add("in"); });
+    set("tg-promo-seen", Date.now());
+    set("tg-promo-next", get("tg-promo-next") + 1);                                    // the next one another day
+    var close = function (days) { box.classList.remove("in"); set("tg-promo-quiet", Date.now() + days * DAY); setTimeout(function () { box.hidden = true; }, 300); };
+    document.getElementById("promo-x").addEventListener("click", function () { close(3); });
+    go.addEventListener("click", function () { close(7); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !box.hidden) close(3); });
+  }, 40000);
+})();
+</script>
+{% endif %}

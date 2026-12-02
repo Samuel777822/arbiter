@@ -108,6 +108,19 @@ def test_certificate_codes_are_unguessable_and_one_guesser_never_locks_out_every
     assert len(codes) == 2000 and all(len(c) == 18 and c.count("-") == 3 for c in codes)   # ARB-XXXX-XXXX-XXXX: 60 bits
     guesser, checker = app.test_client(), app.test_client()
     for i in range(60):
-        guesser.get(f"/c/ARB-GUES-SING-{i:04d}", headers={"CF-Connecting-IP": "10.0.0.1"})
-    assert guesser.get("/c/ARB-GUES-SING-9999", headers={"CF-Connecting-IP": "10.0.0.1"}).status_code == 429
-    assert checker.get("/c/ARB-REAL-CHEK-0000", headers={"CF-Connecting-IP": "10.0.0.2"}).status_code == 404  # others unaffected
+        guesser.get(f"/c/ARB-GUES-SING-{i:04d}", headers={"X-Forwarded-For": "10.0.0.1"})
+    assert guesser.get("/c/ARB-GUES-SING-9999", headers={"X-Forwarded-For": "10.0.0.1"}).status_code == 429
+    assert checker.get("/c/ARB-REAL-CHEK-0000", headers={"X-Forwarded-For": "10.0.0.2"}).status_code == 404  # others unaffected
+
+
+
+def test_a_visitor_cannot_choose_the_address_they_are_counted_by(app):
+    from arbiter import limits
+    with app.test_request_context("/", headers={"CF-Connecting-IP": "9.9.9.9", "X-Forwarded-For": "6.6.6.6, 203.0.113.7"}):
+        assert limits.client_ip() == "203.0.113.7"            # not from Cloudflare: the forged headers are ignored
+    with app.test_request_context("/", headers={"CF-Connecting-IP": "9.9.9.9", "X-Forwarded-For": "9.9.9.9, 172.70.1.2"}):
+        assert limits.client_ip() == "9.9.9.9"                # through Cloudflare (172.64.0.0/13): its header is believed
+    with app.test_request_context("/", headers={"CF-Connecting-IP": "9.9.9.9", "X-Forwarded-For": "9.9.9.9, 172.70.1.2, 10.4.0.9"}):
+        assert limits.client_ip() == "9.9.9.9"                # the host's own internal proxy at the end is skipped
+    with app.test_request_context("/", environ_base={"REMOTE_ADDR": "198.51.100.4"}):
+        assert limits.client_ip() == "198.51.100.4"           # no proxy at all: the socket's address
