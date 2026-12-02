@@ -1293,9 +1293,11 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
 .qs .weak{background:color-mix(in srgb, var(--warn) 7%, var(--panel)); border-color:color-mix(in srgb, var(--warn) 28%, transparent)}
 .qs .pick input{position:absolute; opacity:0; width:1px; height:1px}
 .qs .pick{position:relative}
-/* 2 Dec (boss): a picked question must stand out, never blend in: a solid green pill, dark-on-green, in both themes */
-.qs .pick:has(input:checked){background:var(--ok); color:var(--bg); border-color:var(--ok); font-weight:600; box-shadow:0 4px 14px -6px var(--ok)}
-.qs .pick:has(input:checked) span{color:var(--bg)}
+/* 2 Dec (boss): a picked question must stand out, in Arbiter's own Crimson: a deep pill with white text, both themes */
+.qs .pick:has(input:checked){color:#fff; border-color:transparent; font-weight:600;
+  background:linear-gradient(135deg, var(--b1), color-mix(in srgb, var(--b1) 62%, #000));
+  box-shadow:0 0 0 1px rgba(255,255,255,.14) inset, 0 8px 22px -8px color-mix(in srgb, var(--b1) 75%, transparent)}
+.qs .pick:has(input:checked) span{color:#fff}
 .qs .pick:has(input:focus-visible){outline:2px solid var(--a); outline-offset:2px}
 @media (max-width:860px){
   .sec-body{padding-left:4px} .tm-sec > summary{grid-template-columns:30px 36px minmax(0,1fr) auto} .tm-sec-pv{display:none}
@@ -1704,30 +1706,29 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
 .vf-scan .hint{margin-top:10px}
 .cert-list td{vertical-align:middle} .cert-actions{white-space:nowrap} .cert-actions a{margin-right:12px}
 
-/* ─────────────── 2 Dec: notes about the other TechGates products (bottom-left; the chat is bottom-right) ─────────────── */
-.promo{position:fixed; left:20px; bottom:20px; z-index:45; width:min(380px, calc(100vw - 40px)); display:grid; grid-template-columns:48px minmax(0,1fr) auto;
-  gap:14px; padding:18px 16px 18px 18px; border-radius:18px; color:#f4f1ec; isolation:isolate; overflow:hidden;
-  background:radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--tone) 34%, #120b10) 0%, #0d0a0e 62%);
-  border:1px solid color-mix(in srgb, var(--tone) 45%, rgba(255,255,255,.08));
-  box-shadow:0 24px 60px -18px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.03) inset;
-  opacity:0; transform:translateY(16px) scale(.98); transition:opacity .35s ease, transform .45s cubic-bezier(.2,.9,.25,1.15); --tone:#9b5cff}
-.promo.in{opacity:1; transform:none}
-.promo[data-tone="incident"]{--tone:#2ec4b6} .promo[data-tone="gatehub"]{--tone:#ff9a3d}
-.promo::after{content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; opacity:.5;
-  background:linear-gradient(115deg, transparent 40%, color-mix(in srgb, var(--tone) 22%, transparent) 50%, transparent 60%)}
-.promo-ic{width:48px; height:48px; border-radius:14px; display:grid; place-items:center; color:#fff;
-  background:linear-gradient(135deg, color-mix(in srgb, var(--tone) 85%, #fff), color-mix(in srgb, var(--tone) 70%, #000));
-  box-shadow:0 8px 22px -8px var(--tone)}
-.promo-ic svg{width:22px; height:22px}
-.promo-body{display:flex; flex-direction:column; gap:4px; min-width:0}
-.promo-k{font:500 10px var(--mono); letter-spacing:.14em; text-transform:uppercase; color:color-mix(in srgb, var(--tone) 70%, #fff)}
-.promo-t{font-size:17px; letter-spacing:-.02em; line-height:1.25}
-.promo-d{font-size:13px; line-height:1.5; color:#c2bdc6; margin:2px 0 8px}
-.promo-go{align-self:flex-start; display:inline-flex; gap:6px; align-items:center; padding:8px 14px; border-radius:999px; font-size:13px; font-weight:600;
-  text-decoration:none; color:#0d0a0e; background:linear-gradient(135deg, #fff, color-mix(in srgb, var(--tone) 35%, #fff)); transition:transform .2s}
-.promo-go:hover{transform:translateX(2px)} .promo-go i{font-style:normal}
-.promo-x{align-self:start; width:28px; height:28px; border-radius:50%; border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.04);
-  color:#c2bdc6; font-size:16px; line-height:1; cursor:pointer}
-.promo-x:hover{color:#fff; border-color:rgba(255,255,255,.35)}
-@media (max-width:760px){ .promo{left:10px; right:10px; width:auto; bottom:calc(78px + env(safe-area-inset-bottom))} }
-@media (prefers-reduced-motion:reduce){ .promo{transition:none; transform:none} }
+/* ─────────────── 2 Dec: notes about the other Agent Daemon products, in Arbiter's own language ───────────────
+   a small stage (Crimson beams, grain, faint grid), a lit diamond like the armillary's core, a mono § label, a two-tone
+   headline with an italic serif phrase, Arbiter's pill button. Only transform and opacity animate. */
+.promo.stage{position:fixed; left:20px; bottom:20px; z-index:45; width:min(390px, calc(100vw - 40px)); padding:20px 22px 22px;
+  border-radius:var(--r-xl); border:1px solid rgba(255,255,255,.09);
+  box-shadow:0 30px 70px -24px rgba(0,0,0,.8), 0 18px 50px -26px color-mix(in srgb, var(--b1) 70%, transparent);
+  opacity:0; transform:translateY(18px); transition:opacity .4s ease, transform .55s var(--spring)}
+.promo.stage.in{opacity:1; transform:none}
+.promo .beams{inset:-60% -40% -60% 10%}
+.promo .beams i{--bl:16px}
+.promo-top{display:flex; align-items:center; gap:12px}
+.promo-gem{width:30px; height:30px; flex:none; display:grid; place-items:center; transform:rotate(45deg); border-radius:7px; margin:0 4px 0 3px;
+  background:linear-gradient(135deg, color-mix(in srgb, #fff 30%, #ff8a6b), #ff8a6b 40%, #c4452f);
+  box-shadow:0 0 22px 2px color-mix(in srgb, #ff8a6b 45%, transparent), inset 0 0 8px rgba(255,255,255,.45)}
+.promo-gem svg{width:15px; height:15px; color:#fff; transform:rotate(-45deg)}
+.promo-top .lbl{flex:1; min-width:0; font-size:10.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.promo-top .lbl b{color:var(--b2)}
+.promo-x{width:28px; height:28px; flex:none; border-radius:50%; border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.05);
+  color:#c2bdc6; font-size:16px; line-height:1; cursor:pointer; transition:color .2s, border-color .2s}
+.promo-x:hover{color:#fff; border-color:rgba(255,255,255,.4)}
+.promo-t{margin:16px 0 0; font:600 24px/1.12 var(--sans); letter-spacing:-.035em; color:#f4f1ec}
+.promo-t .serif{font-size:1.08em; font-weight:400; letter-spacing:-.01em}
+.promo-d{margin:10px 0 16px; font-size:13.5px; line-height:1.55; color:#c2bdc6; max-width:34ch}
+@media (max-width:760px){ .promo.stage{left:10px; right:10px; width:auto; bottom:calc(78px + env(safe-area-inset-bottom))} }
+@media (prefers-reduced-motion:reduce){ .promo.stage{transition:none; transform:none} }
+
