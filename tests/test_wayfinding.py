@@ -192,7 +192,8 @@ def test_teams_sharing_a_github_machine_are_walled_off_from_each_other():
     assert '"chmod", "750", home' in check and '"pkill", "-KILL", "-u"' in check     # a private folder; nothing left running
     assert 'sudo("chmod", "700", os.path.expanduser("~"))' in check                  # GitHub's event.json holds the links
     assert "TMPDIR=" in check and "umask 077" in check                               # no shared temp files
-    assert '"sudo", "-n", "-u", f"arb{i}", "head"' in check and "json.loads(data)" in check   # read as the team, never as root
+    assert '"sudo", "-n", "-u", f"arb{i}", "sh", "-c"' in check and "json.loads(data)" in check   # read as the team, never as root
+    assert 'test -f "$1" && test ! -L "$1"' in check and "timeout=10" in check     # a pipe or a link can't stall or redirect it
     assert '"sudo", "-n", "cat"' not in check and '"cp", "-a", f"/srv/arb/{i}/out' not in check
     assert 'sudo("chown", f"root:{user}", home)' in check and "/etc/cron.deny" in check and '"pgrep", "-u"' in check
 

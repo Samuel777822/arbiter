@@ -182,7 +182,13 @@ elif mode == "check":                              # every team's install, build
         src = f"/srv/arb/{i}/out/results.json"
         # read AS THE TEAM'S OWN USER, never as root: whatever it planted (a link, a swapped file), it can only ever get
         # what that team could already read; then only if small and valid JSON
-        data = subprocess.run(["sudo", "-n", "-u", f"arb{i}", "head", "-c", "2097153", src], capture_output=True).stdout
+        # only a regular file (a pipe would block the read, a link is never followed), and never more than 10 seconds
+        try:
+            data = subprocess.run(["sudo", "-n", "-u", f"arb{i}", "sh", "-c",
+                                   'test -f "$1" && test ! -L "$1" && exec head -c 2097153 -- "$1"', "_", src],
+                                  capture_output=True, timeout=10).stdout
+        except subprocess.TimeoutExpired:
+            data = b""
         if 0 < len(data) <= 2097152:
             try:
                 json.loads(data)
