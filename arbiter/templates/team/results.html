@@ -48,6 +48,9 @@
   <div class="share-actions">
     <a class="btn" href="/e/{{ event.slug }}/team/certificate.pdf">Download PDF</a>
     <a class="btn quiet" href="/e/{{ event.slug }}/team/certificate.png">Download image</a>
+    {% if cert_code %}<a class="btn quiet" href="/c/{{ cert_code }}" target="_blank" rel="noopener">Verify my certificate ↗</a>
+    <p class="hint" style="flex-basis:100%; margin-top:8px">Its code is <b class="code-inline">{{ cert_code }}</b>. Anyone can check it is genuine on
+      Arbiter's <a href="/verify">verify page</a>, by typing the code or scanning its QR code.</p>{% endif %}
   </div>
 </section>
 {% endif %}

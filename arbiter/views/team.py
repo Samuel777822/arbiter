@@ -148,6 +148,8 @@ def register(app):
                                awards=student.awards(g.db, event, team) if after else [],
                                feedback=student.feedback(g.db, team) if after and (conf.get("feedback") or {}).get("enabled") else None,
                                certificates=after and (conf.get("cert") or {}).get("enabled", False),
+                               cert_code=student.certificate_for(g.db, event, team, g.user)["code"]
+                               if after and (conf.get("cert") or {}).get("enabled") else "",
                                feedback_on=(conf.get("feedback") or {}).get("enabled", False), certs_on=(conf.get("cert") or {}).get("enabled", False))
 
     @app.get("/e/<slug>/team/certificate.<kind>")

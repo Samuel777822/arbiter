@@ -85,6 +85,7 @@
 <section class="panel" id="issued">
   <div class="step-n">5</div>
   <h2>Issued certificates{% if issued %} <span class="muted">({{ issued | length }})</span>{% endif %}</h2>
+  <p style="margin:10px 0 4px"><a class="btn quiet" href="/verify" target="_blank" rel="noopener">Open the verify page ↗</a></p>
   {% if issued %}
   <p class="hint">Every official certificate, as the participant downloads it. Open one to see it, download its PDF, or check it the way anyone
     else would. Anyone can check a certificate at <a href="/verify">/verify</a> by typing its code or with a photo of its QR code.</p>
