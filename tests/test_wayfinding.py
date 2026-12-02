@@ -180,3 +180,13 @@ def test_sign_out_shows_on_phones():
     css = (pathlib.Path(__file__).resolve().parents[1] / "arbiter" / "static" / "arbiter.css").read_text(encoding="utf-8")
     for block in re.findall(r"@media \(max-width:\d+px\)\{(.*?)\n\}", css, re.S):
         assert not re.search(r"\.who\{[^}]*display:none", block), "the sign-out box must stay visible on small screens"
+
+
+def test_teams_sharing_a_github_machine_are_walled_off_from_each_other():
+    """2 Dec (security review): teams compete; one team's install scripts or tests must never read another team's code,
+    private-repository link or results. Each runs as its own user, in a private folder, with a clean environment."""
+    from arbiter.runner import BATCH_SCRIPT
+    check = BATCH_SCRIPT.split('elif mode == "check":')[1].split('elif mode == "wait":')[0]
+    assert '"sudo", "-n", "-u", user' in check and '"env", "-i"' in check          # its own user, an empty environment
+    assert "{**os.environ" not in check and "TEAMS_JSON" not in check              # no team list, no private links
+    assert '"chmod", "700", home' in check and '"pkill", "-KILL", "-u"' in check     # a private folder; nothing left running

@@ -115,6 +115,7 @@ def fetch(t):
                 for m in members:
                     m.name = m.name.split("/", 1)[1]
                 tar.extractall(team, members=[m for m in members if m.name], filter="data")
+            os.unlink(f.name)                          # the private code's download is not left lying around
         else:
             subprocess.run(["git", "clone", "--quiet", "--filter=blob:none", t["repo"], str(team)], check=True, timeout=240)
             subprocess.run(["git", "checkout", "--quiet", t["sha"]], cwd=team, check=True, timeout=60)
@@ -122,6 +123,8 @@ def fetch(t):
         print("could not fetch", t["id"] or "the team", type(e).__name__)
 mode = sys.argv[1]
 if mode == "fetch":
+    for d in ("t", "out"):                          # the runner's own copies: no team user may even look inside
+        pathlib.Path(d).mkdir(exist_ok=True); os.chmod(d, 0o700)
     threads = [threading.Thread(target=fetch, args=(t,)) for t in safe]
     [x.start() for x in threads]; [x.join() for x in threads]
 elif mode == "browse":                             # each live site in its own background browser, while the code builds
@@ -131,14 +134,36 @@ elif mode == "browse":                             # each live site in its own b
             env = {**os.environ, "LIVE_URL": t["live"], "SHOT_OUT": str(out)}
             subprocess.Popen(["timeout", "150", "node", "shot/shot.js"], env=env, start_new_session=True,
                              stdout=open(out / "shot.log", "w"), stderr=subprocess.STDOUT)
-elif mode == "check":                              # every team's install, build and test at the same time
+elif mode == "check":                              # every team's install, build and test at the same time, each one walled off
+    # 2 Dec (security review): teams compete, so one team's code (its install scripts and tests run here) must never see
+    # or touch another team's code, links or results. Each team runs as its own Linux user without sudo, in a private
+    # folder (700) under /srv/arb, with a clean environment (no team list, no private links). Results are collected by
+    # the runner only after every team has finished and every team user's leftover process is stopped.
+    def sudo(*args):
+        subprocess.run(["sudo", "-n", *args], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    sudo("mkdir", "-p", "/srv/arb"); sudo("chmod", "755", "/srv/arb")
+    sudo("install", "-m", "644", "check.py", "/srv/arb/check.py")
+    plain_path = ":".join(p for p in os.environ.get("PATH", "/usr/bin:/bin").split(":") if p)
     procs = []
-    for t in safe:
+    for i, t in enumerate(safe):
         team, out = dirs(t)
-        env = {**os.environ, "CHECK_ROOT": str(team), "CHECK_OUT": str(out)}
-        procs.append(subprocess.Popen([sys.executable, "check.py"], env=env))
-    for p in procs:
-        p.wait()
+        user, home = f"arb{i}", f"/srv/arb/{i}"
+        sudo("useradd", "--create-home", "--home-dir", f"/home/arb{i}", "--shell", "/bin/bash", user)
+        sudo("mkdir", "-p", f"{home}/team", f"{home}/out")
+        if team.exists():
+            sudo("cp", "-a", f"{team}/.", f"{home}/team/")
+        sudo("chown", "-R", f"{user}:{user}", home); sudo("chmod", "700", home)
+        clean = ["env", "-i", f"PATH={plain_path}", f"HOME=/home/{user}", "CI=true", "LANG=C.UTF-8",
+                 f"CHECK_ROOT={home}/team", f"CHECK_OUT={home}/out", sys.executable, "/srv/arb/check.py"]
+        procs.append(subprocess.Popen(["sudo", "-n", "-u", user, "-H", *clean]))
+    for proc in procs:
+        proc.wait()
+    for i, t in enumerate(safe):                     # stop anything a team left running, then collect its results
+        sudo("pkill", "-KILL", "-u", f"arb{i}")
+        team, out = dirs(t)
+        out.mkdir(parents=True, exist_ok=True)
+        sudo("cp", "-a", f"/srv/arb/{i}/out/.", f"{out}/")
+    sudo("chown", "-R", f"{os.getuid()}:{os.getgid()}", "out")
 elif mode == "wait":                               # the browsers: done, or out of time
     end = time.time() + 160
     while time.time() < end and any(t.get("live") and not (dirs(t)[1] / "browser.json").exists() for t in safe):
@@ -226,7 +251,7 @@ def read_artifact(zip_bytes: bytes, team: str = "") -> dict:
     try:
         with zipfile.ZipFile(io.BytesIO(zip_bytes)) as z:
             names = set(z.namelist())
-            pre = f"{team}/" if team and (f"{team}/results.json" in names or f"{team}/browser.json" in names) else ""
+            pre = f"{team}/" if team else ""           # a named team: only its own folder, never anything at the top
             if pre + "results.json" in names:
                 out["results"] = json.loads(z.read(pre + "results.json").decode("utf-8", "replace"))
             if pre + "browser.json" in names:

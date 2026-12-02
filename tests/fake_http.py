@@ -32,16 +32,18 @@ def _tarball() -> bytes:
     return buf.getvalue()
 
 
-def _artifact() -> bytes:
+def _artifact(teams=("",)) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
-        z.writestr("results.json", json.dumps({"cloned": True, "stacks": [{"stack": "node", "dir": "."}], "steps": [
+      for team in teams:
+        pre = f"{team}/" if team else ""
+        z.writestr(pre + "results.json", json.dumps({"cloned": True, "stacks": [{"stack": "node", "dir": "."}], "steps": [
             {"stack": "node:.", "name": "install", "rc": 0, "seconds": 20, "tail": ""},
             {"stack": "node:.", "name": "build", "rc": 0, "seconds": 9, "tail": ""},
             {"stack": "node:.", "name": "test", "rc": 0, "seconds": 4, "tail": ""}]}))
-        z.writestr("browser.json", json.dumps({"url": "https://x.app", "ok": True, "views": [{"name": "desktop", "status": 200}], "text": "Hi"}))
-        z.writestr("desktop.png", PNG)
-        z.writestr("mobile.png", PNG)
+        z.writestr(pre + "browser.json", json.dumps({"url": "https://x.app", "ok": True, "views": [{"name": "desktop", "status": 200}], "text": "Hi"}))
+        z.writestr(pre + "desktop.png", PNG)
+        z.writestr(pre + "mobile.png", PNG)
     return buf.getvalue()
 
 
@@ -112,7 +114,8 @@ class FakeGitHubHTTP:
             return {"artifacts": [{"name": "arbiter-x", "expired": False, "archive_download_url": f"{github.API}/zip/{m.group(1)}"}]}
         if path.startswith("/zip/"):
             self._wait("artifact")
-            return self.zip
+            with self.lock:
+                return _artifact(tuple(self.teams_sent) + ("",))
         if "/tarball/" in path:
             self._wait("tarball")
             return self.tar

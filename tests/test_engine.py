@@ -49,7 +49,7 @@ class FakeGitHub:
         monkeypatch.setattr(github, "runner_repo", lambda: "arbiter/runner" if runner else "")
         monkeypatch.setattr(github, "dispatch_check", lambda **kw: self.dispatched.append(kw))
         monkeypatch.setattr(github, "find_check", lambda run_id: {"id": 7, "status": "completed", "conclusion": "success"})
-        monkeypatch.setattr(github, "check_artifact", lambda gh_id: self.artifact())
+        monkeypatch.setattr(github, "check_artifact", lambda gh_id: self.artifact([t["id"] for d in self.dispatched for t in d.get("teams", [])]))
 
     def commits(self, owner, repo, *, until="", since="", sha="", max_commits=300):
         if repo in self.broken:
@@ -63,17 +63,18 @@ class FakeGitHub:
         return tarball(CODE)
 
     @staticmethod
-    def artifact():
+    def artifact(teams=()):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as z:
-            z.writestr("results.json", json.dumps({"cloned": True, "stacks": [{"stack": "node", "dir": "."}], "steps": [
+          for pre in [f"{t}/" for t in teams] + [""]:                       # each team's own folder, as the workflow writes them
+            z.writestr(pre + "results.json", json.dumps({"cloned": True, "stacks": [{"stack": "node", "dir": "."}], "steps": [
                 {"stack": "node:.", "name": "install", "rc": 0, "seconds": 20, "tail": ""},
                 {"stack": "node:.", "name": "build", "rc": 0, "seconds": 9, "tail": ""},
                 {"stack": "node:.", "name": "test", "rc": 1, "seconds": 4, "tail": "2 failing"}]}))
-            z.writestr("browser.json", json.dumps({"url": "https://farm.app", "ok": True, "console_errors": ["TypeError x"],
-                                                   "views": [{"name": "desktop", "status": 200}], "text": "Leaf doctor"}))
-            z.writestr("desktop.png", PNG)
-            z.writestr("mobile.png", PNG)
+            z.writestr(pre + "browser.json", json.dumps({"url": "https://farm.app", "ok": True, "console_errors": ["TypeError x"],
+                                                         "views": [{"name": "desktop", "status": 200}], "text": "Leaf doctor"}))
+            z.writestr(pre + "desktop.png", PNG)
+            z.writestr(pre + "mobile.png", PNG)
         return buf.getvalue()
 
 
@@ -525,5 +526,27 @@ def test_the_ai_circuit_breaker_stops_waiting_on_a_failing_model_then_tries_it_a
         up["deepseek/deepseek-v4.1-flash"] = True
         assert ask()["model"] == "deepseek/deepseek-v4.1-flash"              # the one probe call goes through and closes it
         assert ask()["model"] == "deepseek/deepseek-v4.1-flash" and calls.count("deepseek/deepseek-v4.1-flash") == 7
+    finally:
+        d.close()
+
+
+def test_one_teams_bad_request_never_trips_the_breaker_for_everyone(app, monkeypatch):
+    """2 Dec (security review): only the provider being down counts. A request refused for its own content (HTTP 400, e.g.
+    one team's huge prompt) must never switch a model off for every other team."""
+    calls = []
+
+    def transport(model, messages, max_tokens, json_mode):
+        calls.append(model)
+        raise ai.AIUnavailable(f"{model}: HTTP 400 prompt is too long")
+    monkeypatch.setattr(ai, "TRANSPORT", transport)
+    c, token, org, slug = live_event(app)
+    d = DB()
+    try:
+        event = d.one("SELECT * FROM events WHERE slug = ?", (slug,))
+        for _ in range(8):
+            with pytest.raises(ai.AIUnavailable):
+                ai.call(d, event=event, team_id="", step="review", role="review", system="s", user="u")
+        assert len(calls) == 16                                             # every call still reached the models
+        assert all(ai.breaker_allows(m) for m in set(calls))
     finally:
         d.close()

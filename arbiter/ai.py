@@ -81,6 +81,17 @@ def breaker_record(model: str, ok: bool) -> None:
                 b["until"] = _clock() + BREAKER_COOL_S
 
 
+def provider_down(error: str) -> bool:
+    """Does this failure say the PROVIDER is unwell (so the breaker may count it)? Dropped connections, timeouts, 5xx,
+    429 and account-wide 401/402 do. A request refused because of its own content (400, 404, 413, 422) does not: one
+    team's unusual prompt must never switch the AI off for everyone."""
+    e = error.lower()
+    if any(k in e for k in ("connection lost", "no full answer within", "timeout", "timed out", "overloaded")):
+        return True
+    m = re.search(r"http (\d{3})", e)
+    return bool(m) and (m.group(1).startswith("5") or m.group(1) in ("429", "401", "402"))
+
+
 def breaker_reset() -> None:
     with _breaker_lock:
         _breakers.clear()
@@ -201,7 +212,7 @@ def call(db: DB, *, event: dict, team_id: str, step: str, role: str, system: str
             except (AIUnavailable, OSError, TimeoutError) as exc:   # anything that stops the answer: the call is marked failed
                 db.update("agent_runs", {"id": run["id"]}, {"status": "failed", "error": str(exc)[:300], "finished_at": now()})
                 errors.append(str(exc))
-                if not demo_mode:
+                if not demo_mode and provider_down(str(exc)):
                     breaker_record(model, ok=False)
                 break                                            # try the next model
             if not demo_mode:
