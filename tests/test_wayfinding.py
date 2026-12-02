@@ -190,3 +190,7 @@ def test_teams_sharing_a_github_machine_are_walled_off_from_each_other():
     assert '"sudo", "-n", "-u", user' in check and '"env", "-i"' in check          # its own user, an empty environment
     assert "{**os.environ" not in check and "TEAMS_JSON" not in check              # no team list, no private links
     assert '"chmod", "700", home' in check and '"pkill", "-KILL", "-u"' in check     # a private folder; nothing left running
+    assert 'sudo("chmod", "700", os.path.expanduser("~"))' in check                  # GitHub's event.json holds the links
+    assert "TMPDIR=" in check and "umask 077" in check                               # no shared temp files
+    assert '"-type", "f"' in check and "json.loads(data)" in check and '"cp", "-a", f"/srv/arb/{i}/out' not in check
+

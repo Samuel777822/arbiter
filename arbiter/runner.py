@@ -141,6 +141,12 @@ elif mode == "check":                              # every team's install, build
     # the runner only after every team has finished and every team user's leftover process is stopped.
     def sudo(*args):
         subprocess.run(["sudo", "-n", *args], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # the runner's home holds GitHub's own copy of this run's inputs (event.json, with every team's private link), the
+    # workspace and the temp folders: no team user may enter it at all
+    sudo("chmod", "700", os.path.expanduser("~"))
+    for d in (os.environ.get("RUNNER_TEMP", ""), os.path.dirname(os.environ.get("GITHUB_EVENT_PATH", ""))):
+        if d:
+            sudo("chmod", "700", d)
     sudo("mkdir", "-p", "/srv/arb"); sudo("chmod", "755", "/srv/arb")
     sudo("install", "-m", "644", "check.py", "/srv/arb/check.py")
     plain_path = ":".join(p for p in os.environ.get("PATH", "/usr/bin:/bin").split(":") if p)
@@ -149,21 +155,32 @@ elif mode == "check":                              # every team's install, build
         team, out = dirs(t)
         user, home = f"arb{i}", f"/srv/arb/{i}"
         sudo("useradd", "--create-home", "--home-dir", f"/home/arb{i}", "--shell", "/bin/bash", user)
-        sudo("mkdir", "-p", f"{home}/team", f"{home}/out")
+        sudo("mkdir", "-p", f"{home}/team", f"{home}/out", f"{home}/tmp")
         if team.exists():
             sudo("cp", "-a", f"{team}/.", f"{home}/team/")
         sudo("chown", "-R", f"{user}:{user}", home); sudo("chmod", "700", home)
-        clean = ["env", "-i", f"PATH={plain_path}", f"HOME=/home/{user}", "CI=true", "LANG=C.UTF-8",
-                 f"CHECK_ROOT={home}/team", f"CHECK_OUT={home}/out", sys.executable, "/srv/arb/check.py"]
+        clean = ["env", "-i", f"PATH={plain_path}", f"HOME=/home/{user}", "CI=true", "LANG=C.UTF-8", f"TMPDIR={home}/tmp",
+                 f"CHECK_ROOT={home}/team", f"CHECK_OUT={home}/out", f"PYBIN={sys.executable}",
+                 "sh", "-c", 'umask 077; exec "$PYBIN" /srv/arb/check.py']          # a fixed command: no team data in it
         procs.append(subprocess.Popen(["sudo", "-n", "-u", user, "-H", *clean]))
     for proc in procs:
         proc.wait()
     for i, t in enumerate(safe):                     # stop anything a team left running, then collect its results
         sudo("pkill", "-KILL", "-u", f"arb{i}")
+    for i, t in enumerate(safe):
         team, out = dirs(t)
         out.mkdir(parents=True, exist_ok=True)
-        sudo("cp", "-a", f"/srv/arb/{i}/out/.", f"{out}/")
-    sudo("chown", "-R", f"{os.getuid()}:{os.getgid()}", "out")
+        src = f"/srv/arb/{i}/out/results.json"
+        # only results.json, only a real file (never a link a team planted), only if small and valid JSON
+        found = subprocess.run(["sudo", "-n", "find", src, "-maxdepth", "0", "-type", "f", "-size", "-2048k"],
+                               capture_output=True, text=True).stdout.strip()
+        if found == src:
+            data = subprocess.run(["sudo", "-n", "cat", src], capture_output=True).stdout
+            try:
+                json.loads(data)
+                (out / "results.json").write_bytes(data)
+            except ValueError:
+                pass
 elif mode == "wait":                               # the browsers: done, or out of time
     end = time.time() + 160
     while time.time() < end and any(t.get("live") and not (dirs(t)[1] / "browser.json").exists() for t in safe):
