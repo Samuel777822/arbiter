@@ -16,8 +16,11 @@ def human_moved(db: DB, event: dict) -> bool:
 
 
 def order(db: DB, event: dict) -> list[dict]:
-    """Every active team, best first: the human order if anyone moved a team, else Arbiter's. Teams Arbiter has not ranked yet
-    (reports still being written) follow, by their first-report score."""
+    """Every active team, best first.
+    4 Dec (boss): once judging has scores, THE JUDGES' SCORES ARE THE RANKING: as soon as one judge has scored every team (and
+    always after the results), the order is computed from the scores every time it is shown: highest judge average first, equal
+    scores -> the team Arbiter scored higher first, teams no judge scored last. Nothing stored (an old arrow move) can beat it.
+    Before that: the human order if anyone moved a team, else Arbiter's; teams Arbiter has not ranked yet follow."""
     rows = {r["team_id"]: r for r in db.all("SELECT * FROM ranking WHERE event_id = ?", (event["id"],))}
     moved = any(r["human_rank"] for r in rows.values())
     teams = db.all("SELECT * FROM teams WHERE event_id = ? AND status = 'active'", (event["id"],))
@@ -30,9 +33,54 @@ def order(db: DB, event: dict) -> list[dict]:
                     "key": ((g["human_rank"] if moved and g["human_rank"] else g["ai_rank"]) if g else 10**6,
                             -((rep or {}).get("score") or -1), (t["project_name"] or t["name"]).lower())})
     out.sort(key=lambda r: r["key"])
+    if event.get("status") in ("judging", "results", "closed"):
+        averages, finished, _ = score_state(db, event, {t["id"] for t in teams})
+        if averages and (finished or event.get("status") != "judging"):
+            out = judged_order(out, averages)
     for i, r in enumerate(out, start=1):
         r["rank"] = i
     return out
+
+
+def score_state(db: DB, event: dict, team_ids: set | None = None) -> tuple[dict[str, float], int, int]:
+    """(judges' average per team out of 100, judges who scored every active team, all judges). Each judge's total is weighted
+    by the organizer's criteria and rounded as the judge sees it; the average across judges is exact. Two queries."""
+    if team_ids is None:
+        team_ids = {r["id"] for r in db.all("SELECT id FROM teams WHERE event_id = ? AND status = 'active'", (event["id"],))}
+    per: dict[tuple, list] = {}
+    for r in db.all("SELECT s.judge_email, s.team_id, s.score, c.weight FROM judge_scores s JOIN criteria c ON c.id = s.criterion_id "
+                    "WHERE s.event_id = ?", (event["id"],)):
+        got = per.setdefault((r["judge_email"], r["team_id"]), [0.0, 0.0])
+        got[0] += r["weight"] * r["score"]
+        got[1] += r["weight"]
+    totals: dict[str, list] = {}
+    covered: dict[str, set] = {}
+    for (email, tid), (num, w) in per.items():
+        if w and tid in team_ids:
+            totals.setdefault(tid, []).append(round(10 * num / w))
+            covered.setdefault(email, set()).add(tid)
+    judges = [r["email"] for r in db.all("SELECT email FROM event_judges WHERE event_id = ?", (event["id"],))]
+    finished = sum(1 for j in judges if team_ids and team_ids <= covered.get(j, set()))
+    return {tid: sum(v) / len(v) for tid, v in totals.items()}, finished, len(judges)
+
+
+def publish_rows(db: DB, event: dict, email: str = "") -> tuple[list[dict], int, int]:
+    """The final check before publishing (4 Dec, boss): the ranking exactly as it will be published, each team with the judges'
+    average, this judge's own total and Arbiter's score. Returns (rows, judges who scored every team, all judges)."""
+    from . import reports
+    rows = order(db, event)
+    averages, finished, n = score_state(db, event, {r["team"]["id"] for r in rows})
+    mine = reports.judge_totals(db, event, email) if email else {}
+    return ([{**r, "avg": averages.get(r["team"]["id"]), "mine": mine.get(r["team"]["id"]),
+              "ai": (r["report"] or {}).get("score")} for r in rows], finished, n)
+
+
+def by_scores(db: DB, event: dict) -> bool:
+    """True when the ranking is the judges' scores (see order): arrows can't change it."""
+    if event.get("status") not in ("judging", "results", "closed"):
+        return False
+    averages, finished, _ = score_state(db, event)
+    return bool(averages) and (bool(finished) or event.get("status") != "judging")
 
 
 def tiers(db: DB, event: dict) -> dict:
@@ -80,13 +128,33 @@ def reset(db: DB, event: dict, by_email: str, role: str) -> None:
     db.audit("rank_reset", by_email, org_id=event["org_id"], event_id=event["id"], role=role)
 
 
-def order_by_judges(db: DB, event: dict, averages: dict[str, int], by_email: str, role: str) -> None:
-    """The human order becomes the judges' average scores (teams no judge scored keep their place after them, in the current order)."""
+def _ai_key(r: dict) -> tuple:
+    """Arbiter's own view of a team, used only to break a tie between equal judge scores: higher Arbiter score first, then
+    Arbiter's place, then the name (so the order is always the same)."""
+    rep_score = (r.get("report") or {}).get("score")
+    g = r.get("g") or {}
+    ai_score = rep_score if rep_score is not None else (g.get("ai_score") or g.get("base_score") or -1)
+    return (-ai_score, g.get("ai_rank") or 10**6, ((r["team"].get("project_name") or r["team"]["name"]) or "").lower())
+
+
+def judged_order(rows: list[dict], averages: dict[str, float]) -> list[dict]:
+    """4 Dec (boss): the final ranking is the judges' scores, highest first. Equal judge scores → the team Arbiter scored
+    higher goes first. Teams no judge scored come after every scored team, by Arbiter's score."""
+    scored = sorted([r for r in rows if r["team"]["id"] in averages], key=lambda r: (-averages[r["team"]["id"]], *_ai_key(r)))
+    rest = sorted([r for r in rows if r["team"]["id"] not in averages], key=_ai_key)
+    return scored + rest
+
+
+def judge_averages(db: DB, event: dict) -> dict[str, float]:
+    """{team_id: the judges' average score out of 100}, exact (not rounded), so 82.4 beats 82.0 instead of tying."""
+    return score_state(db, event)[0]
+
+
+def order_by_judges(db: DB, event: dict, averages: dict[str, float], by_email: str, role: str) -> None:
+    """The human order becomes the judges' scores (see judged_order: ties go to Arbiter's higher score; unscored teams last)."""
     rows = order(db, event)
-    scored = sorted([r for r in rows if r["team"]["id"] in averages], key=lambda r: (-averages[r["team"]["id"]], r["rank"]))
-    rest = [r for r in rows if r["team"]["id"] not in averages]
     have = {r["team_id"] for r in db.all("SELECT team_id FROM ranking WHERE event_id = ?", (event["id"],))}
-    for pos, r in enumerate(scored + rest, start=1):
+    for pos, r in enumerate(judged_order(rows, averages), start=1):
         tid = r["team"]["id"]
         if tid not in have:
             db.insert("ranking", {"event_id": event["id"], "team_id": tid, "ai_rank": 0, "ai_score": 0, "base_score": 0, "reason": "",
@@ -99,19 +167,17 @@ def order_by_judges(db: DB, event: dict, averages: dict[str, int], by_email: str
 
 
 def follow_judges(db: DB, event: dict, by_email: str, role: str) -> bool:
-    """4 Dec (boss): the judges' scores are final. Once a judge has scored every team, the shared order becomes the judges'
-    average scores (ties keep their current order). Nothing is written when the order already matches, so saving the same
-    scores again adds nothing to the history. Returns True when the order changed."""
-    from .views.org_event import judges_view
-    averages = {tid: v["average"] for tid, v in judges_view(db, event).items()}
+    """4 Dec (boss): the judges' scores are final. The shared order becomes the judges' average scores, highest first; equal
+    scores go to the team Arbiter scored higher. Runs when a judge has scored every team and again at publishing, so the
+    published ranking is always the scores. Nothing is written when the order already matches. Returns True if it changed."""
+    averages = judge_averages(db, event)
     if not averages:
         return False
     rows = order(db, event)
-    want = [r["team"]["id"] for r in sorted([r for r in rows if r["team"]["id"] in averages],
-                                            key=lambda r: (-averages[r["team"]["id"]], r["rank"]))]
-    want += [r["team"]["id"] for r in rows if r["team"]["id"] not in averages]
-    if want == [r["team"]["id"] for r in rows] and human_moved(db, event):
-        return False
+    want = [r["team"]["id"] for r in judged_order(rows, averages)]
+    stored = sorted(rows, key=lambda r: (((r["g"] or {}).get("human_rank") or 10**6), r["rank"]))
+    if want == [r["team"]["id"] for r in stored] and human_moved(db, event):
+        return False                                          # the saved order already is the scores: nothing to write
     order_by_judges(db, event, averages, by_email, role)
     return True
 
@@ -122,13 +188,9 @@ def scored_by(db: DB, event: dict, email: str) -> set[str]:
 
 
 def judges_done(db: DB, event: dict) -> tuple[int, int]:
-    """(judges who have scored every active team, all judges of the hackathon). Two queries, not one per judge."""
-    teams = {r["id"] for r in db.all("SELECT id FROM teams WHERE event_id = ? AND status = 'active'", (event["id"],))}
-    judges = [r["email"] for r in db.all("SELECT email FROM event_judges WHERE event_id = ?", (event["id"],))]
-    got: dict[str, set] = {}
-    for r in db.all("SELECT DISTINCT judge_email, team_id FROM judge_scores WHERE event_id = ?", (event["id"],)):
-        got.setdefault(r["judge_email"], set()).add(r["team_id"])
-    return sum(1 for j in judges if teams and teams <= got.get(j, set())), len(judges)
+    """(judges who have scored every active team, all judges of the hackathon)."""
+    _, finished, n = score_state(db, event)
+    return finished, n
 
 
 def moves(db: DB, event: dict, limit: int = 30) -> list[dict]:

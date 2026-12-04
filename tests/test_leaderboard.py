@@ -31,6 +31,7 @@ def test_no_ranking_until_the_results_are_published_then_the_podium(app, monkeyp
     farm = one("SELECT * FROM teams WHERE project_name = 'FarmAssist'")
     prize = one("SELECT * FROM prizes WHERE event_id = ?", (farm["event_id"],))
     c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish", f"award_{farm['id']}": prize["id"]})
+    c.post(f"/org/{org['slug']}/e/{slug}/publish", data={"csrf": token})                 # the final check: publish anyway
     visitor = app.test_client().get(f"/e/{slug}/leaderboard").get_data(as_text=True)      # public after the results
     assert 'class="podium"' in visitor and "Prize winners" in visitor and "First place" in visitor and "FarmAssist" in visitor
     assert visitor.count('class="lb-rank"') == 1                                          # winners only: the others stay private
@@ -64,8 +65,10 @@ def test_publishing_emails_every_participant_once(app, monkeypatch):
     assert "Balanced" in page and "Order by the balanced scores" in page
     assert c.post(f"/org/{org['slug']}/e/{slug}/move", data={"csrf": token, "do": "by_balanced"}).status_code == 302
     c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish"})
+    c.post(f"/org/{org['slug']}/e/{slug}/publish", data={"csrf": token})                 # the final check: publish anyway
     mails = DB().all("SELECT * FROM outbox WHERE kind = 'results'")
     assert mails and all("have been announced" in m["body"] and "/team/results" in m["body"] for m in mails)
     assert len({m["to_email"] for m in mails}) == len(mails)
     c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish"})      # again: no second email
+    c.post(f"/org/{org['slug']}/e/{slug}/publish", data={"csrf": token})                 # the final check: publish anyway
     assert len(DB().all("SELECT * FROM outbox WHERE kind = 'results'")) == len(mails)

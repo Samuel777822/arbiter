@@ -22,6 +22,7 @@ def test_the_gallery_opens_only_with_the_results_and_shows_only_what_teams_chose
     d.commit()
     d.close()
     c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish", f"award_{carbon['id']}": winners["id"]})
+    c.post(f"/org/{org['slug']}/e/{slug}/publish", data={"csrf": token})                 # the final check: publish anyway
     page = visitor.get(f"/g/{slug}").get_data(as_text=True)
     assert "CampusCarbon" in page and "FarmAssist" in page and "MediQueue" not in page
     assert page.index("CampusCarbon") < page.index("FarmAssist") and "Winners" in page            # award winners first
@@ -38,6 +39,7 @@ def test_a_project_page_is_shareable_and_private_things_stay_private(app, monkey
     d.commit()
     d.close()
     c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish", f"award_{carbon['id']}": winners["id"]})
+    c.post(f"/org/{org['slug']}/e/{slug}/publish", data={"csrf": token})                 # the final check: publish anyway
     page = app.test_client().get(f"/p/{slug}/{carbon['slug']}").get_data(as_text=True).split("<main>")[1].split("</main>")[0]   # the page itself, not the site footer
     assert "CampusCarbon" in page and "Built at" in page and "Winners" in page and "Open the app" in page
     for private in ("@college.edu", "Arbiter's score", "judge", "Ask them", "flags", "Not passed"):

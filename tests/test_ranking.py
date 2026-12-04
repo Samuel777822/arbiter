@@ -131,6 +131,7 @@ def test_judges_and_organizers_override_the_order_and_it_is_recorded(app, monkey
     assert [r["team"]["project_name"] for r in ranking.order(d, e)][0] == "P000"
     d.close()
     c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish"})
+    c.post(f"/org/{org['slug']}/e/{slug}/publish", data={"csrf": token})                 # the final check: publish anyway
     assert c.post(f"/org/{org['slug']}/e/{slug}/move", data={"csrf": token, "team_id": last["id"], "to": "1"}).status_code == 403
 
 
@@ -215,5 +216,6 @@ def test_drag_and_drop_moves_save_as_json_for_judges_and_organizers(app, monkeyp
     assert r.get_json()["reset"] and [o["id"] for o in r.get_json()["order"]] == start
 
     c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish"})
+    c.post(f"/org/{org['slug']}/e/{slug}/publish", data={"csrf": token})                 # the final check: publish anyway
     r = judge.post(f"/judge/{slug}/move", data={"team_id": start[0], "to": "2"}, headers={"X-CSRF-Token": jtoken})
     assert r.status_code == 403 and r.get_json()["ok"] is False             # results are out: the order is locked

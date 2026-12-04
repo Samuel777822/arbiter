@@ -206,7 +206,8 @@ def register(app):
         for a in g.db.all("SELECT * FROM awards WHERE event_id = ?", (event["id"],)):
             awards.setdefault(a["team_id"], []).append(a)
         return render_template("org/results.html", org=org, event=event, rows=rows, prizes=prizes, awards=awards, tab="results",
-                               moved=ranking.human_moved(g.db, event), moves=ranking.moves(g.db, event))
+                               moved=ranking.human_moved(g.db, event), moves=ranking.moves(g.db, event),
+                               by_scores=ranking.by_scores(g.db, event))
 
     @app.post("/org/<slug>/e/<event_slug>/move")
     @login_required
@@ -231,15 +232,34 @@ def register(app):
                     if team_id in teams and prize_id in prizes:
                         g.db.insert("awards", {"event_id": event["id"], "team_id": team_id, "prize_id": prize_id,
                                                "label": prizes[prize_id]["name"], "created_at": now()})
-        if request.form.get("do") == "publish":
-            made, sent = student.publish(g.db, event, org, g.user["email"], "organizer")
-            flash("Results are published. The leaderboard is live and every project has its permanent page, with its awards."
-                  + (f" Every participant ({sent}) has been emailed the results." if sent else "")
-                  + " Last step: publish the certificates.")
-            return redirect(f"/org/{slug}/e/{event_slug}/certificates#publish-certs")
-        else:
-            flash("Saved.")
+        if request.form.get("do") == "publish":                # 4 Dec (boss): prizes saved, then the final check (nothing published yet)
+            return redirect(f"/org/{slug}/e/{event_slug}/publish")
+        flash("Saved.")
         return redirect(f"/org/{slug}/e/{event_slug}/results")
+
+    @app.get("/org/<slug>/e/<event_slug>/publish")
+    @login_required
+    def org_publish_check(slug, event_slug):
+        """The final check: the warning, the ranking exactly as it will be published, "Publish anyway" or go back to the scores."""
+        org, event = mine(slug, event_slug)
+        if event["status"] != "judging":
+            return redirect(f"/org/{slug}/e/{event_slug}/results")
+        rows, finished, n = ranking.publish_rows(g.db, event)
+        return render_template("judge/publish.html", event=event, org=org, rows=rows, judges_finished=finished, judges_n=n, left=0,
+                               action=f"/org/{slug}/e/{event_slug}/publish", tab="results")
+
+    @app.post("/org/<slug>/e/<event_slug>/publish")
+    @login_required
+    def org_publish(slug, event_slug):
+        org, event = mine(slug, event_slug)
+        if event["status"] != "judging":
+            flash("The results are already published." if event["status"] in student.AFTER else "Results can be published once judging has started.")
+            return redirect(f"/org/{slug}/e/{event_slug}/results")
+        made, sent = student.publish(g.db, event, org, g.user["email"], "organizer")
+        flash("Results are published. The leaderboard is live and every project has its permanent page, with its awards."
+              + (f" Every participant ({sent}) has been emailed the results." if sent else "")
+              + " Last step: publish the certificates.")
+        return redirect(f"/org/{slug}/e/{event_slug}/certificates#publish-certs")
 
     # ---------------------------------------------------------------- certificates and feedback for teams (28 Nov)
     TEMPLATE_TYPES = {"image/png", "image/jpeg", "image/webp"}

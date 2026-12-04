@@ -13,7 +13,8 @@
     <div class="lbl rv"><b>§ 01</b> &nbsp;Results · {{ event.name }}</div>
     <h1 class="rv" style="--d:1">{{ rows | length }} team{{ 's' if rows | length != 1 }} ranked.<br><span class="serif">You and your judges decide.</span></h1>
     <p class="sub rv" style="--d:2">Teams in {{ 'your order (judges or organizers moved teams)' if moved else "Arbiter's recommended order" }}.
-      Move any team with its ▲ ▼ arrows, tick each prize, then publish. Every project gets its permanent page, with its awards.
+      Tick each prize, then publish. <b>Publishing ranks every team by the judges' scores</b> (highest first; equal scores go to the
+      team Arbiter scored higher). Every project gets its permanent page, with its awards.
       You see exactly what your judges see, plus <b>Judges' scores</b>.</p>
   </div>
   <div class="upnext rv" style="--d:3">
@@ -29,8 +30,15 @@
 <div class="panel empty"><h3>Not yet</h3><p>Results open once judging has started.</p></div>
 {% else %}
 <div class="sechead" id="ranking"><div><div class="lbl"><b>§ 02</b> &nbsp;The order</div>
-  <h2>Arbiter's recommendation, <span class="serif">decided by people.</span></h2></div></div>
-{% if judging %}
+  {% if by_scores %}<h2>Ranked by <span class="serif">the judges' scores.</span></h2>
+  {% else %}<h2>Arbiter's recommendation, <span class="serif">decided by people.</span></h2>{% endif %}</div></div>
+{% if by_scores and judging %}
+<div class="coach" role="note">
+  <span class="coach-ic" aria-hidden="true"><b>★</b></span>
+  <p><b>Ranked by the judges' scores.</b> The highest score is #1. When two teams have the same score, the one Arbiter scored higher
+    goes first. This is the order that gets published.</p>
+</div>
+{% elif judging %}
 <div class="coach" id="coach" role="note">
   <span class="coach-ic" aria-hidden="true"><b>▲</b><b>▼</b></span>
   <p id="coach-txt"><b>This order is yours to change.</b> Use the <b class="coach-arr">▲ ▼</b> arrows beside each team's number to move it. Changes the shared order that every judge and organizer
@@ -48,7 +56,7 @@
     {% set r = {'g': t.g, 'rank': loop.index} %}
     <li class="spot rk-row{{ ' feat' if feat }}" id="team-{{ t.slug }}" data-id="{{ t.id }}" data-slug="{{ t.slug }}" data-name="{{ t.project_name or t.name }}"
         data-ai="{{ (t.g.ai_rank if t.g else 0) or 0 }}">
-      {% if judging %}<span class="rk-arrows"><button class="rk-up" type="button" aria-label="Move {{ t.project_name or t.name }} up" title="Move up one place">▲</button><button class="rk-down" type="button" aria-label="Move {{ t.project_name or t.name }} down" title="Move down one place">▼</button></span>
+      {% if judging and not by_scores %}<span class="rk-arrows"><button class="rk-up" type="button" aria-label="Move {{ t.project_name or t.name }} up" title="Move up one place">▲</button><button class="rk-down" type="button" aria-label="Move {{ t.project_name or t.name }} down" title="Move down one place">▼</button></span>
       {% else %}<span></span>{% endif %}
       <span class="rk-num">{{ '%02d' % loop.index if feat else loop.index }}</span>
       <div class="rs-main">
@@ -101,7 +109,7 @@
       public with its awards and emails every participant at once.</p></div>
   <div class="rs-actions">
     <button class="btn quiet" name="do" value="save" type="submit">Save prizes</button>
-    {% if judging %}<button class="btn" name="do" value="publish" type="submit" onclick="return confirm('Publish the results? Every project page goes public with its awards, and every participant is emailed at once.')">Publish results</button>
+    {% if judging %}<button class="btn" name="do" value="publish" type="submit" >Publish results</button>
     {% else %}<span class="chip ok"><i></i>Published</span>{% endif %}
   </div>
 </div>

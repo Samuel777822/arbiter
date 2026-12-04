@@ -7,6 +7,9 @@
 {% block find_label %}Find a team…{% endblock %}
 {% set judge_mode = not (g.as_judge is defined and not g.as_judge) %}
 {% set locked = event.status in ('results', 'closed') %}
+{# 4 Dec (boss): once this judge has scored every team, the order IS the judges' scores (ties: Arbiter's higher score); no arrows #}
+{% set by_scores = ranked_by_scores %}
+{% set fixed = locked or by_scores %}
 {% set ns = namespace(next=none, pick='') %}{% if not locked %}{% for r in room.all %}{% if ns.next is none and r.team.id not in scored %}{% set ns.next = r %}{% endif %}{% endfor %}{% endif %}
 {% if room.all %}{% set ns.pick = room.all[0].team.project_name or room.all[0].team.name %}{% endif %}
 
@@ -88,12 +91,18 @@
 <div class="sechead" id="ranking">
   <div><div class="lbl"><b>§ 02</b> &nbsp;The ranking</div>
   {% if locked %}<h2>The final ranking, <span class="serif">published.</span></h2>
-  {% elif judge_mode and room.total and (scored | length) >= room.total %}<h2>Ranked by <span class="serif">the judges' scores.</span></h2>
+  {% elif by_scores %}<h2>Ranked by <span class="serif">the judges' scores.</span></h2>
   {% else %}<h2>Arbiter's recommendation, <span class="serif">reordered by people.</span></h2>{% endif %}</div>
   <span class="rk-keys"><span class="kbd">j</span><span class="kbd">k</span> move · <span class="kbd">↵</span> open</span>
 </div>
 
-{% if not locked %}
+{% if by_scores and not locked %}
+<div class="coach" role="note">
+  <span class="coach-ic" aria-hidden="true"><b>★</b></span>
+  <p><b>Ranked by the judges' scores.</b> The highest score is #1. When two teams have the same score, the one Arbiter scored higher
+    goes first. Change a score to change the order; this is the order that gets published.</p>
+</div>
+{% elif not locked %}
 <div class="coach" id="coach" role="note">
   <span class="coach-ic" aria-hidden="true"><b>▲</b><b>▼</b></span>
   <p id="coach-txt"><b>This order is yours to change.</b> Use the <b class="coach-arr">▲ ▼</b> arrows beside each team's number to move it up or down. Changes the shared order that every judge and organizer sees;
@@ -104,13 +113,13 @@
 
 <div class="room-grid">
   <div>
-  <div class="rk-head" aria-hidden="true"><span>{{ 'Move' if not locked else '' }}</span><span>Place</span><span>Team · <i class="delta">Arbiter #N</i> = the place Arbiter suggested</span><span>Arbiter's score</span><span>{{ 'You' if judge_mode else '' }}</span></div>
-  <ol class="rk-list{{ ' can-move' if not locked }}" id="rk-list" data-move-url="/judge/{{ event.slug }}/move" data-csrf="{{ csrf }}"
-      data-team-url="/judge/{{ event.slug }}/t/" aria-label="The ranking, best first.{{ ' Use the up and down arrows on a team to change its place.' if not locked }}">
+  <div class="rk-head" aria-hidden="true"><span>{{ 'Move' if not fixed else '' }}</span><span>Place</span><span>Team · <i class="delta">Arbiter #N</i> = the place Arbiter suggested</span><span>Arbiter's score</span><span>{{ 'You' if judge_mode else '' }}</span></div>
+  <ol class="rk-list{{ ' can-move' if not fixed }}" id="rk-list" data-move-url="/judge/{{ event.slug }}/move" data-csrf="{{ csrf }}"
+      data-team-url="/judge/{{ event.slug }}/t/" aria-label="The ranking, best first.{{ ' Use the up and down arrows on a team to change its place.' if not fixed }}">
   {% for r in room.all %}{% set t = r.team %}{% set done = t.id in scored %}{% set feat = loop.index <= 3 %}
     <li class="spot rk-row{{ ' feat' if feat }}" id="team-{{ t.slug }}" data-id="{{ t.id }}" data-slug="{{ t.slug }}" data-name="{{ t.project_name or t.name }}"
         data-ai="{{ (r.g.ai_rank if r.g else 0) or 0 }}" data-score="{{ r.score if r.score is not none else '' }}">
-      {% if not locked %}<span class="rk-arrows"><button class="rk-up" type="button" aria-label="Move {{ t.project_name or t.name }} up" title="Move up one place">▲</button><button class="rk-down" type="button" aria-label="Move {{ t.project_name or t.name }} down" title="Move down one place">▼</button></span>
+      {% if not fixed %}<span class="rk-arrows"><button class="rk-up" type="button" aria-label="Move {{ t.project_name or t.name }} up" title="Move up one place">▲</button><button class="rk-down" type="button" aria-label="Move {{ t.project_name or t.name }} down" title="Move down one place">▼</button></span>
       {% else %}<span></span>{% endif %}
       <span class="rk-num">{{ '%02d' % r.rank if feat else r.rank }}</span>
       <a class="rk-tm" href="/judge/{{ event.slug }}/t/{{ t.slug }}">
@@ -120,7 +129,7 @@
           {%- if r.unchecked %}<span class="chip warn"><i></i>Arbiter couldn't check it: look yourself</span>{% endif %}
           {%- if r.rule_break %}<span class="chip bad"><i></i>Built before the event?</span>{% endif %}
           {%- for w in r.flag_labels[:2] %}<span class="chip bad"><i></i>{{ w }}</span>{% endfor %}{% if r.flag_labels | length > 2 %}<span class="chip bad">+{{ r.flag_labels | length - 2 }} more</span>{% endif %}</span>
-        {% if r.g and r.g.moved_by %}<span class="rk-by">Moved by {{ r.g.moved_by.split('@')[0] }}</span>{% endif %}
+        {% if r.g and r.g.moved_by and not by_scores %}<span class="rk-by">Moved by {{ r.g.moved_by.split('@')[0] }}</span>{% endif %}
       </a>
       {{ arc(r.score) }}
       {% if judge_mode %}<span class="rk-st{{ ' done' if done }}"{% if done and t.id in mine %} title="Your score: {{ mine[t.id] }} out of 100"{% endif %}><i></i>{% if done and t.id in mine %}✓ <b>{{ mine[t.id] }}</b>{% else %}{{ '✓ Scored' if done else 'To score' }}{% endif %}</span>{% else %}<span></span>{% endif %}
@@ -137,10 +146,11 @@
       <p class="chg-say">{% if ns2.n %}How judges and organizers have changed Arbiter's suggested order: left is Arbiter's place, right is the place now.{% else %}When anyone moves a team, this shows Arbiter's place (left) and the new place (right). Nobody has moved one yet.{% endif %}</p>
       {{ slope(room.all) }}
       {{ timeline(moves) }}
-      {% if not locked %}
+      {% if not fixed %}
       <form method="post" action="/judge/{{ event.slug }}/move" id="reset-form"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="reset">
         <button class="btn sm quiet reset" type="submit"{{ ' disabled' if not room.moved }}>↺ &nbsp;Back to Arbiter's order</button></form>
       <p class="chg-more">Undo a drop from the message that appears after it. Every move stays in the history.</p>
+      {% elif not locked %}<p class="chg-more">The order now follows the judges' scores; change a score to change it.</p>
       {% else %}<p class="chg-more">Results are out, so the order can no longer change.</p>{% endif %}
     </div>
 
@@ -189,8 +199,7 @@
     {% if locked %}<span class="chip ok"><i></i>Published</span> <a class="btn quiet" href="/e/{{ event.slug }}/leaderboard">See the leaderboard</a>
     {% elif left > 0 %}<button class="btn" type="button" disabled>Publish results</button>
     {% else %}
-    <form method="post" action="/judge/{{ event.slug }}/publish"><input type="hidden" name="csrf" value="{{ csrf }}">
-      <button class="btn" type="submit" onclick="return confirm('Publish the results? This ranking becomes final, the leaderboard goes live and every participant is emailed at once. It cannot be undone.')">Publish results</button></form>
+    <a class="btn" href="/judge/{{ event.slug }}/publish">Publish results</a>
     {% endif %}
   </div>
 </div>

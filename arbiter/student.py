@@ -145,6 +145,8 @@ def publish(db: DB, event: dict, org: dict, by_email: str, role: str) -> tuple[i
     Returns (0, participants emailed)."""
     if event["status"] in AFTER:
         return 0, 0
+    from . import ranking
+    ranking.follow_judges(db, event, by_email, role)          # the published ranking is the judges' scores (ties: Arbiter's higher score)
     db.update("events", {"id": event["id"]}, {"status": "results", "updated_at": now()})
     db.audit("results_published", by_email, org_id=org["id"], event_id=event["id"], role=role)
     event = db.one("SELECT * FROM events WHERE id = ?", (event["id"],))

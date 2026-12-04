@@ -22,6 +22,7 @@ def publish_with_certificates(c, token, org, slug, awards=None):
     """Results first, then the organizer's design, then Publish certificates (the last step)."""
     base = f"/org/{org['slug']}/e/{slug}"
     c.post(f"{base}/results", data={"csrf": token, "do": "publish", **(awards or {})})
+    c.post(f"{base}/publish", data={"csrf": token})                 # the final check: publish anyway
     c.post(f"{base}/certificates", data={"csrf": token, "do": "upload", "template": design()}, content_type="multipart/form-data")
     return c.post(f"{base}/certificates", data={"csrf": token, "do": "publish_certs"}, follow_redirects=True).get_data(as_text=True)
 
@@ -32,6 +33,7 @@ def test_publish_issues_official_certificates_tells_everyone_and_anyone_can_veri
     farm = one("SELECT * FROM teams WHERE project_name = 'FarmAssist'")
     prize = one("SELECT * FROM prizes WHERE event_id = ?", (farm["event_id"],))
     c.post(f"{base}/results", data={"csrf": token, "do": "publish", f"award_{farm['id']}": prize["id"]})
+    c.post(f"{base}/publish", data={"csrf": token})                 # the final check: publish anyway
     assert not all_("SELECT * FROM certificates WHERE event_id = ? AND kind = 'official'", (farm["event_id"],))   # not with the results
     page = c.get(f"{base}/certificates").get_data(as_text=True)
     assert "Upload your certificate design first" in page and 'value="publish_certs"' not in page

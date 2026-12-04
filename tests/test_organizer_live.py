@@ -46,6 +46,7 @@ def test_results_combine_judges_and_arbiter_then_publish_with_awards(app, monkey
     assert results.index("CampusCarbon") < results.index("FarmAssist")          # the judges' scores now set the order (90 vs 60)
     winners = one("SELECT * FROM prizes WHERE event_id = ?", (farm["event_id"],))
     c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish", f"award_{carbon['id']}": winners["id"]})
+    c.post(f"/org/{org['slug']}/e/{slug}/publish", data={"csrf": token})                 # the final check: publish anyway
     assert one("SELECT status FROM events WHERE slug = ?", (slug,))["status"] == "results"
     assert one("SELECT * FROM awards WHERE team_id = ?", (carbon["id"],))["label"] == "Winners"
     assert judge.post(f"/judge/{slug}/t/{farm['slug']}/score", data={"csrf": jtoken}).status_code == 403    # scores are final

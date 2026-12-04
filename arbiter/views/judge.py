@@ -39,10 +39,11 @@ def register(app):
     @login_required
     def judge_home(slug):
         event = room(slug)
-        judges_finished, judges_n = ranking.judges_done(g.db, event)
+        averages, judges_finished, judges_n = ranking.score_state(g.db, event)
+        ranked_by_scores = bool(averages) and (bool(judges_finished) or event["status"] != "judging")             and event["status"] in ("judging", "results", "closed")
         return render_template("judge/home.html", event=event, o=reports.overview(g.db, event), room=reports.room(g.db, event),
                                scored=my_scored(event), mine=reports.judge_totals(g.db, event, g.user["email"]), tab="home",
-                               moves=recent_moves(g.db, event), judges_n=judges_n, judges_finished=judges_finished,
+                               moves=recent_moves(g.db, event), judges_n=judges_n, judges_finished=judges_finished, ranked_by_scores=ranked_by_scores,
                                cert=student.settings(event).get("cert") or {}, certs_made=g.db.value(
                                    "SELECT COUNT(*) AS n FROM certificates WHERE event_id = ? AND kind = 'official'", (event["id"],), 0)
                                if event["status"] == "closed" else 0)
@@ -141,14 +142,34 @@ def register(app):
         flash("Your scores for this team are saved.")
         done = my_scored(event)
         teams = [r["team"] for r in ranking.order(g.db, event)]
+        if request.form.get("back") == "publish":               # came from the final check: back to it, the ranking rearranged
+            if teams and all(t["id"] in done for t in teams):
+                ranking.follow_judges(g.db, event, g.user["email"], "judge")
+            flash("The ranking is rearranged with your new score. Check it, then publish.")
+            return redirect(f"/judge/{slug}/publish")
         if teams and all(t["id"] in done for t in teams):     # 4 Dec (boss): every team scored → the judges' scores decide the order
             ranking.follow_judges(g.db, event, g.user["email"], "judge")
             flash("You've scored every team. The ranking now follows the judges' scores. Check it, then publish the results.")
             return redirect(f"/judge/{slug}#publish")
+        if ranking.judges_done(g.db, event)[0]:                 # another judge already finished: keep the order = the scores
+            ranking.follow_judges(g.db, event, g.user["email"], "judge")
         if request.form.get("go") == "next":                    # "Save and go to the next team": the next one you haven't scored
             nxt = next((t for t in teams if t["id"] not in done), None)
             return redirect(f"/judge/{slug}/t/{nxt['slug']}" if nxt else f"/judge/{slug}#ranking")
         return redirect(f"/judge/{slug}/t/{team_slug}#score")
+
+    @app.get("/judge/<slug>/publish")
+    @login_required
+    def judge_publish_check(slug):
+        """4 Dec (boss): the final check. A warning that the order can't change after this, the ranking as it will be published,
+        "Publish anyway", or "Look at the scores again" (each team has Change score, which comes back here)."""
+        event = room(slug, scoring=True)
+        if event["status"] != "judging":
+            return redirect(f"/judge/{slug}#publish")
+        rows, finished, n = ranking.publish_rows(g.db, event, g.user["email"])
+        done = my_scored(event)
+        return render_template("judge/publish.html", event=event, org=None, rows=rows, judges_finished=finished, judges_n=n,
+                               left=sum(1 for r in rows if r["team"]["id"] not in done), action=f"/judge/{slug}/publish", tab="home")
 
     @app.post("/judge/<slug>/publish")
     @login_required
@@ -267,6 +288,12 @@ def move_team(db, event, form, email, role, back):
         if js:
             return jsonify({"ok": False, "error": "Results are out; the order can no longer change."}), 403
         abort(403, "Results are out; the order can no longer change.")
+    if ranking.by_scores(db, event):                            # 4 Dec (boss): the judges' scores are the ranking now
+        msg = "The ranking follows the judges' scores now. Change a score to change the order."
+        if js:
+            return jsonify({**ranking_state(db, event), "ok": False, "error": msg}), 409
+        flash(msg)
+        return redirect(back + "#ranking")
     if form.get("do") == "reset":
         ranking.reset(db, event, email, role)
         if js:

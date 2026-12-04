@@ -225,6 +225,8 @@
 {% set locked = event.status in ('results', 'closed') %}
 <form method="post" action="/judge/{{ event.slug }}/t/{{ t.slug }}/score" class="spot sp" id="your-scores" data-radar="{{ 1 if n >= 3 else 0 }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if request.args.get('from') == 'publish' %}<input type="hidden" name="back" value="publish">
+  <p class="sp-back"><a href="/judge/{{ event.slug }}/publish">← Back to the final check</a> · Save, and you go back there with the ranking rearranged.</p>{% endif %}
   {% set ns = namespace(mine=0) %}{% for c in criteria if mine.get(c.id) %}{% set ns.mine = ns.mine + 1 %}{% endfor %}
   <div class="sp-head"><div class="lbl"><b>FIG 3.1</b> &nbsp;Your scores</div><span class="chip a" id="sp-n"><i></i>{{ ns.mine }} of {{ n }}</span></div>
   <a class="btn sm quiet wide" href="/judge/{{ event.slug }}/t/{{ t.slug }}/questions" style="margin-top:12px">Your question sheet: the questions you picked →</a>
