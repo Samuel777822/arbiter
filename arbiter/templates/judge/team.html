@@ -41,12 +41,21 @@
       {% if v.place and v.place.g and v.place.g.pick %}<span class="chip a"><i></i>Arbiter's pick</span>{% elif v.report and v.report.kind == 'deep' %}<span class="chip"><i></i>Looked at closely</span>{% endif %}
     </div>
   </div>
-  {% if score is not none and not v.r.unchecked %}
+  {# 4 Dec (boss): once the judges have scored this team, the gauge is the judges' score (the final score); Arbiter's is secondary. #}
+  {% set jscore = v.place.avg if v.place else none %}
+  {% if jscore is not none %}
+  <a class="gauge rv" style="--d:2" href="#your-scores" title="The judges' score: {{ jscore }} out of 100">
+    <svg viewBox="0 0 230 130" aria-hidden="true"><path class="g-bg" d="M20 120 A95 95 0 0 1 210 120" fill="none" stroke-width="10" stroke-linecap="round"/>
+      <path class="g-fg" d="M20 120 A95 95 0 0 1 210 120" fill="none" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="{{ jscore }} 100"/></svg>
+    <span class="v">{{ jscore }}<small>/100</small></span>
+    <span class="cap">The judges' score <b>the final score</b>{% if score is not none and not v.r.unchecked %}<i class="cap2">Arbiter's score: {{ score }}</i>{% endif %}</span>
+  </a>
+  {% elif score is not none and not v.r.unchecked %}
   <a class="gauge rv" style="--d:2" href="#part-by-part" title="See the score part by part">
     <svg viewBox="0 0 230 130" aria-hidden="true"><path class="g-bg" d="M20 120 A95 95 0 0 1 210 120" fill="none" stroke-width="10" stroke-linecap="round"/>
       <path class="g-fg" d="M20 120 A95 95 0 0 1 210 120" fill="none" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="{{ score }} 100"/></svg>
     <span class="v">{{ score }}<small>/100</small></span>
-    <span class="cap">Arbiter's score · a recommendation <b>yours decides</b></span>
+    <span class="cap">Arbiter's score · a recommendation <b>the judges' score decides</b></span>
   </a>
   {% endif %}
 </section>
@@ -230,7 +239,7 @@
   {% set ns = namespace(mine=0) %}{% for c in criteria if mine.get(c.id) %}{% set ns.mine = ns.mine + 1 %}{% endfor %}
   <div class="sp-head"><div class="lbl"><b>FIG 3.1</b> &nbsp;Your scores</div><span class="chip a" id="sp-n"><i></i>{{ ns.mine }} of {{ n }}</span></div>
   <a class="btn sm quiet wide" href="/judge/{{ event.slug }}/t/{{ t.slug }}/questions" style="margin-top:12px">Your question sheet: the questions you picked →</a>
-  <p class="sp-how">Give each part a score from <b>0</b> (missing) to <b>10</b> (outstanding). Arbiter's mark is underlined for reference; yours decides. Then <b>Save &amp; next</b>.</p>
+  <p class="sp-how">Give each part a score from <b>0</b> (missing) to <b>10</b> (outstanding). Arbiter's mark is underlined for reference; the judges' scores decide. Then <b>Save &amp; next</b>.</p>
   <div class="sp-body"><div class="sp-side">
   {% if n >= 3 %}
   {% set R = 86 %}

@@ -730,7 +730,7 @@ table.plain tbody tr{transition:background .15s} table.plain tbody tr:hover{back
 .rk-row{display:grid; grid-template-columns:34px 64px minmax(0,1fr) auto auto; align-items:center; gap:18px; margin:0; padding:16px 18px 16px 10px;
   transition:transform .25s var(--ease), box-shadow .3s; user-select:none}
 
-.rk-row.feat{padding:24px 22px 24px 10px; grid-template-columns:34px 120px minmax(0,1fr) auto auto}
+.rk-row.feat{padding:24px 18px 24px 10px; grid-template-columns:34px 120px minmax(0,1fr) auto auto}
 .rk-num{font:500 22px/1 var(--mono); color:var(--fg-3); text-align:right; letter-spacing:-.04em}
 .rk-row.feat .rk-num{font:400 104px/1 var(--serif); font-style:italic; letter-spacing:-.04em; color:transparent; padding:.1em .06em .02em 0;
   -webkit-text-stroke:1px color-mix(in srgb, var(--fg) 45%, transparent)}
@@ -893,6 +893,7 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
 .gauge .v small{font-size:16px; color:#9a95a0; letter-spacing:0}
 .gauge .cap{margin-top:14px; font-size:12px; color:#9a95a0}
 .gauge .cap b{display:block; color:#f4f1ec; font-weight:500; font-size:12.5px}
+.gauge .cap2{display:block; margin-top:6px; font:400 11.5px/1.3 var(--mono); font-style:normal; color:#9a95a0}
 .warnband{margin-top:16px; display:grid; grid-template-columns:auto minmax(0,1fr); gap:16px; align-items:center; padding:16px 20px; border-radius:var(--r-lg);
   background:repeating-linear-gradient(-45deg, color-mix(in srgb, var(--warn) 10%, transparent) 0 10px, color-mix(in srgb, var(--warn) 4%, transparent) 10px 20px);
   border:1px solid color-mix(in srgb, var(--warn) 35%, transparent)}
@@ -1336,10 +1337,22 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
 .jb-steps b{display:block; font-size:15.5px; margin-bottom:4px}
 .jb-steps span{font-size:13.5px; color:var(--fg-2); line-height:1.5}
 .jb-steps em{font-style:normal; color:var(--fg)}
-.rk-head{display:grid; grid-template-columns:34px 64px minmax(0,1fr) 120px 88px; gap:18px; padding:0 18px 8px 10px; font:500 10px/1.3 var(--mono); letter-spacing:.1em;
-  text-transform:uppercase; color:var(--fg-3)}
+/* 4 Dec: the judging room's head and rows share ONE column template, so each heading sits over its column.
+   Columns: arrows · place · team · the ring (Arbiter's score, or the judges' once they have scored) · second figure / your status.
+   .fixed (no arrows: ordered by the judges' scores, or published) drops the arrows column. The head's padding is the row's + its 1px border. */
+.rk-room{--rk-cols:34px 120px minmax(0,1fr) 88px 112px}
+.rk-room.fixed{--rk-cols:120px minmax(0,1fr) 88px 112px}
+.rk-room .rk-row,.rk-room .rk-row.feat{grid-template-columns:var(--rk-cols)}
+.rk-room .rk-row > .arc{justify-self:center}
+.rk-head{display:grid; grid-template-columns:var(--rk-cols, 34px 120px minmax(0,1fr) 88px 112px); gap:18px; padding:0 19px 8px 11px; align-items:end;
+  font:500 10px/1.3 var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--fg-3)}
 .rk-head .delta{font-size:9.5px; padding:2px 5px; text-transform:none; letter-spacing:0}
-.rk-head span:nth-child(4){text-align:center}
+.rk-head > span:nth-last-child(2){text-align:center}
+.rk-head > span:nth-last-child(4){text-align:right}
+.rk-sec{display:flex; flex-direction:column; align-items:flex-start; gap:8px; min-width:0}
+.rk-sec .rk-st{width:auto}
+.rk-ai{display:inline-flex; align-items:baseline; gap:6px; font-size:12px; color:var(--fg-3); white-space:nowrap}
+.rk-ai b{font:500 16px/1 var(--mono); letter-spacing:-.03em; color:var(--fg-2)}
 .un-sc{display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#9a95a0}
 .chg-say{font-size:12.5px; color:var(--fg-2); margin:10px 0 0; line-height:1.5}
 .sp-how{font-size:13px; color:var(--fg-2); margin:10px 0 4px; padding:10px 12px; border-radius:10px; background:color-mix(in srgb, var(--a) 7%, transparent);
@@ -1540,6 +1553,13 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
   .rk-row.feat .rk-n b{font-size:19px}
   .rk-n{gap:6px 8px}
   .rk-row .rk-st{display:none}
+  .rk-room{--rk-cols:34px 48px minmax(0,1fr) auto}
+  .rk-room.fixed{--rk-cols:48px minmax(0,1fr) auto}
+  .rk-room .rk-row,.rk-room .rk-row.feat{grid-template-columns:var(--rk-cols)}   /* same layer as the old phone rows, so this wins */
+  .rk-room .rk-row:has(> .rk-sec) > *{grid-row:1 / span 2}
+  .rk-room .rk-row:has(> .rk-sec) > .arc{grid-row:1; align-self:end}
+  .rk-room .rk-row > .rk-sec{grid-row:2; grid-column:-2; align-self:start; align-items:center}
+  .rk-ai{font-size:11px} .rk-ai b{font-size:13px}
   .can-drag .rk-row{cursor:default}
   .rk-grip{opacity:1; width:22px; height:52px; border:1px solid var(--line-2); background:var(--panel-2)}
   .rk-gtip,.rk-keys{display:none}

@@ -48,7 +48,7 @@ def _place(db: DB, event: dict, team: dict, order: list | None = None) -> dict |
     from . import ranking
     for r in (order if order is not None else ranking.order(db, event)):
         if r["team"]["id"] == team["id"]:
-            return {"rank": r["rank"], "of": None, "g": r["g"]}
+            return {"rank": r["rank"], "of": None, "g": r["g"], "avg": r.get("avg")}
     return None
 
 

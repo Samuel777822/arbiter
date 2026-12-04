@@ -15,7 +15,7 @@
     <p class="sub rv" style="--d:2">Teams in {{ 'your order (judges or organizers moved teams)' if moved else "Arbiter's recommended order" }}.
       Tick each prize, then publish. <b>Publishing ranks every team by the judges' scores</b> (highest first; equal scores go to the
       team Arbiter scored higher). Every project gets its permanent page, with its awards.
-      You see exactly what your judges see, plus <b>Judges' scores</b>.</p>
+      You see exactly what your judges see, plus every judge's score.</p>
   </div>
   <div class="upnext rv" style="--d:3">
     <div class="lbl">{{ 'Ready to publish?' if judging else ('Published' if event.status in ('results', 'closed') else 'Not yet') }}</div>
@@ -67,11 +67,14 @@
         {% if prizes %}<div class="rs-prizes" role="group" aria-label="Prizes for {{ t.project_name or t.name }}">{% for p in prizes %}
           <label class="rs-prize"><input type="checkbox" name="award_{{ t.id }}" value="{{ p.id }}"{{ ' checked' if p.id in given }}{{ ' disabled' if not judging and event.status != 'results' }}><span>{{ p.name }}</span></label>{% endfor %}</div>{% endif %}
       </div>
+      {# 4 Dec (boss): once the ranking follows the judges' scores, the ring is the judges' score; Arbiter's becomes a small figure. #}
       <div class="rs-figs">
-        <div title="The judges' average, out of 100"><b>{{ t.judges.average if t.judges else '—' }}</b><span>Judges{% if t.judges %} · {{ t.judges.count }}{% endif %}</span></div>
+        {% if by_scores %}<div title="Arbiter's score, out of 100"><b>{{ t.score if t.score is not none else '—' }}</b><span>Arbiter</span></div>
+        {% else %}<div title="The judges' average, out of 100"><b>{{ t.judges.average if t.judges else '—' }}</b><span>Judges{% if t.judges %} · {{ t.judges.count }}{% endif %}</span></div>{% endif %}
         <div title="Strict and generous judges evened out"><b>{{ t.judges.balanced if t.judges else '—' }}</b><span>Balanced</span></div>
       </div>
-      {{ arc(t.score) }}
+      {% if by_scores %}{{ arc(t.judges.average if t.judges else none, label="Judges' score" ~ (' (' ~ t.judges.count ~ ' judges)' if t.judges and t.judges.count > 1 else ''), empty="Not scored by the judges yet") }}
+      {% else %}{{ arc(t.score) }}{% endif %}
     </li>
   {% endfor %}
   </ol>

@@ -27,8 +27,10 @@
   {% for x in picked %}<div class="h"><h2>{{ x.team.project_name or x.team.name }}</h2><p class="muted small" style="margin-top:6px">{{ x.s.one_line or x.team.tagline or '' }}</p>
     <p class="small" style="margin-top:10px"><a href="/judge/{{ event.slug }}/t/{{ x.team.slug }}">Open the full page →</a></p></div>{% endfor %}
   <div class="rh">Place</div>{% for x in picked %}<div>{% if x.v.place %}<span class="big">#{{ x.v.place.rank }}</span> <span class="faint">of {{ x.v.total }}</span>{% else %}—{% endif %}</div>{% endfor %}
-  <div class="rh">Arbiter's score</div>{% for x in picked %}<div style="display:flex; gap:10px; align-items:center">{{ arc(x.v.report.score if x.v.report else none) }} <span class="faint">out of 100</span></div>{% endfor %}
+  {# 4 Dec (boss): the judges' score leads; Arbiter's is the recommendation underneath. #}
+  <div class="rh">Judges' score</div>{% for x in picked %}{% set js = x.v.place.avg if x.v.place else none %}<div style="display:flex; gap:10px; align-items:center">{{ arc(js, label="Judges' score", empty="Not scored by the judges yet") }} <span class="faint">{{ 'out of 100' if js is not none else 'Not scored yet' }}</span></div>{% endfor %}
   <div class="rh">Your score</div>{% for x in picked %}<div>{% if x.my_total is not none %}<span class="big">{{ x.my_total }}</span> <span class="faint">/ 100</span>{% else %}<span class="muted">Not scored yet</span>{% endif %}</div>{% endfor %}
+  <div class="rh">Arbiter's score</div>{% for x in picked %}<div>{% if x.v.report and x.v.report.score is not none %}<span class="big">{{ x.v.report.score }}</span> <span class="faint">/ 100 · a recommendation</span>{% else %}<span class="muted">—</span>{% endif %}</div>{% endfor %}
   {% set glA = (A.s.at_a_glance or []) %}{% set glB = (B.s.at_a_glance or []) %}
   {% if glA or glB %}
   <div class="cmp-sec">Arbiter's six answers</div>

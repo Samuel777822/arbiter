@@ -17,7 +17,9 @@
       {% if s.one_line or t.tagline %}<p class="dm-pitch">{{ s.one_line or t.tagline }}</p>{% endif %}
     </div>
     <div class="dm-actions">
-      {{ arc(score, 'lg') }}<span class="faint small">Arbiter's score</span>
+      {% set js = v.place.avg if v.place else none %}
+      {% if js is not none %}{{ arc(js, 'lg', label="Judges' score") }}<span class="faint small">Judges' score{% if score is not none %} · Arbiter's {{ score }}{% endif %}</span>
+      {% else %}{{ arc(score, 'lg') }}<span class="faint small">Arbiter's score</span>{% endif %}
       <button class="btn sm quiet" type="button" onclick="window.print()">Print</button>
       <a class="btn sm" href="/judge/{{ event.slug }}/t/{{ t.slug }}#your-scores">Score this team →</a>
     </div>

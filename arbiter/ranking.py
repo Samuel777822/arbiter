@@ -33,12 +33,15 @@ def order(db: DB, event: dict) -> list[dict]:
                     "key": ((g["human_rank"] if moved and g["human_rank"] else g["ai_rank"]) if g else 10**6,
                             -((rep or {}).get("score") or -1), (t["project_name"] or t["name"]).lower())})
     out.sort(key=lambda r: r["key"])
+    averages: dict[str, float] = {}
     if event.get("status") in ("judging", "results", "closed"):
         averages, finished, _ = score_state(db, event, {t["id"] for t in teams})
         if averages and (finished or event.get("status") != "judging"):
             out = judged_order(out, averages)
     for i, r in enumerate(out, start=1):
         r["rank"] = i
+        avg = averages.get(r["team"]["id"])
+        r["avg"] = None if avg is None else "%g" % round(avg, 1)   # the judges' score as shown (82, 81.5); None = no judge yet
     return out
 
 

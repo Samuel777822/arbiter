@@ -80,7 +80,7 @@ def test_the_judges_scores_rank_the_teams_and_the_judge_publishes_the_results(ap
     assert order_names(e) == ["FarmAssist", "MediQueue", "CampusCarbon"]
     score(judge, jtoken, slug, teams["FarmAssist"], 3)                              # and back to 3 for the rest of this test
     assert order_names(e) == ["MediQueue", "CampusCarbon", "FarmAssist"]
-    assert "✓ <b>90</b>" in room                                                     # each row shows the judge's own score
+    assert "Judges&#39; score: 90 out of 100" in room and 'class="rk-ai"' in room   # the ring is the judges' score; Arbiter's beside it
 
     # saving the same scores again changes nothing and adds nothing to the history
     before = len(all_("SELECT id FROM rank_moves WHERE event_id = ?", (e["id"],)))

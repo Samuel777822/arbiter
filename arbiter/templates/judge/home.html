@@ -19,7 +19,8 @@
   <span><em>●</em> {{ 'LIVE' if event.status == 'judging' else event.status | upper }} · {{ event.name }}</span>
   {% for m in moves[:4] if m.team_id %}<span><b>{{ m.who }}</b> moved <b>{{ m.team }}</b> #{{ m.from }} → #{{ m.to }} · {{ m.at }}</span>{% endfor %}
   <span><b>{{ judges_n }} judge{{ 's' if judges_n != 1 }}</b> in the room</span>
-  {% if ns.pick %}<span>Arbiter's pick: <b>{{ ns.pick }}</b>{% if room.all[0].score is not none %} · {{ room.all[0].score }}/100{% endif %}</span>{% endif %}
+  {% if ns.pick and by_scores %}<span>Judges' #1: <b>{{ ns.pick }}</b>{% if room.all[0].team.id in finals %} · {{ finals[room.all[0].team.id] }}/100{% endif %}</span>
+  {%- elif ns.pick %}<span>Arbiter's pick: <b>{{ ns.pick }}</b>{% if room.all[0].score is not none %} · {{ room.all[0].score }}/100{% endif %}</span>{% endif %}
   {% if judge_mode %}<span><b>{{ scored | length }} of {{ room.total }}</b> scored by you</span>{% endif %}
 {% endfor %}
 </div></div>
@@ -37,11 +38,11 @@
     <div class="lbl rv"><b>§ 01</b> &nbsp;Judging room · {{ event.name }} · Welcome, {{ first }}</div>
     {% if o.ready and room.all %}
     {% set written = room.all | selectattr('one_line') | list | length %}
-    <h1 class="rv" style="--d:1">{{ room.total }} project{{ 's' if room.total != 1 }},<br>read and run.<br><span class="serif">Your order decides.</span></h1>
+    <h1 class="rv" style="--d:1">{{ room.total }} project{{ 's' if room.total != 1 }},<br>read and run.<br><span class="serif">{{ 'The judges have decided.' if locked else 'Your scores decide.' }}</span></h1>
     <p class="sub rv" style="--d:2">Arbiter read every submission, opened every app and ranked {{ 'both' if room.total == 2 else 'all ' ~ room.total }} teams
       {%- if written >= room.total %}, and wrote each one a plain explanation and questions to ask.{% else %}. It is writing each one a plain
-      explanation: {{ written }} of {{ room.total }} ready so far.{% endif %} <b>It recommends; your order decides.</b>
-      {% if judge_mode %}Start with the next team, or use the ▲ ▼ arrows to put the ranking in your own order.{% endif %}</p>
+      explanation: {{ written }} of {{ room.total }} ready so far.{% endif %} <b>It recommends; the judges' scores decide.</b>
+      {% if locked %}The final ranking below is the judges' scores.{% elif by_scores %}The ranking below now follows the judges' scores.{% elif judge_mode %}Start with the next team: once the judges have scored every team, the ranking follows their scores.{% endif %}</p>
     {% else %}
     <h1 class="rv" style="--d:1">Every team, read and run.<br><span class="serif">The choice is always yours.</span></h1>
     <p class="sub rv" style="--d:2">{% if event.status in ('ready', 'live') %}The hackathon is still running. When the deadline passes, Arbiter reads
@@ -92,7 +93,7 @@
   <div><div class="lbl"><b>§ 02</b> &nbsp;The ranking</div>
   {% if locked %}<h2>The final ranking, <span class="serif">published.</span></h2>
   {% elif by_scores %}<h2>Ranked by <span class="serif">the judges' scores.</span></h2>
-  {% else %}<h2>Arbiter's recommendation, <span class="serif">reordered by people.</span></h2>{% endif %}</div>
+  {% else %}<h2>Arbiter's recommendation, <span class="serif">until your scores are in.</span></h2>{% endif %}</div>
   <span class="rk-keys"><span class="kbd">j</span><span class="kbd">k</span> move · <span class="kbd">↵</span> open</span>
 </div>
 
@@ -106,21 +107,26 @@
 <div class="coach" id="coach" role="note">
   <span class="coach-ic" aria-hidden="true"><b>▲</b><b>▼</b></span>
   <p id="coach-txt"><b>This order is yours to change.</b> Use the <b class="coach-arr">▲ ▼</b> arrows beside each team's number to move it up or down. Changes the shared order that every judge and organizer sees;
-    your name and the time are saved with each move, and Arbiter's original place stays on every team.</p>
+    your name and the time are saved with each move, and Arbiter's original place stays on every team.
+    <b>Once a judge has scored every team, the ranking follows the judges' scores.</b></p>
   <button class="btn sm quiet" type="button" id="coach-x">Got it</button>
 </div>
 {% endif %}
 
 <div class="room-grid">
   <div>
-  <div class="rk-head" aria-hidden="true"><span>{{ 'Move' if not fixed else '' }}</span><span>Place</span><span>Team · <i class="delta">Arbiter #N</i> = the place Arbiter suggested</span><span>Arbiter's score</span><span>{{ 'You' if judge_mode else '' }}</span></div>
-  <ol class="rk-list{{ ' can-move' if not fixed }}" id="rk-list" data-move-url="/judge/{{ event.slug }}/move" data-csrf="{{ csrf }}"
+  {# 4 Dec (boss): once the judges have scored, the big ring is the judges' score (the final score); Arbiter's score is the small
+     figure beside it. One column template (.rk-room) for the head and every row, so the headings sit over their columns. #}
+  <div class="rk-head rk-room{{ ' fixed' if fixed }}" aria-hidden="true">{% if not fixed %}<span>Move</span>{% endif %}<span>Place</span><span>Team · <i class="delta">Arbiter #N</i> = the place Arbiter suggested</span>
+    {%- if by_scores %}<span>Judges' score</span><span>Arbiter{{ ' · You' if judge_mode and judges_n > 1 }}</span>
+    {%- else %}<span>Arbiter's score</span><span>{{ 'You' if judge_mode else '' }}</span>{% endif %}</div>
+  <ol class="rk-list rk-room{{ ' can-move' if not fixed else ' fixed' }}" id="rk-list" data-move-url="/judge/{{ event.slug }}/move" data-csrf="{{ csrf }}"
       data-team-url="/judge/{{ event.slug }}/t/" aria-label="The ranking, best first.{{ ' Use the up and down arrows on a team to change its place.' if not fixed }}">
   {% for r in room.all %}{% set t = r.team %}{% set done = t.id in scored %}{% set feat = loop.index <= 3 %}
     <li class="spot rk-row{{ ' feat' if feat }}" id="team-{{ t.slug }}" data-id="{{ t.id }}" data-slug="{{ t.slug }}" data-name="{{ t.project_name or t.name }}"
         data-ai="{{ (r.g.ai_rank if r.g else 0) or 0 }}" data-score="{{ r.score if r.score is not none else '' }}">
       {% if not fixed %}<span class="rk-arrows"><button class="rk-up" type="button" aria-label="Move {{ t.project_name or t.name }} up" title="Move up one place">▲</button><button class="rk-down" type="button" aria-label="Move {{ t.project_name or t.name }} down" title="Move down one place">▼</button></span>
-      {% else %}<span></span>{% endif %}
+      {% endif %}
       <span class="rk-num">{{ '%02d' % r.rank if feat else r.rank }}</span>
       <a class="rk-tm" href="/judge/{{ event.slug }}/t/{{ t.slug }}">
         <span class="rk-n"><b>{{ t.project_name or t.name }}</b>{% if not r.same_name %}<span class="team">{{ t.name }}</span>{% endif %}{{ delta(r) }}</span>
@@ -131,8 +137,14 @@
           {%- for w in r.flag_labels[:2] %}<span class="chip bad"><i></i>{{ w }}</span>{% endfor %}{% if r.flag_labels | length > 2 %}<span class="chip bad">+{{ r.flag_labels | length - 2 }} more</span>{% endif %}</span>
         {% if r.g and r.g.moved_by and not by_scores %}<span class="rk-by">Moved by {{ r.g.moved_by.split('@')[0] }}</span>{% endif %}
       </a>
+      {% if by_scores %}
+      {{ arc(finals.get(t.id), 'lg' if feat else '', label="Judges' score", empty="Not scored by the judges yet") }}
+      <span class="rk-sec"><span class="rk-ai" title="Arbiter's score{{ ': %s out of 100' % r.score if r.score is not none }}"><b>{{ r.score if r.score is not none else '—' }}</b> Arbiter</span>
+        {%- if judge_mode and (judges_n > 1 or not done) %}<span class="rk-st{{ ' done' if done }}"{% if done and t.id in mine %} title="Your score: {{ mine[t.id] }} out of 100"{% endif %}><i></i>{% if done and t.id in mine %}You <b>{{ mine[t.id] }}</b>{% else %}{{ '✓ Scored' if done else 'To score' }}{% endif %}</span>{% endif %}</span>
+      {% else %}
       {{ arc(r.score) }}
       {% if judge_mode %}<span class="rk-st{{ ' done' if done }}"{% if done and t.id in mine %} title="Your score: {{ mine[t.id] }} out of 100"{% endif %}><i></i>{% if done and t.id in mine %}✓ <b>{{ mine[t.id] }}</b>{% else %}{{ '✓ Scored' if done else 'To score' }}{% endif %}</span>{% else %}<span></span>{% endif %}
+      {% endif %}
     </li>
   {% endfor %}
   </ol>
@@ -143,7 +155,7 @@
       <div class="chg-head"><div class="lbl"><b>FIG 2.1</b> &nbsp;Changes vs Arbiter</div>
         {% set mv = room.all | selectattr('g') | list %}{% set ns2 = namespace(n=0) %}{% for r in mv %}{% if r.g.ai_rank and r.g.ai_rank != r.rank %}{% set ns2.n = ns2.n + 1 %}{% endif %}{% endfor %}
         <span class="chip a" id="moved-n"><i></i>{{ ns2.n }} moved</span></div>
-      <p class="chg-say">{% if ns2.n %}How judges and organizers have changed Arbiter's suggested order: left is Arbiter's place, right is the place now.{% else %}When anyone moves a team, this shows Arbiter's place (left) and the new place (right). Nobody has moved one yet.{% endif %}</p>
+      <p class="chg-say">{% if by_scores %}How the judges' scores changed Arbiter's suggested order: left is Arbiter's place, right is the place by the judges' scores.{% elif ns2.n %}How judges and organizers have changed Arbiter's suggested order: left is Arbiter's place, right is the place now.{% else %}When anyone moves a team, this shows Arbiter's place (left) and the new place (right). Nobody has moved one yet.{% endif %}</p>
       {{ slope(room.all) }}
       {{ timeline(moves) }}
       {% if not fixed %}
@@ -156,10 +168,10 @@
 
     {% if judge_mode and mine %}
     <details class="my-scores spot">
-      <summary><b>Your scores so far</b> <span class="muted small">{{ mine | length }} team{{ 's' if mine | length != 1 }}, yours vs Arbiter's (out of 100)</span></summary>
-      <table class="my-table"><thead><tr><th>Team</th><th>Yours</th><th>Arbiter</th></tr></thead><tbody>
+      <summary><b>Your scores so far</b> <span class="muted small">{{ mine | length }} team{{ 's' if mine | length != 1 }}, yours{{ ", all judges'" if judges_n > 1 }} and Arbiter's (out of 100)</span></summary>
+      <table class="my-table"><thead><tr><th>Team</th><th>Yours</th>{% if judges_n > 1 %}<th>Judges</th>{% endif %}<th>Arbiter</th></tr></thead><tbody>
       {% for r in room.all | sort(attribute='team.name') if r.team.id in mine %}{% set m = mine[r.team.id] %}
-        <tr><td><a href="/judge/{{ event.slug }}/t/{{ r.team.slug }}">{{ r.team.project_name or r.team.name }}</a></td><td><b>{{ m }}</b></td>
+        <tr><td><a href="/judge/{{ event.slug }}/t/{{ r.team.slug }}">{{ r.team.project_name or r.team.name }}</a></td><td><b>{{ m }}</b></td>{% if judges_n > 1 %}<td>{{ finals.get(r.team.id, '—') }}</td>{% endif %}
           <td>{{ r.score if r.score is not none else '—' }}{% if r.score is not none and (m - r.score) | abs >= 15 %} <span class="small muted">({{ 'you: higher' if m > r.score else 'you: lower' }})</span>{% endif %}</td></tr>{% endfor %}
       </tbody></table>
       <p class="small muted" style="margin:10px 0 0">Two teams side by side? <a href="/judge/{{ event.slug }}/compare">Compare them →</a></p>

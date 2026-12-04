@@ -1,9 +1,10 @@
 {# Small pieces the judging room, the team page and the organizer's results share. #}
 
-{# A score ring: the lit arc is the score out of 100 (circumference 2πr = 97.4 for r = 15.5). #}
-{% macro arc(score, cls="") -%}
-{% if score is not none %}<span class="arc {{ cls }}" title="Arbiter's score: {{ score }} out of 100"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.5" stroke-width="3"/><circle class="fg" cx="18" cy="18" r="15.5" stroke-width="3" stroke-linecap="round" stroke-dasharray="{{ (97.4 * score / 100) | round(1) }} 97.4"/></svg><b>{{ score }}</b></span>
-{%- else %}<span class="arc {{ cls }}" title="Arbiter is still writing this report"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.5" stroke-width="3"/></svg><b>—</b></span>{% endif %}
+{# A score ring: the lit arc is the score out of 100 (circumference 2πr = 97.4 for r = 15.5). `label` names whose score it is
+   (Arbiter's until the judges have scored; then the judges' score takes the ring). `empty` = the tooltip when there's no score. #}
+{% macro arc(score, cls="", label="Arbiter's score", empty="Arbiter is still writing this report") -%}
+{% if score is not none %}<span class="arc {{ cls }}" title="{{ label }}: {{ score }} out of 100"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.5" stroke-width="3"/><circle class="fg" cx="18" cy="18" r="15.5" stroke-width="3" stroke-linecap="round" stroke-dasharray="{{ (97.4 * (score | float) / 100) | round(1) }} 97.4"/></svg><b>{{ score }}</b></span>
+{%- else %}<span class="arc {{ cls }}" title="{{ empty }}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.5" stroke-width="3"/></svg><b>—</b></span>{% endif %}
 {%- endmacro %}
 
 {# Arbiter's place vs now: "Arbiter #5 → #1" once people moved it, else just "Arbiter #5". #}

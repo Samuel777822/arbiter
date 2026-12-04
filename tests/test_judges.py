@@ -23,7 +23,7 @@ def judged_event(app, monkeypatch):
 def test_the_judge_sees_the_recommended_teams_first(app, monkeypatch):
     c, token, org, slug, judge, jtoken = judged_event(app, monkeypatch)
     page = judge.get(f"/judge/{slug}").get_data(as_text=True)
-    assert "Welcome, Ritika" in page and "your order decides" in page
+    assert "Welcome, Ritika" in page and "the judges' scores decide" in page
     assert page.index("FarmAssist") < page.index("CampusCarbon") < page.index("MediQueue")         # every team, ranked, best first
     assert "Up next" in page and "<b>0</b> of 3 scored" in page and "Start with FarmAssist" in page          # 30 Nov redesign
     assert "FarmAssist works." in page and page.count('class="spot rk-row') == 3 and page.count('class="rk-up"') == 3   # ▲ ▼ arrows, no popover
