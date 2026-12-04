@@ -95,6 +95,13 @@ class FakeModels:
         elif "screenshots of one team's LIVE site" in system:
             data = {"loads": True, "first_impression": "A clean upload page.", "looks_finished": "yes", "what_is_visible": "An upload button.",
                     "matches_project": "yes", "problems": [], "mobile_ok": "partly", "notes_for_judges": "Works."}
+        elif "certificate design that a hackathon organizer uploaded" in system:      # 4 Dec: a finished certificate, read once
+            data = {"kind": "finished", "name": {"x": 50, "y": 56, "h": 4.5}, "colour": "#C2F924",
+                    "erase": [{"x0": 34, "y0": 52, "x1": 66, "y1": 60, "what": "sample name"},
+                              {"x0": 5, "y0": 40, "x1": 20, "y1": 55, "what": "place badge"},
+                              {"x0": 62, "y0": 82, "x1": 74, "y1": 96, "what": "QR code"}],
+                    "qr": {"x": 68, "y": 89, "size": 7.5}, "award": {"x": 12, "y": 47, "w": 16},
+                    "notes": "A finished certificate with a sample name, a 2nd place badge and another site's QR code."}
         elif "rank these teams from best to worst" in system:
             cards = json.loads(text.split("<team_data>")[1].split("</team_data>")[0])
             data = {"ranking": [{"team": c["team"], "score": c["score"], "reason": "Strong and working."}

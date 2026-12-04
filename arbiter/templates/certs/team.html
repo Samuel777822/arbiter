@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{# 4 Dec (boss): one team's published certificates, for its organizers and judges: one per member, each in that person's name with
+   the team's award, with a preview, the PDF and the public check. #}
+{% set t = row.team %}
+{% block look %}new{% endblock %}
+{% block title %}Certificates · {{ t.project_name or t.name }} · {{ event.name }}{% endblock %}
+{% block nav %}{% if org %}{% include "org/_event_nav.html" %}{% else %}{% include "judge/_nav.html" %}{% endif %}{% endblock %}
+{% block crumbs %}<a href="{{ back }}">Certificates</a><span aria-hidden="true">/</span><b>{{ t.project_name or t.name }}</b>{% endblock %}
+{% block content %}
+<section class="pb-head">
+  <div class="lbl"><b>{{ '#%d' % row.place if row.place else 'Team' }}</b> &nbsp;{{ event.name }} · certificates</div>
+  <h1>{{ t.project_name or t.name }}{% if t.project_name and t.project_name != t.name %} <span class="serif">{{ t.name }}</span>{% endif %}</h1>
+  <p class="muted" style="margin-top:8px">{{ row.certs | length }} certificate{{ 's' if row.certs | length != 1 }}, one for each member, in their own
+    name{% if row.award %}, each with the team's award: <b>{{ row.award }}</b>{% endif %}. Each has its own code anyone can check.</p>
+</section>
+<div class="ct-grid">
+{% for c in row.certs %}
+  <figure class="ct-card spot">
+    <a href="{{ files_base }}/{{ c.code }}.png" target="_blank" rel="noopener" title="Open {{ c.name }}'s certificate at full size">
+      <img src="{{ files_base }}/{{ c.code }}.png?w=720&amp;v={{ cd_ver }}" alt="{{ c.name }}'s certificate" loading="lazy" width="720" height="509"></a>
+    <figcaption>
+      <b>{{ c.name }}</b>
+      <span class="muted small">{{ c.email }}</span>
+      <span class="ct-code"><span class="code-inline">{{ c.code }}</span></span>
+      <span class="ct-act"><a class="btn sm" href="{{ files_base }}/{{ c.code }}.png" target="_blank" rel="noopener">View</a>
+        <a class="btn sm quiet" href="{{ files_base }}/{{ c.code }}.pdf">PDF</a>
+        <a class="btn sm quiet" href="/c/{{ c.code }}" target="_blank" rel="noopener">Check ↗</a></span>
+    </figcaption>
+  </figure>
+{% endfor %}
+</div>
+<p style="margin-top:22px"><a class="btn quiet" href="{{ back }}">← Every team's certificates</a></p>
+{% endblock %}

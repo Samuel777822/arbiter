@@ -1,0 +1,16 @@
+{# 4 Dec (boss): the published certificates, team by team (in the final ranking's order). Every member of a team has their own
+   certificate in their own name, with the team's award. A click opens the team's certificates.
+   Needs: cert_teams (student.certificate_teams), files_base (…/certificates). #}
+{% if cert_teams %}
+<ol class="ct-list">
+{% for r in cert_teams %}{% set t = r.team %}
+  <li><a class="ct-row" href="{{ files_base }}/t/{{ t.slug }}">
+    <span class="ct-place">{{ '#%d' % r.place if r.place else '—' }}</span>
+    <span class="ct-name"><b>{{ t.project_name or t.name }}</b>{% if t.project_name and t.project_name != t.name %}<small>{{ t.name }}</small>{% endif %}</span>
+    <span class="ct-award">{% if r.award %}<span class="pill ok">{{ r.award }}</span>{% else %}<span class="muted">Participation</span>{% endif %}</span>
+    <span class="ct-who">{{ r.certs | length }} certificate{{ 's' if r.certs | length != 1 }}<small>{% for c in r.certs[:4] %}{{ c.name }}{{ ', ' if not loop.last }}{% endfor %}{% if r.certs | length > 4 %} +{{ r.certs | length - 4 }}{% endif %}</small></span>
+    <span class="ct-go" aria-hidden="true">View →</span>
+  </a></li>
+{% endfor %}
+</ol>
+{% endif %}

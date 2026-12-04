@@ -3,3 +3,4 @@
 <a href="/judge/{{ event.slug }}/compare" class="{{ 'on' if tab == 'compare' }}">Compare</a>
 <a href="/judge/{{ event.slug }}/flags" class="{{ 'on' if tab == 'flags' }}">Flags</a>
 <a href="/progress/{{ event.slug }}?as=judge" class="{{ 'on' if tab == 'progress' }}">Progress</a>
+{% if event.status in ('results', 'closed') %}<a href="/judge/{{ event.slug }}/certificates" class="{{ 'on' if tab == 'certificates' }}">Certificates</a>{% endif %}

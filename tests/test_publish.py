@@ -112,14 +112,16 @@ def test_the_judges_scores_rank_the_teams_and_the_judge_publishes_the_results(ap
     assert not all_("SELECT * FROM certificates WHERE kind = 'official'")              # not issued with the results
     assert lead.get(f"/e/{slug}/team/certificate.pdf").status_code == 404
     room = judge.get(f"/judge/{slug}").get_data(as_text=True)
-    assert 'id="certificates"' in room and "Upload the certificate design first." in room and 'value="upload"' in room
+    assert 'id="certificates"' in room and f'href="/judge/{slug}/certificates"' in room and "Set up the certificates" in room
+    page = judge.get(f"/judge/{slug}/certificates").get_data(as_text=True)          # 4 Dec: the judges' Certificates page
+    assert "Upload your certificate design first" in page and 'value="upload"' in page
     refused = judge.post(f"/judge/{slug}/certificates", data={"csrf": jtoken, "do": "publish"}, follow_redirects=True)
     assert "Upload your certificate design first" in refused.get_data(as_text=True)
     assert one("SELECT status FROM events WHERE id = ?", (e["id"],))["status"] == "results"
     judge.post(f"/judge/{slug}/certificates", data={"csrf": jtoken, "do": "upload", "template": design()},
                content_type="multipart/form-data")
-    room = judge.get(f"/judge/{slug}").get_data(as_text=True)
-    assert f"/judge/{slug}/certificates/preview.png" in room and 'value="publish"' in room
+    page = judge.get(f"/judge/{slug}/certificates").get_data(as_text=True)
+    assert f"/judge/{slug}/certificates/preview.png" in page and 'value="publish"' in page and "Final check" in page
     assert judge.get(f"/judge/{slug}/certificates/preview.png").mimetype == "image/png"
     done = judge.post(f"/judge/{slug}/certificates", data={"csrf": jtoken, "do": "publish"}, follow_redirects=True).get_data(as_text=True)
     assert "has been emailed their results and their certificate" in done and "The hackathon is over." in done
@@ -149,8 +151,8 @@ def test_an_organizer_can_publish_from_the_results_page_and_a_design_from_setup_
     r = c.post(f"{base}/publish", data={"csrf": token})
     assert r.status_code == 302 and r.headers["Location"].endswith("/certificates#publish-certs")   # → the last step
     room = judge.get(f"/judge/{slug}").get_data(as_text=True)
-    assert "Results published." in room and f"/judge/{slug}/certificates/preview.png" in room   # the design from setup, ready
-    assert "Upload the certificate design first." not in room
+    assert "Results published." in room and "Check and publish the certificates" in room   # the design from setup, ready
+    assert "Set up the certificates" not in room
     page = c.post(f"{base}/certificates", data={"csrf": token, "do": "publish_certs"}, follow_redirects=True).get_data(as_text=True)
     assert "The hackathon is over." in page and "Certificates published" in page
     e = one("SELECT * FROM events WHERE slug = ?", (slug,))

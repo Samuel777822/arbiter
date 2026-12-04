@@ -5,51 +5,29 @@
 {% block content %}
 <div class="hero" style="min-height:0">
   <div class="over">{{ event.name }}</div>
-  <h1>Certificates and feedback, <span class="serif">for every team.</span></h1>
+  <h1>Certificates and feedback, <span class="serif">for every participant.</span></h1>
   <p class="lede">The last step of your hackathon. Upload your certificate design (now or while setting up), publish the results, then
     publish every participant's certificate. Each one carries a code and QR anyone can verify.</p>
 </div>
 
-<section class="panel">
+<section class="panel" id="cd-panel">
   <div class="step-n">1</div>
   <h2>Your certificate design</h2>
-  <p class="hint">Upload your certificate as an image (PNG or JPG, A4 landscape works best), with the space for the name left empty.
-    Arbiter writes each person's name, their team and any award on it, plus a small code and QR so anyone can check it is genuine.</p>
-  <form method="post" enctype="multipart/form-data" class="upload-row">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="upload">
-    <input type="file" name="template" accept=".png,.jpg,.jpeg,.webp" required>
-    <button class="btn" type="submit">{{ 'Replace the design' if cert.template_key else 'Upload the design' }}</button>
-    {% if cert.template_key and not cert.published_at %}<button class="btn link" name="do" value="remove" type="submit" formnovalidate>Remove the design</button>{% endif %}
-  </form>
-  {% if not cert.template_key %}<p class="small muted" style="margin:10px 0 0">No design uploaded yet. Upload one before you publish the certificates.</p>
-  {% else %}<p class="small muted" style="margin:10px 0 0"><span class="pill ok">Design uploaded</span> Every certificate is drawn on it.</p>{% endif %}
-</section>
-
-<section class="panel">
-  <div class="step-n">2</div>
-  <h2>{{ 'Place the name' if cert.template_key else 'The certificate' }}</h2>
-  {% if cert.template_key %}<p class="hint">Click on the design where each person's name should be centred. Then adjust the size and colour and save.</p>{% endif %}
-  <div class="cert-preview{{ ' placeable' if cert.template_key }}" id="cert-preview">
-    <img src="/org/{{ org.slug }}/e/{{ event.slug }}/certificates/preview.png?t={{ (cert.name_x or 0) ~ (cert.name_y or 0) ~ (cert.name_size or 0) ~ (cert.colour or '') ~ (cert.font or '') ~ (cert.show_team ~ cert.show_award) ~ (cert.template_key or '') }}" alt="A sample certificate">
-    {% if cert.template_key %}<span class="cert-pin" id="cert-pin" style="left:{{ cert.name_x or 50 }}%; top:{{ cert.name_y or 50 }}%"></span>{% endif %}
-  </div>
-  {% if cert.template_key %}
-  <form method="post" class="cert-layout">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="layout">
-    <input type="hidden" name="name_x" id="name_x" value="{{ cert.name_x or 50 }}"><input type="hidden" name="name_y" id="name_y" value="{{ cert.name_y or 50 }}">
-    <div class="field"><label for="name_size">Name size</label><input type="range" id="name_size" name="name_size" min="1.5" max="12" step="0.5" value="{{ cert.name_size or 5 }}"></div>
-    <div class="field"><label for="colour">Colour</label><input type="color" id="colour" name="colour" value="{{ cert.colour or '#1E1917' }}"></div>
-    <div class="field"><label for="font">Lettering</label><select id="font" name="font"><option value="book" {{ 'selected' if cert.font != 'display' }}>Classic serif</option>
-      <option value="display" {{ 'selected' if cert.font == 'display' }}>Brush (Arbiter's titles)</option></select></div>
-    <label class="check"><input type="checkbox" name="show_team" value="1" {{ 'checked' if cert.show_team is not defined or cert.show_team }}> Add the team and project under the name</label>
-    <label class="check"><input type="checkbox" name="show_award" value="1" {{ 'checked' if cert.show_award is not defined or cert.show_award }}> Add the award for winners</label>
-    <button class="btn" type="submit">Save and preview</button>
-  </form>
+  {% if cert.own %}
+  <p class="hint"><span class="pill ok">You give your own certificates</span> Arbiter makes no official certificates for this hackathon, so no design
+    is needed. To use Arbiter's after all, turn off “We give our own certificates” in step 3.</p>
+  {% else %}
+  {% if not cert.template_key %}<p class="hint">No design uploaded yet. Upload one before you publish the certificates, or, if you give
+    certificates through your own website or setup, turn on “We give our own certificates” in step 3.</p>{% endif %}
+  {% include "certs/_design.html" %}
+  {% if cert.template_key and not cert.published_at %}
+  <form method="post" style="margin-top:10px"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn link" name="do" value="remove" type="submit">Remove the design</button></form>{% endif %}
   {% endif %}
 </section>
 
 <section class="panel">
-  <div class="step-n">3</div>
+  <div class="step-n">2</div>
   <h2>Feedback for every team</h2>
   <div class="toggle-row">
     <div><b>Feedback for every team</b><p class="hint">What worked and what to improve, written by Arbiter from each team's code and app. Each team sees only its own. Never scores or judges' notes.</p></div>
@@ -59,32 +37,10 @@
   </div>
 </section>
 <section class="panel" id="publish-certs">
-  <div class="step-n">4</div>
-  <h2>Publish the certificates <span class="muted">· the last step</span></h2>
-  {% if cert.published_at %}
-  <div class="toggle-row">
-    <div><b>Certificates published</b> <span class="pill ok">Done</span>
-      <p class="hint">{{ made }} official certificate{{ 's' if made != 1 }} issued. Every participant has been notified about the results and their
-        certificate through email, and anyone can verify a certificate by its code or QR. <b>The hackathon is over.</b></p></div>
-  </div>
-  {% elif not after %}<p class="hint">First publish the results (from the Results page or the judging room). Then come back here and publish every
-    participant's certificate.</p>
-  {% elif not cert.template_key %}
-  <div class="toggle-row">
-    <div><b>Upload your certificate design first</b><p class="hint">The results are out. Upload your design in step 1, place the name in step 2,
-      then press Publish certificates.</p></div>
-    <button class="btn" type="button" disabled>Publish certificates</button>
-  </div>
-  {% else %}
-  <div class="toggle-row">
-    <div><b>Publish certificates for {{ 'all ' if people != 1 }}{{ people }} participant{{ 's' if people != 1 }}</b><p class="hint">On your design, each in
-      the person's name with their team and award, and a code + QR anyone can verify. Every participant is emailed theirs and the hackathon closes.
-      {% if people > 250 %} You have {{ people }} participants: Arbiter's email plan sends about 300 a day, so some may arrive tomorrow.{% endif %}</p></div>
-    <form method="post" onsubmit="return confirm('Publish all {{ people }} certificates on your design and email every participant? This is the last step: the hackathon closes.')">
-      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="publish_certs">
-      <button class="btn" type="submit">Publish certificates</button></form>
-  </div>
-  {% endif %}
+  <div class="step-n">3</div>
+  <h2>{{ 'Finish the hackathon' if cert.own else 'Publish the certificates' }} <span class="muted">· the last step</span></h2>
+  {% set publish_do = 'publish_certs' %}
+  {% include "certs/_publish.html" %}
   {% if after and not emailed %}
   <div class="toggle-row">
     <div><b>Email every participant their results</b><p class="hint">One email each: the results are out, their award if any, and a link to their feedback.</p></div>
@@ -94,37 +50,17 @@
   {% endif %}
   <p class="small muted" style="margin:12px 0 0">Every participant can also download a complimentary certificate from Arbiter by TechGates, clearly marked as not the official one.</p>
 </section>
+{% if not cert.own %}
 <section class="panel" id="issued">
-  <div class="step-n">5</div>
-  <h2>Issued certificates{% if issued %} <span class="muted">({{ issued | length }})</span>{% endif %}</h2>
-  <p style="margin:10px 0 4px"><a class="btn quiet" href="/verify" target="_blank" rel="noopener">Open the verify page ↗</a></p>
-  {% if issued %}
-  <p class="hint">Every official certificate, as the participant downloads it. Open one to see it, download its PDF, or check it the way anyone
-    else would. Anyone can check a certificate at <a href="/verify">/verify</a> by typing its code or with a photo of its QR code.</p>
-  <div class="table-wrap"><table class="plain cert-list">
-    <thead><tr><th>Given to</th><th>Team</th><th>Award</th><th>Code</th><th></th></tr></thead>
-    <tbody>{% for c in issued %}<tr>
-      <td><b>{{ c.name }}</b></td><td>{{ c.team_name }}{% if c.project_name and c.project_name != c.team_name %} <small class="muted">· {{ c.project_name }}</small>{% endif %}</td>
-      <td>{% if c.award %}<span class="pill ok">{{ c.award }}</span>{% else %}<span class="muted">Participation</span>{% endif %}</td>
-      <td><span class="code-inline">{{ c.code }}</span></td>
-      <td class="cert-actions"><a href="/org/{{ org.slug }}/e/{{ event.slug }}/certificates/{{ c.code }}.png" target="_blank" rel="noopener">View</a>
-        <a href="/org/{{ org.slug }}/e/{{ event.slug }}/certificates/{{ c.code }}.pdf">PDF</a>
-        <a href="/c/{{ c.code }}" target="_blank" rel="noopener">Check ↗</a></td></tr>{% endfor %}</tbody>
-  </table></div>
-  {% elif after %}<p class="hint">None yet. They appear here when you publish the certificates (step 4).</p>
-  {% else %}<p class="hint">They appear here, one per participant, when you publish the results.</p>{% endif %}
+  <div class="step-n">4</div>
+  <h2>The published certificates{% if cert_teams %} <span class="muted">({{ cert_teams | map(attribute='certs') | map('length') | sum }} people, {{ cert_teams | length }} teams)</span>{% endif %}</h2>
+  {% if cert_teams %}
+  <p class="hint">Every participant has their own certificate in their own name; everyone in a team gets the team's award. Open a team to see
+    each member's certificate, download its PDF, or check it the way anyone else would at <a href="/verify">/verify</a>.</p>
+  {% include "certs/_teams.html" %}
+  {% elif after %}<p class="hint">None yet. They appear here, team by team, when you publish the certificates (step 3).</p>
+  {% else %}<p class="hint">They appear here, team by team, after you publish the results and then the certificates.</p>{% endif %}
 </section>
+{% endif %}
 {% endblock %}
-{% block scripts %}
-<script>
-(function () {
-  var box = document.getElementById("cert-preview"), pin = document.getElementById("cert-pin");
-  if (!box || !pin) return;
-  box.addEventListener("click", function (e) {
-    var r = box.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width * 100), y = ((e.clientY - r.top) / r.height * 100);
-    pin.style.left = x + "%"; pin.style.top = y + "%";
-    document.getElementById("name_x").value = x.toFixed(1); document.getElementById("name_y").value = y.toFixed(1);
-  });
-})();
-</script>
-{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/certdesign.js') }}?v=2" defer></script>{% endblock %}

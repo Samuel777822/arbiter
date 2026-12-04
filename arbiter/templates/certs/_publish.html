@@ -1,0 +1,57 @@
+{# 4 Dec (boss): the last step, shared by the organizers' and the judges' Certificates pages. Either Arbiter publishes every
+   participant's official certificate on the design (set once, used for all), or the organizers give their own certificates
+   (their own website or setup): then this step just finishes the hackathon, and participants get only Arbiter's
+   complimentary certificate, marked as not official.
+   Needs: event, cert, after, people, made, cd_base (POST target), publish_do, csrf. #}
+{% set own = cert.own %}
+{% if cert.published_at %}
+<div class="toggle-row">
+  <div><b>Certificates published</b> <span class="pill ok">Done</span>
+    <p class="hint">{{ made }} official certificate{{ 's' if made != 1 }} issued, one for every participant in their own name. Every participant has been
+      notified about the results and their certificate through email, and anyone can verify a certificate by its code or QR. <b>The hackathon is over.</b></p></div>
+</div>
+{% elif event.status == 'closed' %}
+<div class="toggle-row">
+  <div><b>The hackathon is over</b> <span class="pill ok">Done</span>
+    <p class="hint">The results are published. {{ 'You give' if publish_do == 'publish_certs' else 'The organizers give' }} the official certificates
+      {{ 'yourselves' if publish_do == 'publish_certs' else 'themselves' }}, so Arbiter made none; participants can download Arbiter's complimentary
+      certificate, marked as not the official one.</p></div>
+</div>
+{% else %}
+<div class="toggle-row cd-own">
+  <div><b>We give our own certificates</b>
+    <p class="hint">For organizers with their own certificate website or setup. Arbiter then makes no official certificates; participants can
+      still download Arbiter's complimentary certificate, clearly marked as not the official one.</p></div>
+  <form method="post" action="{{ cd_base }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="own">
+    <input type="hidden" name="on" value="{{ '0' if own else '1' }}">
+    <button class="btn {{ '' if own else 'quiet' }} cd-switch" type="submit" role="switch" aria-checked="{{ 'true' if own else 'false' }}">
+      <i aria-hidden="true"></i>{{ 'On · turn off' if own else 'Off · turn on' }}</button></form>
+</div>
+{% if not after %}
+<p class="hint">First publish the results (from the results page or the judging room). Then come back here for the last step.</p>
+{% elif own %}
+<div class="toggle-row">
+  <div><b>Finish the hackathon</b><p class="hint">The results are out. Finishing closes the hackathon; no official certificates are made by Arbiter.
+    Organizers and judges are told it is over.</p></div>
+  <form method="post" action="{{ cd_base }}" onsubmit="return confirm('Finish the hackathon without Arbiter certificates? This is the last step.')">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="finish">
+    <button class="btn" type="submit">Finish the hackathon</button></form>
+</div>
+{% elif not cert.template_key %}
+<div class="toggle-row">
+  <div><b>Upload your certificate design first</b><p class="hint">The results are out. Upload your design above (a blank template or a finished
+    certificate), check the final certificates, then press Publish certificates.</p></div>
+  <button class="btn" type="button" disabled>Publish certificates</button>
+</div>
+{% else %}
+<div class="toggle-row">
+  <div><b>Publish certificates for {{ 'all ' if people != 1 }}{{ people }} participant{{ 's' if people != 1 }}</b><p class="hint">One for every participant,
+    in their own name, on your design with the layout you checked above; everyone in a team gets the team's award. Each has a code + QR anyone can
+    verify. Every participant is emailed theirs and the hackathon closes.
+    {% if people > 250 %} With {{ people }} participants, Arbiter's email plan sends about 300 a day, so some may arrive tomorrow.{% endif %}</p></div>
+  <form method="post" action="{{ cd_base }}" onsubmit="return confirm('Publish all {{ people }} certificates and email every participant? This is the last step: the hackathon closes.')">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="{{ publish_do }}">
+    <button class="btn" type="submit">Publish certificates</button></form>
+</div>
+{% endif %}
+{% endif %}

@@ -266,34 +266,125 @@ def _centered(d, cx, y, text, f, fill):
     d.text((cx - d.textlength(text, font=f) / 2, y), text, font=f, fill=fill)
 
 
-def _on_template(*, name, team, project, award, code, verify_url, template: bytes, layout: dict) -> Image.Image:
+def erase_colour(im: Image.Image, box: tuple[int, int, int, int], pad: int = 6) -> str:
+    """4 Dec (boss): the colour to fill an erased area with: the median of a thin ring of pixels around it. The median, not the
+    average, so a letter touching the edge can't tint the fill."""
+    from statistics import median
+    x0, y0, x1, y1 = box
+    W, H = im.size
+    strips = [(x0 - pad, y0 - pad, x1 + pad, y0), (x0 - pad, y1, x1 + pad, y1 + pad),
+              (x0 - pad, y0, x0, y1), (x1, y0, x1 + pad, y1)]
+    px = []
+    for a, b, c, d in strips:
+        a, b, c, d = max(0, a), max(0, b), min(W, c), min(H, d)
+        if c > a and d > b:
+            raw = im.crop((a, b, c, d)).convert("RGB").tobytes()          # (getdata is deprecated in Pillow 13)
+            px.extend(zip(raw[0::3], raw[1::3], raw[2::3]))
+    if not px:
+        return "#FFFFFF"
+    return "#%02x%02x%02x" % tuple(int(median(p[i] for p in px)) for i in range(3))
+
+
+def _box_px(b: dict, w: int, h: int) -> tuple[int, int, int, int]:
+    """A box saved in percent of the design → pixels, corners in order and inside the image."""
+    x0, x1 = sorted((float(b.get("x0", 0)), float(b.get("x1", 0))))
+    y0, y1 = sorted((float(b.get("y0", 0)), float(b.get("y1", 0))))
+    return (max(0, round(w * x0 / 100)), max(0, round(h * y0 / 100)), min(w, round(w * x1 / 100)), min(h, round(h * y1 / 100)))
+
+
+def template_base(template: bytes, layout: dict) -> Image.Image:
+    """The organizer's design at most 3,000 px wide, with the areas they erased (sample name, another site's QR...) filled."""
     im = Image.open(io.BytesIO(template)).convert("RGB")
     if im.width > 3000:
         im = im.resize((3000, round(im.height * 3000 / im.width)), Image.LANCZOS)
+    d = ImageDraw.Draw(im)
+    for b in layout.get("erase") or []:
+        box = _box_px(b, *im.size)
+        if box[2] > box[0] and box[3] > box[1]:
+            d.rectangle(box, fill=b.get("c") or erase_colour(im, box))
+    return im
+
+
+def _fit(d, text: str, name: str, size: int, width: float) -> ImageFont.FreeTypeFont:
+    """The font at `size`, made smaller until the text fits in `width` (long names, long award labels)."""
+    f = font(name, size)
+    while size > 10 and d.textlength(text, font=f) > width:
+        size = int(size * .92)
+        f = font(name, size)
+    return f
+
+
+def _ink_on(colour: str) -> str:
+    """Dark or white text, whichever reads better on `colour`."""
+    c = colour.lstrip("#")
+    try:
+        r, g, b = (int(c[i:i + 2], 16) for i in (0, 2, 4))
+    except ValueError:
+        return INK
+    return "#111111" if (0.299 * r + 0.587 * g + 0.114 * b) > 150 else "#FFFFFF"
+
+
+def _badge(im: Image.Image, d, cx: float, cy: float, award: str, colour: str, width: float) -> None:
+    """The award as a badge (4 Dec, boss): a filled tile with the award in it, e.g. where the design had a "2ND PLACE" block."""
+    lines = [s.strip() for s in award.replace(" · ", ",").split(",") if s.strip()][:3] or [award]
+    pad = width * .09
+    fonts = [_fit(d, ln, "TextBold", round(width * (.2 if i == 0 else .1)), width - 2 * pad) for i, ln in enumerate(lines)]
+    heights = [f.size * 1.15 for f in fonts]
+    h = sum(heights) + 2 * pad
+    x0, y0 = cx - width / 2, cy - h / 2
+    d.rounded_rectangle((x0, y0, x0 + width, y0 + h), radius=round(width * .06), fill=colour)
+    ink = _ink_on(colour)
+    y = y0 + pad
+    for ln, f, lh in zip(lines, fonts, heights):
+        _centered(d, cx, y, ln, f, ink)
+        y += lh
+
+
+def _on_template(*, name, team, project, award, code, verify_url, template: bytes, layout: dict) -> Image.Image:
+    """A certificate on the organizer's design. 4 Dec (boss): erased areas first, then the name, the award (a line under the name,
+    or a badge where the organizer put it), and Arbiter's QR + code where the organizer put it (bottom right by default)."""
+    im = template_base(template, layout)
     d = ImageDraw.Draw(im)
     w, h = im.size
     cx, cy = w * float(layout.get("name_x", 50)) / 100, h * float(layout.get("name_y", 50)) / 100
     size = max(12, round(w * float(layout.get("name_size", 5)) / 100))
     colour = layout.get("colour") or INK
-    nf = font("TextBold" if layout.get("font") != "display" else "ArbiterDisplay", size)
-    _centered(d, cx, cy - size * .6, name, nf, colour)
+    face = {"display": "ArbiterDisplay", "serif": "Serif"}.get(layout.get("font") or "", "TextBold")
+    nf = _fit(d, name, face, size, w * .8)
+    _centered(d, cx, cy - nf.size * .6, name, nf, colour)
+    mode = layout.get("award_mode") or ("line" if layout.get("show_award", True) else "none")
     sub = []
     if layout.get("show_team", True):
         sub.append(team_label(team) + (f" · {project}" if project and project != team else ""))
-    if award and layout.get("show_award", True):
+    if award and mode == "line":
         sub.append(award)
     sf = font("TextMedium", max(10, round(size * .42)))
-    y = cy + size * .75
+    y = cy + nf.size * .75
     for line in sub:
-        _centered(d, cx, y, line, sf, colour)
+        _centered(d, cx, y, line, _fit(d, line, "TextMedium", sf.size, w * .8), colour)
         y += sf.size * 1.4
-    # the check, small, bottom right
-    qs = max(60, round(w * .07))
-    q = qr_image(verify_url, qs, dark=INK, light="#FFFFFF")
-    im.paste(q, (w - qs - round(w * .025), h - qs - round(h * .035)))
+    if award and mode == "badge":
+        _badge(im, d, w * float(layout.get("award_x", 12)) / 100, h * float(layout.get("award_y", 47)) / 100, award,
+               layout.get("award_colour") or colour, w * float(layout.get("award_size", 15)) / 100)
+    # the check: Arbiter's QR and code, where the organizer put it (bottom right until they move it)
+    qs = max(60, round(w * float(layout.get("qr_size", 7)) / 100))
+    if layout.get("qr_x") is not None:
+        qx, qy = round(w * float(layout["qr_x"]) / 100 - qs / 2), round(h * float(layout["qr_y"]) / 100 - qs / 2)
+    else:
+        qx, qy = w - qs - round(w * .025), h - qs - round(h * .035)
+    qx, qy = max(0, min(w - qs, qx)), max(0, min(h - qs, qy))
+    pad = max(4, qs // 14)
+    d.rectangle((qx - pad, qy - pad, qx + qs + pad, qy + qs + pad), fill="#FFFFFF")
+    im.paste(qr_image(verify_url, qs, dark=INK, light="#FFFFFF"), (qx, qy))
     cf = font("TextMedium", max(10, round(w * .009)))
     t = f"Verify {code}"
-    d.text((w - qs - round(w * .025) - d.textlength(t, font=cf) - 12, h - round(h * .035) - cf.size * 1.3), t, font=cf, fill=colour)
+    if layout.get("qr_x") is not None:
+        ty = qy + qs + pad + cf.size * .4
+        if ty + cf.size * 1.2 > h:
+            ty = qy - pad - cf.size * 1.5
+        _centered(d, qx + qs / 2, ty, t, cf, colour)
+    else:
+        d.text((qx - d.textlength(t, font=cf) - 12, h - round(h * .035) - cf.size * 1.3), t, font=cf, fill=colour)
     return im
 
 

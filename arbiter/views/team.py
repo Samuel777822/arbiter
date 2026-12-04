@@ -147,7 +147,7 @@ def register(app):
         return render_template("team/results.html", event=event, team=team, tab="results", after=after,
                                awards=student.awards(g.db, event, team) if after else [],
                                feedback=student.feedback(g.db, team) if after and (conf.get("feedback") or {}).get("enabled") else None,
-                               certificates=student.certs_out(event),
+                               certificates=student.certs_out(event), own_certs=student.own_certificates(event),
                                cert_code=student.certificate_for(g.db, event, team, g.user)["code"] if student.certs_out(event) else "",
                                feedback_on=(conf.get("feedback") or {}).get("enabled", False), certs_on=(conf.get("cert") or {}).get("enabled", False))
 

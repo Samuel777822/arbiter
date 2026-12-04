@@ -128,12 +128,50 @@ def draw_certificate(db: DB, event: dict, team: dict, row: dict, complimentary: 
                              complimentary=complimentary)
 
 
+def certificate_file(db: DB, event: dict, code: str, kind: str, width: int = 0) -> tuple[bytes, str, str] | None:
+    """One issued official certificate as a file, for organizers and judges (4 Dec): kind png (full size, or a small JPEG
+    preview when `width` is given) or pdf. Returns (data, mimetype, filename) or None when there is no such certificate."""
+    import io
+    from . import cards
+    row = db.one("SELECT * FROM certificates WHERE code = ? AND event_id = ? AND kind = 'official'", (code, event["id"]))
+    if not row or kind not in ("png", "pdf"):
+        return None
+    team = db.one("SELECT * FROM teams WHERE id = ?", (row["team_id"],)) or {"name": "", "project_name": ""}
+    im = draw_certificate(db, event, team, row)
+    if kind == "pdf":
+        return cards.pdf(im), "application/pdf", f"certificate-{code}.pdf"
+    if width:
+        im.thumbnail((max(200, min(1400, width)), 2000))
+        buf = io.BytesIO()
+        im.convert("RGB").save(buf, "JPEG", quality=84)        # a preview: JPEG is 10x smaller and far faster than PNG
+        return buf.getvalue(), "image/jpeg", f"certificate-{code}.jpg"
+    return cards.png(im), "image/png", f"certificate-{code}.png"
+
+
+def certificate_teams(db: DB, event: dict) -> list[dict]:
+    """4 Dec (boss): the published certificates, team by team, in the final ranking's order: each team's place, award and every
+    member's certificate. One query for the certificates plus the ranking's own few (never one per team)."""
+    from . import ranking
+    by_team: dict[str, list[dict]] = {}
+    for c in issued(db, event):
+        by_team.setdefault(c["team_id"], []).append(c)
+    out = []
+    for r in ranking.order(db, event):
+        certs = by_team.pop(r["team"]["id"], [])
+        if certs:
+            out.append({"team": r["team"], "place": r["rank"], "award": certs[0]["award"], "certs": certs})
+    for certs in by_team.values():                 # a team withdrawn after the certificates were issued: still listed, last
+        out.append({"team": {"id": certs[0]["team_id"], "name": certs[0]["team_name"], "project_name": certs[0]["project_name"],
+                             "slug": certs[0].get("team_slug") or ""}, "place": None, "award": certs[0]["award"], "certs": certs})
+    return out
+
+
 def issued(db: DB, event: dict) -> list[dict]:
     """Every official certificate of a hackathon, for the organizer's list (old-format codes are renewed first)."""
     from . import cards
     for old in db.all("SELECT code FROM certificates WHERE event_id = ? AND LENGTH(code) != 18", (event["id"],)):
         db.run("UPDATE certificates SET code = ? WHERE code = ?", (cards.new_code(), old["code"]))
-    return db.all("SELECT c.*, t.name AS team_name, t.project_name, u.email FROM certificates c JOIN teams t ON t.id = c.team_id "
+    return db.all("SELECT c.*, t.name AS team_name, t.slug AS team_slug, t.project_name, u.email FROM certificates c JOIN teams t ON t.id = c.team_id "
                   "JOIN users u ON u.id = c.user_id WHERE c.event_id = ? AND c.kind = 'official' ORDER BY c.award = '', t.name, c.name",
                   (event["id"],))
 
@@ -207,21 +245,49 @@ def save_template(db: DB, event: dict, data: bytes) -> str:
     files.put(db, key, buf.getvalue(), "image/png")
     conf = settings(event)
     cert = dict(conf.get("cert") or {})
-    cert.update(template_key=key, name_x=cert.get("name_x", 50), name_y=cert.get("name_y", 50), name_size=cert.get("name_size", 5))
+    from .certdesign import PER_DESIGN
+    for k in PER_DESIGN:                                  # 4 Dec: boxes and spots belong to the old design, not this one
+        cert.pop(k, None)
+    cert.update(template_key=key, name_x=cert.get("name_x", 50), name_y=cert.get("name_y", 50), name_size=cert.get("name_size", 5),
+                uploaded_at=now())
     conf["cert"] = cert
     db.update("events", {"id": event["id"]}, {"settings": json.dumps(conf), "updated_at": now()})
     event["settings"] = json.dumps(conf)
     return ""
 
 
-def preview_certificate(db: DB, event: dict, org: dict):
-    """A sample certificate on the uploaded design, with the name where the organizer placed it."""
+def final_samples(db: DB, event: dict, limit: int = 4) -> list[dict]:
+    """4 Dec (boss): the final check before publishing: real people's certificates exactly as they will go out, one from each
+    award (1st, 2nd...) and one participant without an award. Two queries."""
+    won: dict[str, str] = {}
+    for a in db.all("SELECT team_id, label FROM awards WHERE event_id = ? ORDER BY created_at", (event["id"],)):
+        won[a["team_id"]] = (won[a["team_id"]] + ", " if a["team_id"] in won else "") + a["label"]
+    out, seen_awards, plain = [], set(), None
+    for p in participants(db, event):
+        award = won.get(p["team_id"], "")
+        if award and award not in seen_awards and len(out) < limit - 1:
+            seen_awards.add(award)
+            out.append({**p, "award": award})
+        elif not award and plain is None:
+            plain = {**p, "award": ""}
+    return out + ([plain] if plain else [])
+
+
+def preview_certificate(db: DB, event: dict, org: dict, user_id: str = ""):
+    """A sample certificate on the uploaded design, with the name where the organizer placed it. With `user_id`: that real
+    participant's certificate as it will be published (their name, team and award; the code is a placeholder until issued)."""
     from . import cards, files, mail
     conf = settings(event).get("cert") or {}
     template = files.get(db, conf.get("template_key")) if conf.get("template_key") else None
-    im = cards.certificate(name="Asha Rao", team="Team Lumen", project="FarmAssist", event_name=event["name"], org_name=org["name"],
-                           date_text="the last day of your hackathon", award="Winner · 1st place", code="ARB-SAMP-LE00",
-                           verify_url=f"{mail.base_url()}/c/ARB-SAMP-LE00", template=template, layout=conf)
+    who = next((p for p in final_samples(db, event, 50) if p["id"] == user_id), None) if user_id else None
+    if who:
+        name = (who.get("name") or who["email"].split("@")[0]).strip()
+        team, project, award, code = who["team_name"], who.get("project_name") or "", who["award"], "ARB-PREV-IEW0-0000"
+    else:
+        name, team, project, award, code = "Asha Rao", "Team Lumen", "FarmAssist", "Winner · 1st place", "ARB-SAMP-LE00"
+    im = cards.certificate(name=name, team=team, project=project, event_name=event["name"], org_name=org["name"],
+                           date_text="the last day of your hackathon", award=award, code=code,
+                           verify_url=f"{mail.base_url()}/c/{code}", template=template, layout=conf)
     im.thumbnail((1400, 1400))
     return im
 
@@ -229,6 +295,47 @@ def preview_certificate(db: DB, event: dict, org: dict):
 def certs_out(event: dict) -> bool:
     """Official certificates exist for participants only once someone pressed Publish certificates (4 Dec, boss)."""
     return event["status"] in AFTER and bool((settings(event).get("cert") or {}).get("published_at"))
+
+
+def own_certificates(event: dict) -> bool:
+    """4 Dec (boss): the organizers give official certificates themselves (their own website or setup). Arbiter then makes no
+    official certificates; participants get only Arbiter's complimentary one, clearly marked as not official."""
+    return bool((settings(event).get("cert") or {}).get("own"))
+
+
+def set_own_certificates(db: DB, event: dict, on: bool, by_email: str, role: str) -> None:
+    if event["status"] == "closed":
+        raise ValueError("The hackathon is over, so this can no longer change.")
+    conf = settings(event)
+    cert = dict(conf.get("cert") or {})
+    cert["own"] = bool(on)
+    conf["cert"] = cert
+    db.update("events", {"id": event["id"]}, {"settings": json.dumps(conf), "updated_at": now()})
+    event["settings"] = json.dumps(conf)
+    db.audit("certificates_own_" + ("on" if on else "off"), by_email, org_id=event["org_id"], event_id=event["id"], role=role)
+
+
+def finish_without_certificates(db: DB, event: dict, org: dict, by_email: str, role: str) -> None:
+    """The last step when the organizers give their own certificates (4 Dec, boss): the results are already out, so the
+    hackathon simply closes. No official certificates are made; organizers and judges are told it is over."""
+    from . import mail
+    if event["status"] != "results":
+        raise ValueError("Publish the results first." if event["status"] not in AFTER else "The hackathon is already over.")
+    if not own_certificates(event):
+        raise ValueError("Turn on “We give our own certificates” first, or publish Arbiter's certificates.")
+    conf = settings(event)
+    conf["cert"] = {**(conf.get("cert") or {}), "finished_at": now(), "finished_by": by_email}
+    db.update("events", {"id": event["id"]}, {"settings": json.dumps(conf), "status": "closed", "updated_at": now()})
+    db.audit("hackathon_finished", by_email, org_id=org["id"], event_id=event["id"], role=role)
+    base = mail.base_url()
+    msg = (f"{event['name']} is over. The results are published and every participant can see theirs. You give the official "
+           "certificates yourselves, so Arbiter made none; participants can download Arbiter's complimentary certificate, "
+           "clearly marked as not the official one.")
+    tell = {m["email"] for m in db.all("SELECT u.email FROM org_members m JOIN users u ON u.id = m.user_id WHERE m.org_id = ?", (org["id"],))}
+    tell |= {j["email"] for j in db.all("SELECT email FROM event_judges WHERE event_id = ?", (event["id"],))}
+    for email in sorted(tell):
+        mail.send(db, email, f"{event['name']} is over", f"{msg}\n\nThe final leaderboard: {base}/e/{event['slug']}/leaderboard",
+                  kind="hackathon_finished", org_id=org["id"], event_id=event["id"])
 
 
 def publish_certificates(db: DB, event: dict, org: dict, by_email: str, role: str) -> tuple[int, int]:
@@ -245,6 +352,8 @@ def publish_certificates(db: DB, event: dict, org: dict, by_email: str, role: st
         raise ValueError("Upload your certificate design first, then press Publish certificates.")
     if cert.get("published_at"):
         raise ValueError("The certificates are already published.")
+    if cert.get("own"):
+        raise ValueError("You chose to give your own certificates. Turn that off first to publish Arbiter's.")
     cert.update(enabled=True, published_at=now(), published_by=by_email)
     conf["cert"] = cert
     db.update("events", {"id": event["id"]}, {"settings": json.dumps(conf), "status": "closed", "updated_at": now()})
@@ -252,8 +361,9 @@ def publish_certificates(db: DB, event: dict, org: dict, by_email: str, role: st
     made = create_all_certificates(db, event)
     base = mail.base_url()
     sent = 0
+    issued_to = {r["user_id"]: r for r in db.all("SELECT * FROM certificates WHERE event_id = ? AND kind = 'official'", (event["id"],))}
     for p in participants(db, event):
-        row = db.one("SELECT * FROM certificates WHERE event_id = ? AND user_id = ? AND kind = 'official'", (event["id"], p["id"]))
+        row = issued_to.get(p["id"])
         if not row:
             continue
         first = (p["name"] or "").split(" ")[0]
@@ -284,12 +394,32 @@ def publish_certificates(db: DB, event: dict, org: dict, by_email: str, role: st
 
 
 def create_all_certificates(db: DB, event: dict) -> int:
+    """One official certificate per PERSON (4 Dec, boss): every member of a team gets their own, in their own name, with the
+    team's award ("2nd place" for each of the three members of the 2nd-place team) and their own code. Three queries for the
+    whole hackathon plus one insert per new certificate (it was four queries per person: 2,400 for 600 people)."""
+    from . import cards
+    people = participants(db, event)
+    won: dict[str, list[str]] = {}
+    for a in db.all("SELECT team_id, label FROM awards WHERE event_id = ? ORDER BY created_at", (event["id"],)):
+        won.setdefault(a["team_id"], []).append(a["label"])
+    have = {r["user_id"]: r for r in db.all("SELECT * FROM certificates WHERE event_id = ? AND kind = 'official'", (event["id"],))}
+    codes = {r["code"] for r in have.values()}
     made = 0
-    for p in participants(db, event):
-        team = db.one("SELECT * FROM teams WHERE id = ?", (p["team_id"],))
-        before = db.one("SELECT 1 AS x FROM certificates WHERE event_id = ? AND user_id = ? AND kind = 'official'", (event["id"], p["id"]))
-        certificate_for(db, event, team, p)
-        made += 0 if before else 1
+    for p in people:
+        award = ", ".join(won.get(p["team_id"], []))
+        name = (p.get("name") or p["email"].split("@")[0]).strip()
+        row = have.get(p["id"])
+        if row:
+            if row["award"] != award or row["name"] != name or len(row["code"]) != 18:
+                certificate_for(db, event, {"id": p["team_id"]}, p)     # the rare change: the one-person path fixes it
+            continue
+        code = cards.new_code()
+        while code in codes:
+            code = cards.new_code()
+        codes.add(code)
+        have[p["id"]] = db.insert("certificates", {"code": code, "event_id": event["id"], "team_id": p["team_id"], "user_id": p["id"],
+                                                   "name": name, "award": award, "kind": "official", "created_at": now()})
+        made += 1
     return made
 
 

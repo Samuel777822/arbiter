@@ -218,31 +218,27 @@
 {% endif %}
 
 {% if judge_mode and locked %}
+{# 4 Dec (boss): the last step lives on the judges' Certificates page (design set once, real certificates checked, publish; or
+   finish when the organizers give their own). Here: where it stands, and the way there. #}
 <div class="panel spot jc-certs" id="certificates">
-  <div class="lbl"><b>§ 04</b> &nbsp;Publish the certificates · the last step</div>
+  <div class="lbl"><b>§ 04</b> &nbsp;Certificates · the last step</div>
   {% if event.status == 'closed' %}
   <h2 style="margin:10px 0 6px">The hackathon is over.</h2>
-  <p class="muted">{{ certs_made }} official certificate{{ 's' if certs_made != 1 }} issued. Every participant has been notified about the results and
-    their certificate through email, and anyone can verify a certificate by its code or QR on <a href="/verify">the verify page</a>.</p>
-  <p style="margin-top:14px"><span class="chip ok"><i></i>Certificates published</span> &nbsp;<a class="btn quiet sm" href="/e/{{ event.slug }}/leaderboard">See the leaderboard</a></p>
-  {% elif not cert.template_key %}
-  <h2 style="margin:10px 0 6px">Upload the certificate design first.</h2>
-  <p class="muted">The results are out. No certificate design was uploaded while setting up this hackathon, so upload it here (PNG or JPG,
-    A4 landscape, with the space for the name left empty). Then check the sample and press Publish certificates.</p>
-  <form method="post" action="/judge/{{ event.slug }}/certificates" enctype="multipart/form-data" class="upload-row" style="margin-top:14px">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="upload">
-    <input type="file" name="template" accept=".png,.jpg,.jpeg,.webp" required>
-    <button class="btn quiet" type="submit">Upload the design</button>
-    <button class="btn" type="button" disabled>Publish certificates</button>
-  </form>
+  {% if cert.published_at %}
+  <p class="muted">{{ certs_made }} official certificate{{ 's' if certs_made != 1 }} issued, one for every participant in their own name. Every participant
+    has been notified about the results and their certificate through email, and anyone can verify a certificate on <a href="/verify">the verify page</a>.</p>
+  <p style="margin-top:14px"><span class="chip ok"><i></i>Certificates published</span> &nbsp;<a class="btn" href="/judge/{{ event.slug }}/certificates#issued">View the certificates, team by team →</a></p>
+  {% else %}<p class="muted">The results are published. The organizers give the official certificates themselves.</p>{% endif %}
+  {% elif cert.own %}
+  <h2 style="margin:10px 0 6px">The organizers give their own certificates.</h2>
+  <p class="muted">Arbiter makes no official certificates for this hackathon. The last step is to finish it.</p>
+  <p style="margin-top:14px"><a class="btn" href="/judge/{{ event.slug }}/certificates#publish-certs">Finish the hackathon →</a></p>
   {% else %}
-  <h2 style="margin:10px 0 6px">Every participant's certificate, <span class="serif">on your design.</span></h2>
-  <p class="muted">Each one is in the person's name, with their team and award, and a code + QR anyone can verify. Every participant is
-    emailed theirs, and the hackathon closes.</p>
-  <img class="jc-prev" src="/judge/{{ event.slug }}/certificates/preview.png?t={{ cert.template_key }}{{ cert.name_x }}{{ cert.name_y }}" alt="A sample certificate on the uploaded design" loading="lazy">
-  <form method="post" action="/judge/{{ event.slug }}/certificates" style="margin-top:14px">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="publish">
-    <button class="btn" type="submit" onclick="return confirm('Publish every participant\'s certificate and email them? This is the last step: the hackathon closes.')">Publish certificates</button></form>
+  <h2 style="margin:10px 0 6px">Every participant's certificate, <span class="serif">in their own name.</span></h2>
+  <p class="muted">{% if cert.template_key %}The design is uploaded. Check real certificates exactly as they will go out, then publish them for every
+    participant.{% else %}Upload the certificate design (a blank template or a finished certificate: Arbiter finds where the name goes and
+    anything to erase), check real certificates, then publish them.{% endif %}</p>
+  <p style="margin-top:14px"><a class="btn" href="/judge/{{ event.slug }}/certificates">{{ 'Check and publish the certificates' if cert.template_key else 'Set up the certificates' }} →</a></p>
   {% endif %}
 </div>
 {% endif %}

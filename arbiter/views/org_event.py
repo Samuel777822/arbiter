@@ -6,9 +6,9 @@ import csv
 import io
 import json
 
-from flask import Response, abort, flash, g, redirect, render_template, request, send_file
+from flask import Response, abort, flash, g, jsonify, redirect, render_template, request, send_file
 
-from .. import cards, engine, files, mail, people, ranking, reports, student, teams as tm
+from .. import cards, certdesign, engine, files, mail, people, ranking, reports, student, teams as tm
 from ..auth import login_required
 from ..db import new_id, now
 
@@ -276,8 +276,12 @@ def register(app):
         conf = student.settings(event)
         people = student.participants(g.db, event)
         made = g.db.value("SELECT COUNT(*) AS n FROM certificates WHERE event_id = ? AND kind = 'official'", (event["id"],), 0)
-        return render_template("org/certificates.html", org=org, event=event, tab="certificates", cert=conf.get("cert") or {},
-                               issued=student.issued(g.db, event),
+        cert = conf.get("cert") or {}
+        return render_template("org/certificates.html", org=org, event=event, tab="certificates", cert=cert,
+                               cd_base=f"/org/{slug}/e/{event_slug}/certificates", cd_edit=True, cd_ver=certdesign.version(cert),
+                               cert_teams=student.certificate_teams(g.db, event) if cert.get("published_at") else [],
+                               files_base=f"/org/{slug}/e/{event_slug}/certificates",
+                               samples=student.final_samples(g.db, event) if cert.get("template_key") and not cert.get("published_at") else [],
                                feedback=conf.get("feedback") or {}, people=len(people), made=made,
                                emailed=conf.get("results_emailed_at", ""), after=event["status"] in student.AFTER)
 
@@ -291,29 +295,40 @@ def register(app):
         if do == "upload":
             upload = request.files.get("template")
             problem = student.save_template(g.db, event, upload.read(student.TEMPLATE_MAX + 1) if upload else b"")
-            if problem:
+            back = f"/org/{slug}/e/{event_slug}/certificates"
+            if not problem:                                   # 4 Dec: Arbiter reads it (blank or finished) and places everything
+                flash(certdesign.read_upload(g.db, event))
+                g.db.audit("certificates_upload", g.user["email"], org_id=org["id"], event_id=event["id"])
+            else:
                 flash(problem)
-                return redirect(f"/org/{slug}/e/{event_slug}/certificates")
-            cert = dict(student.settings(event).get("cert") or {})
-            flash("Your design is uploaded. Click on it where each person's name should go.")
+            return jsonify(next=back) if request.headers.get("X-CD-Upload") else redirect(back + "#cd")
         elif do == "remove":
             cert.pop("template_key", None)
+            for k in certdesign.PER_DESIGN:
+                cert.pop(k, None)
             flash("Your design is removed. Certificates use Arbiter's design.")
         elif do == "layout":
-            def num(k, lo, hi, default):
-                try:
-                    return max(lo, min(hi, float(request.form.get(k, default))))
-                except ValueError:
-                    return default
-            colour = request.form.get("colour", "#1E1917")
-            cert.update(name_x=num("name_x", 0, 100, 50), name_y=num("name_y", 0, 100, 50), name_size=num("name_size", 1.5, 12, 5),
-                        colour=colour if len(colour) == 7 and colour.startswith("#") else "#1E1917",
-                        font="display" if request.form.get("font") == "display" else "book",
-                        show_team=request.form.get("show_team") == "1", show_award=request.form.get("show_award") == "1")
-            flash("Saved. The preview shows a sample name in place.")
+            cert = certdesign.apply_erase_colours(g.db, certdesign.layout_from_form(request.form, cert))
+            save_settings(event, "cert", cert)
+            flash("Saved. The sample shows a name, the award and Arbiter's QR code in place."
+                  + (" Already issued certificates show the change too." if cert.get("published_at") else ""))
+            return redirect(f"/org/{slug}/e/{event_slug}/certificates#cd")
         elif do == "turn":
             cert["enabled"] = request.form.get("enabled") == "1"
             flash("Every team member can download their certificate after the results." if cert["enabled"] else "Certificates are off.")
+        elif do in ("own", "finish"):                         # 4 Dec (boss): they give their own certificates
+            try:
+                if do == "own":
+                    on = request.form.get("on") == "1"
+                    student.set_own_certificates(g.db, event, on, g.user["email"], "organizer")
+                    flash("Arbiter won't make official certificates: you give your own. Participants can still download Arbiter's "
+                          "complimentary one, marked as not official." if on else "Arbiter will make the official certificates on your design.")
+                else:
+                    student.finish_without_certificates(g.db, event, org, g.user["email"], "organizer")
+                    flash("The hackathon is over. The results are published; you give the official certificates yourselves.")
+            except ValueError as e:
+                flash(str(e))
+            return redirect(f"/org/{slug}/e/{event_slug}/certificates#publish-certs")
         elif do == "publish_certs":                           # 4 Dec (boss): the last step, after the results
             try:
                 made, sent = student.publish_certificates(g.db, event, org, g.user["email"], "organizer")
@@ -353,21 +368,33 @@ def register(app):
     def org_certificate_file(slug, event_slug, code, kind):
         """1 Dec (boss): the organizer opens any issued certificate: the image to look at, the PDF to download."""
         org, event = mine(slug, event_slug)
-        row = g.db.one("SELECT * FROM certificates WHERE code = ? AND event_id = ? AND kind = 'official'", (code, event["id"]))
-        if not row or kind not in ("png", "pdf"):
+        got = student.certificate_file(g.db, event, code, kind, request.args.get("w", 0, type=int))
+        if not got:
             abort(404)
-        team = g.db.one("SELECT * FROM teams WHERE id = ?", (row["team_id"],))
-        im = student.draw_certificate(g.db, event, team, row)
-        data = cards.pdf(im) if kind == "pdf" else cards.png(im)
-        return send_file(io.BytesIO(data), mimetype="application/pdf" if kind == "pdf" else "image/png", as_attachment=kind == "pdf",
-                         download_name=f"certificate-{code}.{kind}", max_age=0)
+        data, mime, name = got
+        # the URL carries the design's version (?v=), so a preview can be kept by the browser for a day (4 Dec)
+        return send_file(io.BytesIO(data), mimetype=mime, as_attachment=kind == "pdf", download_name=name,
+                         max_age=86400 if request.args.get("v") else 0)
+
+    @app.get("/org/<slug>/e/<event_slug>/certificates/t/<team_slug>")
+    @login_required
+    def org_certificates_team(slug, event_slug, team_slug):
+        """4 Dec (boss): one team's published certificates, one per member, each with its preview, PDF and check."""
+        org, event = mine(slug, event_slug)
+        row = next((r for r in student.certificate_teams(g.db, event) if r["team"].get("slug") == team_slug), None)
+        if not row:
+            abort(404)
+        cert = student.settings(event).get("cert") or {}
+        return render_template("certs/team.html", org=org, event=event, tab="certificates", row=row, cd_ver=certdesign.version(cert),
+                               files_base=f"/org/{slug}/e/{event_slug}/certificates",
+                               back=f"/org/{slug}/e/{event_slug}/certificates#issued")
 
     @app.get("/org/<slug>/e/<event_slug>/certificates/preview.png")
     @login_required
     def org_certificate_preview(slug, event_slug):
         org, event = mine(slug, event_slug)
-        im = student.preview_certificate(g.db, event, org)
-        return send_file(io.BytesIO(cards.png(im)), mimetype="image/png", max_age=0)
+        im = student.preview_certificate(g.db, event, org, request.args.get("u", ""))
+        return send_file(io.BytesIO(cards.png(im)), mimetype="image/png", max_age=86400 if request.args.get("v") else 0)
 
     @app.get("/org/<slug>/e/<event_slug>/export.csv")
     @login_required

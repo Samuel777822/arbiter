@@ -56,7 +56,7 @@
 {% endif %}
 <section class="panel cert-panel comp">
   <div><div class="ns-label">Complimentary · not your official certificate</div><h2>A certificate from Arbiter by TechGates</h2>
-    <p class="hint">Our congratulations for taking part. It is not the official certificate of {{ event.name }}: that one comes from your organizers{{ ' (above)' if certificates else ', if they give one' }}. Download it if you like.</p></div>
+    <p class="hint">Our congratulations for taking part. It is not the official certificate of {{ event.name }}: that one comes from your organizers{{ ' (above)' if certificates else (', who give it to you directly' if own_certs else ', if they give one') }}. Download it if you like.</p></div>
   <div class="share-actions">
     <a class="btn quiet" href="/e/{{ event.slug }}/team/complimentary.pdf">Download PDF</a>
     <a class="btn link" href="/e/{{ event.slug }}/team/complimentary.png">Image</a>

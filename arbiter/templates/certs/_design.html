@@ -1,0 +1,92 @@
+{# 4 Dec (boss): the certificate design, shared by the organizers' Certificates page and the judges' one.
+   One upload handles a blank template AND a finished certificate from another service: Arbiter reads it once, marks what must be
+   erased (a sample name, a "2ND PLACE" block, another site's QR code or link) and places the name, the award and its own QR.
+   The upload shows its progress, then "Reading your design…", so a slow connection never looks stuck.
+   Needs: cert, cd_base (the page's URL; it takes the POSTs and serves preview.png), cd_edit (may change it), cd_ver, csrf. #}
+<div class="cd" id="cd" data-base="{{ cd_base }}">
+  {% if cd_edit %}
+  <form method="post" action="{{ cd_base }}" enctype="multipart/form-data" class="cd-upload" id="cd-upload">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="upload">
+    <label class="cd-file"><input type="file" name="template" accept=".png,.jpg,.jpeg,.webp" required id="cd-file">
+      <span class="cd-file-t" id="cd-file-t">{{ 'Choose a new design…' if cert.template_key else 'Choose your design…' }}</span></label>
+    <button class="btn" type="submit" id="cd-go">{{ 'Replace the design' if cert.template_key else 'Upload the design' }}</button>
+    <p class="cd-help">A blank template <b>or</b> a finished certificate from another service: PNG or JPG, up to 8 MB. If it already has someone's
+      name, a place badge or another site's QR code on it, Arbiter finds them and erases them, and every name is written by Arbiter, exactly as spelled.</p>
+    <div class="cd-progress" id="cd-progress" hidden role="status" aria-live="polite">
+      <div class="cd-bar"><i id="cd-bar"></i></div>
+      <span id="cd-msg">Uploading… 0%</span>
+    </div>
+  </form>
+  {% endif %}
+
+  {% if cert.template_key %}
+  {% if cert.suggested_notes %}<p class="cd-note"><b>{{ 'A finished certificate' if cert.suggested_kind == 'finished' else 'A blank template' }}.</b>
+    {{ cert.suggested_notes }}</p>{% endif %}
+  {% if cd_edit %}
+  <div class="cd-tools" role="radiogroup" aria-label="What a click on the design does">
+    <span class="cd-tools-l">Click on the design to place:</span>
+    <label><input type="radio" name="cd-tool" value="name" checked> <i class="cd-sw cd-sw-name"></i>The name</label>
+    <label><input type="radio" name="cd-tool" value="qr"> <i class="cd-sw cd-sw-qr"></i>Arbiter's QR code</label>
+    <label><input type="radio" name="cd-tool" value="award"> <i class="cd-sw cd-sw-award"></i>The award badge</label>
+    <label><input type="radio" name="cd-tool" value="erase"> <i class="cd-sw cd-sw-erase"></i>Erase an area <small>(drag a box)</small></label>
+  </div>
+  {% endif %}
+  <div class="cd-stage{{ ' edit' if cd_edit }}" id="cd-stage">
+    <img src="{{ cd_base }}/preview.png?v={{ cd_ver }}" alt="A sample certificate on your design" id="cd-img" draggable="false">
+    {% if cd_edit %}
+    <span class="cd-pin cd-pin-name" id="cd-pin-name" style="left:{{ cert.name_x or 50 }}%; top:{{ cert.name_y or 50 }}%" title="The name"></span>
+    <span class="cd-pin cd-pin-qr" id="cd-pin-qr" style="left:{{ cert.qr_x if cert.qr_x is not none else 93 }}%; top:{{ cert.qr_y if cert.qr_y is not none else 88 }}%" title="Arbiter's QR code"></span>
+    <span class="cd-pin cd-pin-award" id="cd-pin-award" style="left:{{ cert.award_x or 12 }}%; top:{{ cert.award_y or 47 }}%"{{ ' hidden' if cert.award_mode != 'badge' }} title="The award badge"></span>
+    <div id="cd-boxes"></div>
+    {% endif %}
+  </div>
+  <p class="cd-sample">The sample shows <b>Asha Rao</b> with the award <b>Winner · 1st place</b>. Every certificate uses this layout with the person's own name.</p>
+
+  {% if cd_edit %}
+  <form method="post" action="{{ cd_base }}" class="cd-form" id="cd-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="layout">
+    <input type="hidden" name="name_x" id="name_x" value="{{ cert.name_x or 50 }}"><input type="hidden" name="name_y" id="name_y" value="{{ cert.name_y or 50 }}">
+    <input type="hidden" name="qr_x" id="qr_x" value="{{ cert.qr_x if cert.qr_x is not none else '' }}"><input type="hidden" name="qr_y" id="qr_y" value="{{ cert.qr_y if cert.qr_y is not none else '' }}">
+    <input type="hidden" name="award_x" id="award_x" value="{{ cert.award_x or 12 }}"><input type="hidden" name="award_y" id="award_y" value="{{ cert.award_y or 47 }}">
+    <input type="hidden" name="erase" id="erase" value="{{ (cert.erase or []) | tojson | forceescape }}">
+    <div class="cd-grid">
+      <div class="field"><label for="name_size">Name size</label><input type="range" id="name_size" name="name_size" min="1.5" max="12" step="0.1" value="{{ cert.name_size or 5 }}"></div>
+      <div class="field"><label for="colour">Name colour</label><input type="color" id="colour" name="colour" value="{{ cert.colour or '#1E1917' }}"></div>
+      <div class="field"><label for="font">Lettering</label><select id="font" name="font">
+        <option value="book" {{ 'selected' if cert.font not in ('display', 'serif') }}>Clean (Space Grotesk)</option>
+        <option value="serif" {{ 'selected' if cert.font == 'serif' }}>Italic serif (Newsreader)</option>
+        <option value="display" {{ 'selected' if cert.font == 'display' }}>Arbiter display</option></select></div>
+      <div class="field"><label for="qr_size">QR code size</label><input type="range" id="qr_size" name="qr_size" min="4" max="16" step="0.5" value="{{ cert.qr_size or 7 }}"></div>
+      <div class="field"><label for="award_mode">Award for winners</label><select id="award_mode" name="award_mode">
+        {% set am = cert.award_mode or ('line' if cert.show_award is not defined or cert.show_award else 'none') %}
+        <option value="line" {{ 'selected' if am == 'line' }}>A line under the name</option>
+        <option value="badge" {{ 'selected' if am == 'badge' }}>A badge where I place it</option>
+        <option value="none" {{ 'selected' if am == 'none' }}>Don't print the award</option></select></div>
+      <div class="field"><label for="award_size">Badge size</label><input type="range" id="award_size" name="award_size" min="6" max="30" step="0.5" value="{{ cert.award_size or 15 }}"></div>
+    </div>
+    <label class="check"><input type="checkbox" name="show_team" value="1" {{ 'checked' if cert.show_team is not defined or cert.show_team }}> Add the team and project under the name</label>
+    <div class="cd-erased" id="cd-erased"></div>
+    <div class="cd-actions"><button class="btn" type="submit">Save and preview</button>
+      <span class="small muted">Changes show on the sample after you save.</span></div>
+  </form>
+  {% endif %}
+
+  {% if samples %}
+  {# 4 Dec (boss): set it once, check it once. Real people's certificates exactly as they will be published: the same layout
+     is used for every one of them, so if these look right, all of them do. #}
+  <div class="cd-final" id="cd-final">
+    <div class="lbl"><b>Final check</b> &nbsp;real certificates, exactly as they will be published</div>
+    <p class="cd-help">Your layout is set once and used for <b>every participant's certificate</b>. These are real people from your
+      hackathon{% if samples | selectattr('award') | list %}, one from each award{% endif %}{% if samples | rejectattr('award') | list %} and one participant{% endif %}.
+      If they look right, every certificate does. If not, change the layout above and save; these update too.</p>
+    <div class="cd-samples">
+      {% for p in samples %}
+      <figure><a href="{{ cd_base }}/preview.png?u={{ p.id }}&amp;v={{ cd_ver }}" target="_blank" rel="noopener">
+        <img src="{{ cd_base }}/preview.png?u={{ p.id }}&amp;v={{ cd_ver }}" alt="{{ p.name or p.email }}'s certificate as it will be published" loading="lazy"></a>
+        <figcaption><b>{{ p.name or p.email.split('@')[0] }}</b> · {{ p.team_name }}{% if p.award %} · <span class="pill ok">{{ p.award }}</span>{% endif %}</figcaption></figure>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  {% endif %}
+</div>

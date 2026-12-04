@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{# 4 Dec (boss): the judges' Certificates page. After the results a judge can do the last step too: set the design once (a blank
+   template or a finished certificate; Arbiter reads it and places everything), check real certificates, publish them, or finish
+   the hackathon when the organizers give their own. Then every team's published certificates, team by team. #}
+{% block look %}new{% endblock %}
+{% block title %}Certificates · {{ event.name }}{% endblock %}
+{% block nav %}{% include "judge/_nav.html" %}{% endblock %}
+{% block crumbs %}<span>{{ event.name }}</span><span aria-hidden="true">/</span><b>Certificates</b>{% endblock %}
+{% block content %}
+{% set after = event.status in ('results', 'closed') %}
+<section class="pb-head">
+  <div class="lbl"><b>§ 04</b> &nbsp;Certificates · the last step</div>
+  <h1>Every participant's certificate, <span class="serif">in their own name.</span></h1>
+  <p class="muted" style="margin-top:8px">One certificate for every person in every team: everyone in a team gets the team's award. The layout is set
+    once and used for all of them.</p>
+</section>
+
+{% if not after %}
+<div class="panel"><p class="muted">This opens after the results are published. Publish them from <a href="/judge/{{ event.slug }}#publish">the judging room</a>.</p></div>
+{% else %}
+{% if not cert.own and not cert.published_at and event.status != 'closed' %}
+<section class="panel spot cd-panel" id="cd-panel">
+  <div class="lbl"><b>01</b> &nbsp;The design</div>
+  {% if not cert.template_key and not cd_edit %}<p class="muted">No certificate design is uploaded yet.</p>{% endif %}
+  {% include "certs/_design.html" %}
+</section>
+{% endif %}
+
+<section class="panel spot" id="publish-certs">
+  <div class="lbl"><b>{{ '01' if cert.own or cert.published_at or event.status == 'closed' else '02' }}</b> &nbsp;{{ 'Finish the hackathon' if cert.own else 'Publish the certificates' }}</div>
+  {% if judge_mode %}
+  {% set made = cert_teams | map(attribute='certs') | map('length') | sum %}
+  {% set publish_do = 'publish' %}
+  {% include "certs/_publish.html" %}
+  {% else %}<p class="muted">Only this hackathon's judges publish here; as an organizer, use your Certificates page.</p>{% endif %}
+</section>
+
+{% if cert_teams %}
+<section class="panel spot" id="issued">
+  <div class="lbl"><b>03</b> &nbsp;The published certificates · {{ cert_teams | map(attribute='certs') | map('length') | sum }} people, {{ cert_teams | length }} teams</div>
+  <p class="muted" style="margin:8px 0 14px">Open a team to see each member's certificate, download its PDF, or check it the way anyone else would.</p>
+  {% include "certs/_teams.html" %}
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/certdesign.js') }}?v=2" defer></script>{% endblock %}

@@ -57,8 +57,12 @@ def test_publish_issues_official_certificates_tells_everyone_and_anyone_can_veri
     judges = {r["email"] for r in all_("SELECT email FROM event_judges WHERE event_id = ?", (farm["event_id"],))}
     assert judges and judges <= {m["to_email"] for m in told}                     # every judge is told too
 
-    page = c.get(f"{base}/certificates").get_data(as_text=True)                    # the organizer's list, with every code
-    assert "Issued certificates" in page and winner["code"] in page and f"{winner['code']}.pdf" in page
+    page = c.get(f"{base}/certificates").get_data(as_text=True)                    # 4 Dec: the organizer's list, team by team
+    assert "The published certificates" in page and f"{base}/certificates/t/{farm['slug']}" in page
+    team_page = c.get(f"{base}/certificates/t/{farm['slug']}").get_data(as_text=True)  # a team: every member's certificate
+    assert winner["code"] in team_page and f"{winner['code']}.pdf" in team_page and prize["name"] in team_page
+    small = c.get(f"{base}/certificates/{winner['code']}.png?w=600&v=x")
+    assert small.mimetype == "image/jpeg" and "max-age=86400" in small.headers.get("Cache-Control", "")
     assert c.get(f"{base}/certificates/{winner['code']}.png").mimetype == "image/png"
     assert c.get(f"{base}/certificates/{winner['code']}.pdf").mimetype == "application/pdf"
 
