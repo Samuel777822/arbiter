@@ -4,7 +4,15 @@
    complimentary certificate, marked as not official.
    Needs: event, cert, after, people, made, cd_base (POST target), publish_do, csrf. #}
 {% set own = cert.own %}
-{% if cert.published_at %}
+{% if cert.published_at and not made %}
+{# 4 Dec (boss): published, but no team had a member with an account (teams added by their repo link): say so plainly #}
+<div class="toggle-row">
+  <div><b>Certificates published, none issued yet</b> <span class="pill wait">No participants</span>
+    <p class="hint">No team has a member who joined on Arbiter (teams added by their repo link have none), so there was no one to
+      put a name on. When a member joins their team with the team code, their certificate is made in their own name, with the
+      team's award, on their Results page.</p></div>
+</div>
+{% elif cert.published_at %}
 <div class="toggle-row">
   <div><b>Certificates published</b> <span class="pill ok">Done</span>
     <p class="hint">{{ made }} official certificate{{ 's' if made != 1 }} issued, one for every participant in their own name. Every participant has been
@@ -36,6 +44,13 @@
   <form method="post" action="{{ cd_base }}" onsubmit="return confirm('Finish the hackathon without Arbiter certificates? This is the last step.')">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="finish">
     <button class="btn" type="submit">Finish the hackathon</button></form>
+</div>
+{% elif not people %}
+<div class="toggle-row">
+  <div><b>No participants to make certificates for yet</b><p class="hint">No team has a member who joined on Arbiter (teams added
+    by their repo link have none). Certificates are made in each person's own name, so share each team's code: once members join,
+    you can publish.</p></div>
+  <button class="btn" type="button" disabled>Publish certificates</button>
 </div>
 {% elif not cert.template_key %}
 <div class="toggle-row">

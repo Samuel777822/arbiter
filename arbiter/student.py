@@ -354,6 +354,9 @@ def publish_certificates(db: DB, event: dict, org: dict, by_email: str, role: st
         raise ValueError("The certificates are already published.")
     if cert.get("own"):
         raise ValueError("You chose to give your own certificates. Turn that off first to publish Arbiter's.")
+    if not participants(db, event):               # 4 Dec (boss): teams added by their repo link have no members yet
+        raise ValueError("No participant has joined a team yet, so there is no one to make a certificate for. Teams added by "
+                         "their repo link get certificates once their members join with the team code.")
     cert.update(enabled=True, published_at=now(), published_by=by_email)
     conf["cert"] = cert
     db.update("events", {"id": event["id"]}, {"settings": json.dumps(conf), "status": "closed", "updated_at": now()})

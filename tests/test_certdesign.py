@@ -136,3 +136,34 @@ def test_a_finished_certificate_is_cleaned_by_the_layout():
     box = {"x0": 28, "y0": 41, "x1": 72, "y1": 50}
     clean = cards.template_base(buf.getvalue(), {"erase": [dict(box, c=cards.erase_colour(im, cards._box_px(box, 1000, 700)))]})
     assert clean.getpixel((500, 320))[:3] == (250, 240, 225)
+
+
+def test_no_participants_means_no_publishing_and_says_why(app, monkeypatch):
+    """4 Dec (boss): teams added by their repo link have no members, so "0 issued · every participant notified" was wrong."""
+    c, token, org, slug, judge, jtoken = judged_event(app, monkeypatch)
+    from arbiter.db import DB
+    d = DB()
+    try:
+        d.run("DELETE FROM team_members")
+        d.commit()
+    finally:
+        d.close()
+    base = results_out(c, token, org, slug)
+    c.post(f"{base}/certificates", data={"csrf": token, "do": "upload", "template": design()}, content_type="multipart/form-data")
+    page = c.get(f"{base}/certificates").get_data(as_text=True)
+    assert "No participants to make certificates for yet" in page and 'value="publish_certs"' not in page
+    no = c.post(f"{base}/certificates", data={"csrf": token, "do": "publish_certs"}, follow_redirects=True).get_data(as_text=True)
+    assert "No participant has joined a team yet" in no
+    assert one("SELECT status FROM events WHERE slug = ?", (slug,))["status"] == "results"     # not closed by an empty publish
+    d = DB()                                        # a hackathon published that way before this fix: say plainly none were issued
+    try:
+        row = d.one("SELECT * FROM events WHERE slug = ?", (slug,))
+        conf = json.loads(row["settings"] or "{}")
+        conf["cert"] = {**conf.get("cert", {}), "published_at": "2026-12-04T10:00:00+00:00"}
+        d.run("UPDATE events SET settings = ?, status = 'closed' WHERE id = ?", (json.dumps(conf), row["id"]))
+        d.commit()
+    finally:
+        d.close()
+    for page in (c.get(f"{base}/certificates"), judge.get(f"/judge/{slug}/certificates")):
+        text = page.get_data(as_text=True)
+        assert "Certificates published, none issued yet" in text and "0 official certificates" not in text
