@@ -6,7 +6,8 @@
 <div class="hero" style="min-height:0">
   <div class="over">{{ event.name }}</div>
   <h1>Certificates and feedback, <span class="serif">for every team.</span></h1>
-  <p class="lede">What every team gets after you publish the results. Use your own certificate design, or Arbiter's.</p>
+  <p class="lede">The last step of your hackathon. Upload your certificate design (now or while setting up), publish the results, then
+    publish every participant's certificate. Each one carries a code and QR anyone can verify.</p>
 </div>
 
 <section class="panel">
@@ -18,9 +19,10 @@
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="upload">
     <input type="file" name="template" accept=".png,.jpg,.jpeg,.webp" required>
     <button class="btn" type="submit">{{ 'Replace the design' if cert.template_key else 'Upload the design' }}</button>
-    {% if cert.template_key %}<button class="btn link" name="do" value="remove" type="submit" formnovalidate>Use Arbiter's design instead</button>{% endif %}
+    {% if cert.template_key and not cert.published_at %}<button class="btn link" name="do" value="remove" type="submit" formnovalidate>Remove the design</button>{% endif %}
   </form>
-  {% if not cert.template_key %}<p class="small muted" style="margin:10px 0 0">No design uploaded: certificates use Arbiter's design, shown below.</p>{% endif %}
+  {% if not cert.template_key %}<p class="small muted" style="margin:10px 0 0">No design uploaded yet. Upload one before you publish the certificates.</p>
+  {% else %}<p class="small muted" style="margin:10px 0 0"><span class="pill ok">Design uploaded</span> Every certificate is drawn on it.</p>{% endif %}
 </section>
 
 <section class="panel">
@@ -48,13 +50,7 @@
 
 <section class="panel">
   <div class="step-n">3</div>
-  <h2>Turn them on</h2>
-  <div class="toggle-row">
-    <div><b>Certificates</b><p class="hint">Every team member downloads their own, in their name, once the results are published.</p></div>
-    <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="turn">
-      <input type="hidden" name="enabled" value="{{ '0' if cert.enabled else '1' }}">
-      <button class="btn {{ 'quiet' if cert.enabled }}" type="submit">{{ 'On · turn off' if cert.enabled else 'Turn on' }}</button></form>
-  </div>
+  <h2>Feedback for every team</h2>
   <div class="toggle-row">
     <div><b>Feedback for every team</b><p class="hint">What worked and what to improve, written by Arbiter from each team's code and app. Each team sees only its own. Never scores or judges' notes.</p></div>
     <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="feedback">
@@ -62,22 +58,38 @@
       <button class="btn {{ 'quiet' if feedback.enabled }}" type="submit">{{ 'On · turn off' if feedback.enabled else 'Turn on' }}</button></form>
   </div>
 </section>
-<section class="panel">
+<section class="panel" id="publish-certs">
   <div class="step-n">4</div>
-  <h2>After the results</h2>
-  {% if not after %}<p class="hint">Once you publish the results, you can create every participant's certificate and email everyone their results here.</p>
+  <h2>Publish the certificates <span class="muted">· the last step</span></h2>
+  {% if cert.published_at %}
+  <div class="toggle-row">
+    <div><b>Certificates published</b> <span class="pill ok">Done</span>
+      <p class="hint">{{ made }} official certificate{{ 's' if made != 1 }} issued. Every participant has been notified about the results and their
+        certificate through email, and anyone can verify a certificate by its code or QR. <b>The hackathon is over.</b></p></div>
+  </div>
+  {% elif not after %}<p class="hint">First publish the results (from the Results page or the judging room). Then come back here and publish every
+    participant's certificate.</p>
+  {% elif not cert.template_key %}
+  <div class="toggle-row">
+    <div><b>Upload your certificate design first</b><p class="hint">The results are out. Upload your design in step 1, place the name in step 2,
+      then press Publish certificates.</p></div>
+    <button class="btn" type="button" disabled>Publish certificates</button>
+  </div>
   {% else %}
   <div class="toggle-row">
-    <div><b>Create certificates for {{ 'all ' if people != 1 }}{{ people }} participant{{ 's' if people != 1 }}</b><p class="hint">{{ made }} created so far. Each participant downloads theirs from their Results page; anyone can check them by code.</p></div>
-    <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="create_all">
-      <button class="btn {{ 'quiet' if made >= people }}" type="submit" {{ 'disabled' if not cert.enabled }}>{{ 'Create again' if made else 'Create certificates' }}</button></form>
-  </div>
-  <div class="toggle-row">
-    <div><b>Email every participant their results</b><p class="hint">One email each: the results are out, their award if any, and a link to their feedback and certificate.
+    <div><b>Publish certificates for {{ 'all ' if people != 1 }}{{ people }} participant{{ 's' if people != 1 }}</b><p class="hint">On your design, each in
+      the person's name with their team and award, and a code + QR anyone can verify. Every participant is emailed theirs and the hackathon closes.
       {% if people > 250 %} You have {{ people }} participants: Arbiter's email plan sends about 300 a day, so some may arrive tomorrow.{% endif %}</p></div>
-    {% if emailed %}<span class="pill ok">Sent {{ emailed[:16].replace('T', ' ') }} UTC</span>
-    {% else %}<form method="post" onsubmit="return confirm('Email all {{ people }} participants their results now?')"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="email_results">
-      <button class="btn" type="submit">Email everyone</button></form>{% endif %}
+    <form method="post" onsubmit="return confirm('Publish all {{ people }} certificates on your design and email every participant? This is the last step: the hackathon closes.')">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="publish_certs">
+      <button class="btn" type="submit">Publish certificates</button></form>
+  </div>
+  {% endif %}
+  {% if after and not emailed %}
+  <div class="toggle-row">
+    <div><b>Email every participant their results</b><p class="hint">One email each: the results are out, their award if any, and a link to their feedback.</p></div>
+    <form method="post" onsubmit="return confirm('Email all {{ people }} participants their results now?')"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="email_results">
+      <button class="btn quiet" type="submit">Email everyone</button></form>
   </div>
   {% endif %}
   <p class="small muted" style="margin:12px 0 0">Every participant can also download a complimentary certificate from Arbiter by TechGates, clearly marked as not the official one.</p>
@@ -99,7 +111,7 @@
         <a href="/org/{{ org.slug }}/e/{{ event.slug }}/certificates/{{ c.code }}.pdf">PDF</a>
         <a href="/c/{{ c.code }}" target="_blank" rel="noopener">Check ↗</a></td></tr>{% endfor %}</tbody>
   </table></div>
-  {% elif after %}<p class="hint">None yet. Turn certificates on (step 3), then press Create certificates above.</p>
+  {% elif after %}<p class="hint">None yet. They appear here when you publish the certificates (step 4).</p>
   {% else %}<p class="hint">They appear here, one per participant, when you publish the results.</p>{% endif %}
 </section>
 {% endblock %}

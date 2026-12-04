@@ -220,7 +220,7 @@ def register(app):
     def org_results_save(slug, event_slug):
         org, event = mine(slug, event_slug)
         if event["status"] not in ("judging", "results"):
-            abort(400, "Results can be given once judging has started.")
+            abort(400, "Results can be given once judging has started, and not after the hackathon is over.")
         prizes = {p["id"]: p for p in g.db.all("SELECT * FROM prizes WHERE event_id = ?", (event["id"],))}
         teams = {t["id"] for t in g.db.all("SELECT id FROM teams WHERE event_id = ?", (event["id"],))}
         g.db.run("DELETE FROM awards WHERE event_id = ?", (event["id"],))
@@ -232,18 +232,11 @@ def register(app):
                         g.db.insert("awards", {"event_id": event["id"], "team_id": team_id, "prize_id": prize_id,
                                                "label": prizes[prize_id]["name"], "created_at": now()})
         if request.form.get("do") == "publish":
-            g.db.update("events", {"id": event["id"]}, {"status": "results", "updated_at": now()})
-            g.db.audit("results_published", g.user["email"], org_id=org["id"], event_id=event["id"])
-            event = g.db.one("SELECT * FROM events WHERE id = ?", (event["id"],))
-            made = student.create_all_certificates(g.db, event) if (student.settings(event).get("cert") or {}).get("enabled") else 0
-            sent = 0
-            if not student.settings(event).get("results_emailed_at"):
-                sent = student.email_results(g.db, event, org)
-                save_settings(event, "results_emailed_at", now())
-            student.notify_published(g.db, event, org, made, sent)
-            flash("Results are published. Every project now has its permanent page, with its awards."
-                  + (f" {made} certificate{'s are' if made != 1 else ' is'} ready." if made else "")
-                  + (f" Every participant ({sent}) has been emailed the results." if sent else ""))
+            made, sent = student.publish(g.db, event, org, g.user["email"], "organizer")
+            flash("Results are published. The leaderboard is live and every project has its permanent page, with its awards."
+                  + (f" Every participant ({sent}) has been emailed the results." if sent else "")
+                  + " Last step: publish the certificates.")
+            return redirect(f"/org/{slug}/e/{event_slug}/certificates#publish-certs")
         else:
             flash("Saved.")
         return redirect(f"/org/{slug}/e/{event_slug}/results")
@@ -277,31 +270,11 @@ def register(app):
         do = request.form.get("do", "")
         if do == "upload":
             upload = request.files.get("template")
-            data = upload.read(8 * 1024 * 1024 + 1) if upload else b""
-            problem = ""
-            if not data:
-                problem = "Choose your certificate design first (PNG or JPG)."
-            elif len(data) > 8 * 1024 * 1024:
-                problem = "The design can be at most 8 MB."
-            else:
-                from PIL import Image
-                try:
-                    im = Image.open(io.BytesIO(data))
-                    im.verify()
-                    im = Image.open(io.BytesIO(data)).convert("RGB")
-                except Exception:
-                    problem = "That file isn't an image we can read. Upload a PNG or JPG."
-                else:
-                    if im.width < 800 or im.width > 8000 or im.height > 8000:
-                        problem = "Use an image between 800 and 8,000 pixels wide (A4 at 150-300 dpi is ideal)."
+            problem = student.save_template(g.db, event, upload.read(student.TEMPLATE_MAX + 1) if upload else b"")
             if problem:
                 flash(problem)
                 return redirect(f"/org/{slug}/e/{event_slug}/certificates")
-            buf = io.BytesIO()
-            im.save(buf, "PNG", optimize=True)                  # re-drawn by us: nothing but pixels is kept
-            key = f"{event['id']}/certificate-template.png"
-            files.put(g.db, key, buf.getvalue(), "image/png")
-            cert.update(template_key=key, name_x=cert.get("name_x", 50), name_y=cert.get("name_y", 50), name_size=cert.get("name_size", 5))
+            cert = dict(student.settings(event).get("cert") or {})
             flash("Your design is uploaded. Click on it where each person's name should go.")
         elif do == "remove":
             cert.pop("template_key", None)
@@ -321,12 +294,20 @@ def register(app):
         elif do == "turn":
             cert["enabled"] = request.form.get("enabled") == "1"
             flash("Every team member can download their certificate after the results." if cert["enabled"] else "Certificates are off.")
+        elif do == "publish_certs":                           # 4 Dec (boss): the last step, after the results
+            try:
+                made, sent = student.publish_certificates(g.db, event, org, g.user["email"], "organizer")
+            except ValueError as e:
+                flash(str(e))
+            else:
+                flash(f"Certificates published: {made} issued. Every participant ({sent}) has been emailed their results and their "
+                      "certificate, and anyone can verify one by its code or QR. The hackathon is over.")
+            return redirect(f"/org/{slug}/e/{event_slug}/certificates#publish-certs")
         elif do == "create_all":
-            if event["status"] not in student.AFTER or not cert.get("enabled"):
-                flash("Turn certificates on and publish the results first.")
+            if not student.certs_out(event):
+                flash("Publish the certificates first.")
             else:
                 made = student.create_all_certificates(g.db, event)
-                cert["created_at"] = now()
                 flash(f"Certificates are ready for every participant ({made} new). Each one downloads theirs from their Results page.")
         elif do == "email_results":
             if event["status"] not in student.AFTER:
@@ -365,12 +346,7 @@ def register(app):
     @login_required
     def org_certificate_preview(slug, event_slug):
         org, event = mine(slug, event_slug)
-        conf = student.settings(event).get("cert") or {}
-        template = files.get(g.db, conf.get("template_key")) if conf.get("template_key") else None
-        im = cards.certificate(name="Asha Rao", team="Team Lumen", project="FarmAssist", event_name=event["name"], org_name=org["name"],
-                               date_text="the last day of your hackathon", award="Winner · 1st place", code="ARB-SAMP-LE00",
-                               verify_url=f"{mail.base_url()}/c/ARB-SAMP-LE00", template=template, layout=conf)
-        im.thumbnail((1400, 1400))
+        im = student.preview_certificate(g.db, event, org)
         return send_file(io.BytesIO(cards.png(im)), mimetype="image/png", max_age=0)
 
     @app.get("/org/<slug>/e/<event_slug>/export.csv")

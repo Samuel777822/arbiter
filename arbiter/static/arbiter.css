@@ -801,6 +801,8 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
 .rs-orderby{display:flex; flex-direction:column; gap:8px; margin-top:14px}
 .rs-orderby .btn{width:100%}
 .rs-publish{display:flex; justify-content:space-between; align-items:center; gap:20px; flex-wrap:wrap; margin-top:24px; padding:22px 24px}
+.jc-certs{margin-top:16px; padding:22px 24px}
+.jc-prev{display:block; width:100%; max-width:560px; margin-top:14px; border-radius:10px; border:1px solid var(--line)}
 .rs-actions{display:flex; gap:10px; align-items:center}
 
 /* changes vs Arbiter: slope chart, timeline, reset */

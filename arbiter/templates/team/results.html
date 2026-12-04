@@ -8,7 +8,7 @@
   <h1>Results, <span class="serif">and your feedback.</span></h1>
   {% if not after %}
   <p class="lede">{% if event.status == 'judging' %}The hackathon has ended and judging is under way. Arbiter is reading every project, then the
-    judges decide. Your results, feedback and certificates appear here once the organizers publish them.{% else %}The results, your feedback
+    judges decide. Your results, feedback and certificates appear here once the results are published.{% else %}The results, your feedback
     and certificates appear here after the judging.{% endif %}</p>
   {% else %}
   <p class="lede">Thank you for taking part. Here is what your team gets.</p>
@@ -18,9 +18,9 @@
 <section class="panel">
   <h2>What you'll get here</h2>
   <ol class="journey">
-    <li class="js-later"><span class="js-dot">1</span><div class="js-text"><b>Your result</b><p>Your award, if your team wins one, the moment the organizers publish the results.</p></div></li>
+    <li class="js-later"><span class="js-dot">1</span><div class="js-text"><b>Your result</b><p>Your award, if your team wins one, the moment the results are published.</p></div></li>
     <li class="js-later"><span class="js-dot">2</span><div class="js-text"><b>Your feedback</b><p>What worked and what to improve next, written for your team only{{ '' if feedback_on else ', if the organizers turn it on' }}.</p></div></li>
-    <li class="js-later"><span class="js-dot">3</span><div class="js-text"><b>Your certificate</b><p>In your name, as a PDF, with a code anyone can check{{ '' if certs_on else ', if the organizers turn certificates on' }}.</p></div></li>
+    <li class="js-later"><span class="js-dot">3</span><div class="js-text"><b>Your certificate</b><p>In your name, as a PDF, with a code anyone can check. It comes last, once the certificates are published, and you are emailed.</p></div></li>
   </ol>
 </section>
 {% endif %}

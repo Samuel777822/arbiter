@@ -147,16 +147,15 @@ def register(app):
         return render_template("team/results.html", event=event, team=team, tab="results", after=after,
                                awards=student.awards(g.db, event, team) if after else [],
                                feedback=student.feedback(g.db, team) if after and (conf.get("feedback") or {}).get("enabled") else None,
-                               certificates=after and (conf.get("cert") or {}).get("enabled", False),
-                               cert_code=student.certificate_for(g.db, event, team, g.user)["code"]
-                               if after and (conf.get("cert") or {}).get("enabled") else "",
+                               certificates=student.certs_out(event),
+                               cert_code=student.certificate_for(g.db, event, team, g.user)["code"] if student.certs_out(event) else "",
                                feedback_on=(conf.get("feedback") or {}).get("enabled", False), certs_on=(conf.get("cert") or {}).get("enabled", False))
 
     @app.get("/e/<slug>/team/certificate.<kind>")
     @login_required
     def team_certificate(slug, kind):
         event, team = team_or_join(slug)
-        if kind not in ("png", "pdf") or event["status"] not in student.AFTER or not (student.settings(event).get("cert") or {}).get("enabled"):
+        if kind not in ("png", "pdf") or not student.certs_out(event):
             abort(404)
         return certificate_file(event, team, g.user, kind)
 

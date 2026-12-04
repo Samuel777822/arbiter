@@ -7,7 +7,7 @@
 {% block find_label %}Find a team…{% endblock %}
 {% set judge_mode = not (g.as_judge is defined and not g.as_judge) %}
 {% set locked = event.status in ('results', 'closed') %}
-{% set ns = namespace(next=none, pick='') %}{% for r in room.all %}{% if ns.next is none and r.team.id not in scored %}{% set ns.next = r %}{% endif %}{% endfor %}
+{% set ns = namespace(next=none, pick='') %}{% if not locked %}{% for r in room.all %}{% if ns.next is none and r.team.id not in scored %}{% set ns.next = r %}{% endif %}{% endfor %}{% endif %}
 {% if room.all %}{% set ns.pick = room.all[0].team.project_name or room.all[0].team.name %}{% endif %}
 
 {% block ticker %}
@@ -50,14 +50,17 @@
   {% if room.all %}
   <div class="upnext rv" style="--d:3">
     {% if judge_mode %}
-    <div class="lbl">{{ 'Up next' if ns.next else 'All scored' }}</div>
+    <div class="lbl">{{ 'Up next' if ns.next else ('Published' if locked else 'All scored') }}</div>
     {% if ns.next %}
     <div class="nm">{{ ns.next.team.project_name or ns.next.team.name }}</div>
     <div class="meta"><span>#{{ ns.next.rank }} in the ranking{% if not ns.next.same_name %} · {{ ns.next.team.name }}{% endif %}</span><span class="un-sc">{{ arc(ns.next.score, 'xs') }} Arbiter's score</span></div>
-    {% else %}<div class="nm">Every team scored.</div><div class="meta">Thank you. The organizers publish the results; until then you can still change any score or move any team.</div>{% endif %}
+    {% elif locked %}<div class="nm">Results published.</div><div class="meta">The judgment is made. The leaderboard is live and every participant can see their result.</div>
+    {% else %}<div class="nm">Every team scored.</div><div class="meta">The ranking now follows the judges' scores. Check it, then publish the results.</div>{% endif %}
     <div class="segs" style="--n:{{ room.total }}" aria-hidden="true">{% for r in room.all %}<i class="{{ 'done' if r.team.id in scored else ('next' if ns.next and r.team.id == ns.next.team.id) }}" title="{{ r.team.project_name or r.team.name }}"></i>{% endfor %}</div>
     <div class="count" role="progressbar" aria-valuemin="0" aria-valuemax="{{ room.total }}" aria-valuenow="{{ scored | length }}"><span>Your scores</span><span><b>{{ scored | length }}</b> of {{ room.total }} scored</span></div>
-    {% if ns.next %}<a class="btn" href="/judge/{{ event.slug }}/t/{{ ns.next.team.slug }}">{{ 'Start with' if not scored else 'Next:' }} {{ ns.next.team.project_name or ns.next.team.name }} <span class="arr">→</span></a>{% endif %}
+    {% if ns.next %}<a class="btn" href="/judge/{{ event.slug }}/t/{{ ns.next.team.slug }}">{{ 'Start with' if not scored else 'Next:' }} {{ ns.next.team.project_name or ns.next.team.name }} <span class="arr">→</span></a>
+    {% elif locked %}<a class="btn" href="/e/{{ event.slug }}/leaderboard">See the leaderboard <span class="arr">→</span></a>
+    {% elif event.status == 'judging' %}<a class="btn" href="#publish">Publish the results <span class="arr">↓</span></a>{% endif %}
     {% if o.flagged %}<p class="sub2"><a href="/judge/{{ event.slug }}/flags">{{ o.flagged }} team{{ 's' if o.flagged != 1 }} with something to check</a></p>{% endif %}
     {% else %}
     <div class="lbl">Organizer view</div>
@@ -84,7 +87,9 @@
 {% if room.all %}
 <div class="sechead" id="ranking">
   <div><div class="lbl"><b>§ 02</b> &nbsp;The ranking</div>
-  <h2>Arbiter's recommendation, <span class="serif">reordered by people.</span></h2></div>
+  {% if locked %}<h2>The final ranking, <span class="serif">published.</span></h2>
+  {% elif judge_mode and room.total and (scored | length) >= room.total %}<h2>Ranked by <span class="serif">the judges' scores.</span></h2>
+  {% else %}<h2>Arbiter's recommendation, <span class="serif">reordered by people.</span></h2>{% endif %}</div>
   <span class="rk-keys"><span class="kbd">j</span><span class="kbd">k</span> move · <span class="kbd">↵</span> open</span>
 </div>
 
@@ -118,7 +123,7 @@
         {% if r.g and r.g.moved_by %}<span class="rk-by">Moved by {{ r.g.moved_by.split('@')[0] }}</span>{% endif %}
       </a>
       {{ arc(r.score) }}
-      {% if judge_mode %}<span class="rk-st{{ ' done' if done }}"><i></i>{{ '✓ Scored' if done else 'To score' }}</span>{% else %}<span></span>{% endif %}
+      {% if judge_mode %}<span class="rk-st{{ ' done' if done }}"{% if done and t.id in mine %} title="Your score: {{ mine[t.id] }} out of 100"{% endif %}><i></i>{% if done and t.id in mine %}✓ <b>{{ mine[t.id] }}</b>{% else %}{{ '✓ Scored' if done else 'To score' }}{% endif %}</span>{% else %}<span></span>{% endif %}
     </li>
   {% endfor %}
   </ol>
@@ -164,6 +169,62 @@
     </details>
   </aside>
 </div>
+
+{% if judge_mode and event.status in ('judging', 'results', 'closed') %}
+{% set left = room.total - (scored | length) %}
+<div class="rs-publish spot" id="publish">
+  <div><div class="lbl"><b>§ 03</b> &nbsp;Publish the results</div>
+    {% if locked %}
+    <p class="muted small" style="margin-top:8px">The judgment is made. The ranking above is final, the leaderboard is live and every participant
+      can see their result.{% if event.status == 'results' %} <b>Last step: publish the certificates, below.</b>{% endif %}</p>
+    {% elif left > 0 %}
+    <p class="muted small" style="margin-top:8px">Score every team first: <b>{{ left }}</b> still to score. Once you have, the ranking follows
+      the judges' scores and you can publish it.</p>
+    {% else %}
+    <p class="muted small" style="margin-top:8px">The ranking above follows the judges' scores{% if judges_n > 1 %} (the average of every judge
+      who scored a team; <b>{{ judges_finished }} of {{ judges_n }}</b> judges have scored every team){% endif %}. Publishing makes it final:
+      the leaderboard goes live, every participant sees their result and is emailed, and scores and order can no longer change.</p>
+    {% endif %}</div>
+  <div class="rs-actions">
+    {% if locked %}<span class="chip ok"><i></i>Published</span> <a class="btn quiet" href="/e/{{ event.slug }}/leaderboard">See the leaderboard</a>
+    {% elif left > 0 %}<button class="btn" type="button" disabled>Publish results</button>
+    {% else %}
+    <form method="post" action="/judge/{{ event.slug }}/publish"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn" type="submit" onclick="return confirm('Publish the results? This ranking becomes final, the leaderboard goes live and every participant is emailed at once. It cannot be undone.')">Publish results</button></form>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% if judge_mode and locked %}
+<div class="panel spot jc-certs" id="certificates">
+  <div class="lbl"><b>§ 04</b> &nbsp;Publish the certificates · the last step</div>
+  {% if event.status == 'closed' %}
+  <h2 style="margin:10px 0 6px">The hackathon is over.</h2>
+  <p class="muted">{{ certs_made }} official certificate{{ 's' if certs_made != 1 }} issued. Every participant has been notified about the results and
+    their certificate through email, and anyone can verify a certificate by its code or QR on <a href="/verify">the verify page</a>.</p>
+  <p style="margin-top:14px"><span class="chip ok"><i></i>Certificates published</span> &nbsp;<a class="btn quiet sm" href="/e/{{ event.slug }}/leaderboard">See the leaderboard</a></p>
+  {% elif not cert.template_key %}
+  <h2 style="margin:10px 0 6px">Upload the certificate design first.</h2>
+  <p class="muted">The results are out. No certificate design was uploaded while setting up this hackathon, so upload it here (PNG or JPG,
+    A4 landscape, with the space for the name left empty). Then check the sample and press Publish certificates.</p>
+  <form method="post" action="/judge/{{ event.slug }}/certificates" enctype="multipart/form-data" class="upload-row" style="margin-top:14px">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="upload">
+    <input type="file" name="template" accept=".png,.jpg,.jpeg,.webp" required>
+    <button class="btn quiet" type="submit">Upload the design</button>
+    <button class="btn" type="button" disabled>Publish certificates</button>
+  </form>
+  {% else %}
+  <h2 style="margin:10px 0 6px">Every participant's certificate, <span class="serif">on your design.</span></h2>
+  <p class="muted">Each one is in the person's name, with their team and award, and a code + QR anyone can verify. Every participant is
+    emailed theirs, and the hackathon closes.</p>
+  <img class="jc-prev" src="/judge/{{ event.slug }}/certificates/preview.png?t={{ cert.template_key }}{{ cert.name_x }}{{ cert.name_y }}" alt="A sample certificate on the uploaded design" loading="lazy">
+  <form method="post" action="/judge/{{ event.slug }}/certificates" style="margin-top:14px">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="publish">
+    <button class="btn" type="submit" onclick="return confirm('Publish every participant\'s certificate and email them? This is the last step: the hackathon closes.')">Publish certificates</button></form>
+  {% endif %}
+</div>
+{% endif %}
 {% set pal = [] %}{% for r in room.all %}{% set _ = pal.append({'label': r.team.project_name or r.team.name, 'href': '/judge/' ~ event.slug ~ '/t/' ~ r.team.slug,
   'hint': r.team.name ~ (' · scored' if r.team.id in scored else ''), 'k': '#' ~ r.rank}) %}{% endfor %}
 <script type="application/json" id="pal-data">{{ pal | tojson }}</script>

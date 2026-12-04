@@ -105,6 +105,8 @@ def test_after_results_teams_get_feedback_and_certificates_on_the_organizers_des
     d.run("UPDATE events SET status = 'results' WHERE id = ?", (team["event_id"],))
     d.commit()
     d.close()
+    assert lead.get(f"/e/{slug}/team/certificate.pdf").status_code == 404            # 4 Dec: not until the certificates are published
+    c.post(base, data={"csrf": token, "do": "publish_certs"})                        # the last step, on the uploaded design
     page = lead.get(f"/e/{slug}/team/results").get_data(as_text=True)
     assert "Your award" in page and "Winners" in page and "It works on a phone." in page and "Add tests." in page
     assert "Download PDF" in page
@@ -131,10 +133,14 @@ def test_organizers_create_every_certificate_and_email_results_and_everyone_gets
     d.commit()
     d.close()
     page = c.get(base).get_data(as_text=True)
-    assert "Create certificates for 1 participant" in page and "Email every participant their results" in page
-    c.post(base, data={"csrf": token, "do": "create_all"})
-    assert one("SELECT COUNT(*) AS n FROM certificates WHERE kind = 'official'")["n"] == 1
+    assert "Upload your certificate design first" in page and "Email every participant their results" in page   # 4 Dec: design first
+    buf = io.BytesIO()
+    Image.new("RGB", (1600, 1131), (250, 240, 225)).save(buf, "PNG")
+    c.post(base, data={"csrf": token, "do": "upload", "template": (io.BytesIO(buf.getvalue()), "cert.png")}, content_type="multipart/form-data")
+    assert "Publish certificates for 1 participant" in c.get(base).get_data(as_text=True)
     c.post(base, data={"csrf": token, "do": "email_results"})
+    c.post(base, data={"csrf": token, "do": "publish_certs"})
+    assert one("SELECT COUNT(*) AS n FROM certificates WHERE kind = 'official'")["n"] == 1
     c.post(base, data={"csrf": token, "do": "email_results"})                                  # never twice
     mails = DB().all("SELECT * FROM outbox WHERE kind = 'results'")
     assert len(mails) == 1 and mails[0]["to_email"] == "ananya@college.edu" and f"/e/{slug}/team/results" in mails[0]["body"]

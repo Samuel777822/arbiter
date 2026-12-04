@@ -53,7 +53,7 @@ def test_a_team_report_is_calm_complete_and_scorable(app, monkeypatch):
     scores = DB().all("SELECT * FROM judge_scores WHERE team_id = ?", (team["id"],))
     assert {(s["score"], s["note"]) for s in scores} == {(8, "Works offline, impressive"), (10, "")}     # 11 is capped at 10
     room = judge.get(f"/judge/{slug}").get_data(as_text=True)
-    assert "<b>1</b> of 3 scored" in room and "Next: CampusCarbon" in room and "✓ Scored" in room
+    assert "<b>1</b> of 3 scored" in room and "Next: CampusCarbon" in room and "✓ <b>" in room
 
 
 def test_flags_are_listed_as_facts(app, monkeypatch):

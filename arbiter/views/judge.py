@@ -5,7 +5,7 @@ import io
 
 from flask import abort, flash, g, jsonify, redirect, render_template, request, send_file
 
-from .. import events as ev, files, people, ranking, reports
+from .. import events as ev, files, people, ranking, reports, student
 from ..auth import login_required
 from ..db import new_id, now
 
@@ -39,10 +39,13 @@ def register(app):
     @login_required
     def judge_home(slug):
         event = room(slug)
+        judges_finished, judges_n = ranking.judges_done(g.db, event)
         return render_template("judge/home.html", event=event, o=reports.overview(g.db, event), room=reports.room(g.db, event),
                                scored=my_scored(event), mine=reports.judge_totals(g.db, event, g.user["email"]), tab="home",
-                               moves=recent_moves(g.db, event), judges_n=g.db.value(
-                                   "SELECT COUNT(*) AS n FROM event_judges WHERE event_id = ?", (event["id"],), 0))
+                               moves=recent_moves(g.db, event), judges_n=judges_n, judges_finished=judges_finished,
+                               cert=student.settings(event).get("cert") or {}, certs_made=g.db.value(
+                                   "SELECT COUNT(*) AS n FROM certificates WHERE event_id = ? AND kind = 'official'", (event["id"],), 0)
+                               if event["status"] == "closed" else 0)
 
     @app.get("/judge/<slug>/compare")
     @login_required
@@ -136,11 +139,74 @@ def register(app):
                 g.db.insert("judge_scores", {"id": new_id(), "event_id": event["id"], "team_id": team["id"], "judge_email": g.user["email"],
                                              "criterion_id": c["id"], "score": value, "note": note, "created_at": now(), "updated_at": now()})
         flash("Your scores for this team are saved.")
+        done = my_scored(event)
+        teams = [r["team"] for r in ranking.order(g.db, event)]
+        if teams and all(t["id"] in done for t in teams):     # 4 Dec (boss): every team scored → the judges' scores decide the order
+            ranking.follow_judges(g.db, event, g.user["email"], "judge")
+            flash("You've scored every team. The ranking now follows the judges' scores. Check it, then publish the results.")
+            return redirect(f"/judge/{slug}#publish")
         if request.form.get("go") == "next":                    # "Save and go to the next team": the next one you haven't scored
-            done = my_scored(event)
-            nxt = next((r["team"] for r in ranking.order(g.db, event) if r["team"]["id"] not in done), None)
+            nxt = next((t for t in teams if t["id"] not in done), None)
             return redirect(f"/judge/{slug}/t/{nxt['slug']}" if nxt else f"/judge/{slug}#ranking")
         return redirect(f"/judge/{slug}/t/{team_slug}#score")
+
+    @app.post("/judge/<slug>/publish")
+    @login_required
+    def judge_publish(slug):
+        """4 Dec (boss): the judge publishes the judgment. The order on screen (the judges' scores once every team is scored)
+        becomes final: the leaderboard goes live, participants see their results and are emailed. Only a judge who has
+        scored every team can do it; organizers publish from their results page."""
+        event = room(slug, scoring=True)
+        if event["status"] in ("results", "closed"):
+            flash("The results are already published.")
+            return redirect(f"/judge/{slug}")
+        if event["status"] != "judging":
+            abort(400, "Results can be published once judging has started.")
+        done = my_scored(event)
+        left = [r["team"] for r in ranking.order(g.db, event) if r["team"]["id"] not in done]
+        if left:
+            flash(f"Score every team before publishing: {len(left)} still to score, starting with "
+                  f"{left[0]['project_name'] or left[0]['name']}.")
+            return redirect(f"/judge/{slug}#publish")
+        org = g.db.one("SELECT * FROM organizations WHERE id = ?", (event["org_id"],))
+        made, sent = student.publish(g.db, event, org, g.user["email"], "judge")
+        flash("The results are published. The leaderboard is live and every participant can see their result"
+              + (f"; {sent} participant{'s were' if sent != 1 else ' was'} emailed" if sent else "")
+              + ". Last step: publish the certificates.")
+        return redirect(f"/judge/{slug}#certificates")
+
+    @app.post("/judge/<slug>/certificates")
+    @login_required
+    def judge_certificates(slug):
+        """4 Dec (boss): after the results, a judge can publish every participant's certificate too (the last step). With no
+        design uploaded yet, the judge uploads one here first, checks the preview, then presses Publish certificates."""
+        event = room(slug, scoring=True)
+        org = g.db.one("SELECT * FROM organizations WHERE id = ?", (event["org_id"],))
+        if request.form.get("do") == "upload":
+            if event["status"] not in student.AFTER or student.certs_out(event):
+                abort(400, "The design can be uploaded here after the results and before the certificates are published.")
+            upload = request.files.get("template")
+            problem = student.save_template(g.db, event, upload.read(student.TEMPLATE_MAX + 1) if upload else b"")
+            if not problem:
+                g.db.audit("certificates_upload", g.user["email"], org_id=org["id"], event_id=event["id"], role="judge")
+            flash(problem or "The certificate design is uploaded. Check the sample below, then press Publish certificates.")
+            return redirect(f"/judge/{slug}#certificates")
+        try:
+            made, sent = student.publish_certificates(g.db, event, org, g.user["email"], "judge")
+        except ValueError as e:
+            flash(str(e))
+        else:
+            flash(f"Certificates published: {made} issued. Every participant ({sent}) has been emailed their results and their "
+                  "certificate, and anyone can verify one by its code or QR. The hackathon is over.")
+        return redirect(f"/judge/{slug}#certificates")
+
+    @app.get("/judge/<slug>/certificates/preview.png")
+    @login_required
+    def judge_certificate_preview(slug):
+        event = room(slug, scoring=True)
+        org = g.db.one("SELECT * FROM organizations WHERE id = ?", (event["org_id"],))
+        from .. import cards
+        return send_file(io.BytesIO(cards.png(student.preview_certificate(g.db, event, org))), mimetype="image/png", max_age=0)
 
     @app.post("/judge/<slug>/move")
     @login_required

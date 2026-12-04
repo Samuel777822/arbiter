@@ -98,6 +98,39 @@ def order_by_judges(db: DB, event: dict, averages: dict[str, int], by_email: str
     db.audit("rank_by_judges", by_email, org_id=event["org_id"], event_id=event["id"], role=role)
 
 
+def follow_judges(db: DB, event: dict, by_email: str, role: str) -> bool:
+    """4 Dec (boss): the judges' scores are final. Once a judge has scored every team, the shared order becomes the judges'
+    average scores (ties keep their current order). Nothing is written when the order already matches, so saving the same
+    scores again adds nothing to the history. Returns True when the order changed."""
+    from .views.org_event import judges_view
+    averages = {tid: v["average"] for tid, v in judges_view(db, event).items()}
+    if not averages:
+        return False
+    rows = order(db, event)
+    want = [r["team"]["id"] for r in sorted([r for r in rows if r["team"]["id"] in averages],
+                                            key=lambda r: (-averages[r["team"]["id"]], r["rank"]))]
+    want += [r["team"]["id"] for r in rows if r["team"]["id"] not in averages]
+    if want == [r["team"]["id"] for r in rows] and human_moved(db, event):
+        return False
+    order_by_judges(db, event, averages, by_email, role)
+    return True
+
+
+def scored_by(db: DB, event: dict, email: str) -> set[str]:
+    return {r["team_id"] for r in db.all("SELECT DISTINCT team_id FROM judge_scores WHERE event_id = ? AND judge_email = ?",
+                                          (event["id"], email))}
+
+
+def judges_done(db: DB, event: dict) -> tuple[int, int]:
+    """(judges who have scored every active team, all judges of the hackathon). Two queries, not one per judge."""
+    teams = {r["id"] for r in db.all("SELECT id FROM teams WHERE event_id = ? AND status = 'active'", (event["id"],))}
+    judges = [r["email"] for r in db.all("SELECT email FROM event_judges WHERE event_id = ?", (event["id"],))]
+    got: dict[str, set] = {}
+    for r in db.all("SELECT DISTINCT judge_email, team_id FROM judge_scores WHERE event_id = ?", (event["id"],)):
+        got.setdefault(r["judge_email"], set()).add(r["team_id"])
+    return sum(1 for j in judges if teams and teams <= got.get(j, set())), len(judges)
+
+
 def moves(db: DB, event: dict, limit: int = 30) -> list[dict]:
     return db.all("SELECT m.*, t.name, t.project_name FROM rank_moves m LEFT JOIN teams t ON t.id = m.team_id "
                   "WHERE m.event_id = ? ORDER BY m.created_at DESC LIMIT ?", (event["id"], limit))

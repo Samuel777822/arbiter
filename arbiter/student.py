@@ -58,7 +58,7 @@ def journey(event: dict, team: dict, members: list, rnds: list, check: dict) -> 
                       st, "Done." if st in AFTER else "Starts after the deadline. Your code is judged as it was at the deadline."),
                   "state": "now" if st == "judging" else ("done" if st in AFTER else "later")})
     steps.append({"key": "results", "title": "Results, feedback and certificates",
-                  "text": "The results are out." if st in AFTER else "They appear here once the organizers publish the results.",
+                  "text": "The results are out." if st in AFTER else "They appear here once the results are published.",
                   "state": "now" if st in AFTER else "later", "url": f"/e/{slug}/team/results", "action": "See your results"})
     nxt = next((s for s in steps if s["state"] == "todo"), None) or next((s for s in steps if s["state"] == "now"), None)
     if not nxt and open_ and team.get("project_name"):           # everything done before the deadline: say so, and offer sharing
@@ -138,24 +138,147 @@ def issued(db: DB, event: dict) -> list[dict]:
                   (event["id"],))
 
 
+def publish(db: DB, event: dict, org: dict, by_email: str, role: str) -> tuple[int, int]:
+    """Publishing is the judgment (4 Dec, boss): the order on screen becomes final, the leaderboard goes live, every project
+    gets its permanent page and every participant is emailed their result once. Shared by the organizer's results page and the
+    judges' room so both buttons do exactly the same. Certificates come after, as the last step (publish_certificates).
+    Returns (0, participants emailed)."""
+    if event["status"] in AFTER:
+        return 0, 0
+    db.update("events", {"id": event["id"]}, {"status": "results", "updated_at": now()})
+    db.audit("results_published", by_email, org_id=org["id"], event_id=event["id"], role=role)
+    event = db.one("SELECT * FROM events WHERE id = ?", (event["id"],))
+    made = 0                                                 # 4 Dec (boss): certificates are their own, last step (publish_certificates)
+    sent = 0
+    if not settings(event).get("results_emailed_at"):
+        sent = email_results(db, event, org)
+        conf = settings(event)
+        conf["results_emailed_at"] = now()
+        db.update("events", {"id": event["id"]}, {"settings": json.dumps(conf), "updated_at": now()})
+    notify_published(db, event, org, made, sent)
+    return made, sent
+
+
 def notify_published(db: DB, event: dict, org: dict, made: int, emailed: int) -> None:
-    """1 Dec (boss): the organizers and judges are told the results are out, the certificates issued and the participants
-    emailed, with where to see them."""
+    """The organizers and judges are told the results are out and the participants emailed, and that the last step is to
+    publish the certificates (from the organizers' certificates page or the judging room)."""
     from . import mail
     base = mail.base_url()
-    certs = db.value("SELECT COUNT(*) AS n FROM certificates WHERE event_id = ? AND kind = 'official'", (event["id"],), 0)
-    line = (f"{certs} official certificate{'s' if certs != 1 else ''} issued" if certs else "Certificates are off for this hackathon")
     told = (f"every participant ({emailed}) has been emailed their result" if emailed else "participants had already been emailed")
+    last = "Last step: publish every participant's certificate"
     for m in db.all("SELECT u.email FROM org_members m JOIN users u ON u.id = m.user_id WHERE m.org_id = ?", (org["id"],)):
-        mail.send(db, m["email"], f"{event['name']}: results published, certificates sent",
-                  f"The results of {event['name']} are published. {line}; {told}.\n\n"
-                  f"See and open every certificate (PDF or image), and its code, here:\n{base}/org/{org['slug']}/e/{event['slug']}/certificates\n\n"
-                  f"Anyone can check a certificate is genuine at {base}/verify, by typing its code or with a photo of its QR code.",
+        mail.send(db, m["email"], f"{event['name']}: results published",
+                  f"The results of {event['name']} are published and {told}. The leaderboard is live: "
+                  f"{base}/e/{event['slug']}/leaderboard\n\n{last} here:\n{base}/org/{org['slug']}/e/{event['slug']}/certificates",
                   kind="results_published", org_id=org["id"], event_id=event["id"])
     for j in db.all("SELECT email FROM event_judges WHERE event_id = ?", (event["id"],)):
         mail.send(db, j["email"], f"{event['name']}: the results are published",
-                  f"Thank you for judging {event['name']}. The organizers have published the results: {base}/{event['slug']}/leaderboard",
+                  f"Thank you for judging {event['name']}. The results are published: {base}/e/{event['slug']}/leaderboard\n\n"
+                  f"{last} from the judging room:\n{base}/judge/{event['slug']}#certificates",
                   kind="results_published", org_id=org["id"], event_id=event["id"])
+
+
+TEMPLATE_MAX = 8 * 1024 * 1024
+
+
+def save_template(db: DB, event: dict, data: bytes) -> str:
+    """The organizer's certificate design (PNG/JPG/WebP). Re-drawn by us so nothing but pixels is kept. Returns a problem to
+    show, or "" when saved. Shared by the organizers' certificates page and the judging room."""
+    import io
+    from PIL import Image
+    from . import files
+    if not data:
+        return "Choose your certificate design first (PNG or JPG)."
+    if len(data) > TEMPLATE_MAX:
+        return "The design can be at most 8 MB."
+    try:
+        im = Image.open(io.BytesIO(data))
+        im.verify()
+        im = Image.open(io.BytesIO(data)).convert("RGB")
+    except Exception:
+        return "That file isn't an image we can read. Upload a PNG or JPG."
+    if im.width < 800 or im.width > 8000 or im.height > 8000:
+        return "Use an image between 800 and 8,000 pixels wide (A4 at 150-300 dpi is ideal)."
+    buf = io.BytesIO()
+    im.save(buf, "PNG", optimize=True)
+    key = f"{event['id']}/certificate-template.png"
+    files.put(db, key, buf.getvalue(), "image/png")
+    conf = settings(event)
+    cert = dict(conf.get("cert") or {})
+    cert.update(template_key=key, name_x=cert.get("name_x", 50), name_y=cert.get("name_y", 50), name_size=cert.get("name_size", 5))
+    conf["cert"] = cert
+    db.update("events", {"id": event["id"]}, {"settings": json.dumps(conf), "updated_at": now()})
+    event["settings"] = json.dumps(conf)
+    return ""
+
+
+def preview_certificate(db: DB, event: dict, org: dict):
+    """A sample certificate on the uploaded design, with the name where the organizer placed it."""
+    from . import cards, files, mail
+    conf = settings(event).get("cert") or {}
+    template = files.get(db, conf.get("template_key")) if conf.get("template_key") else None
+    im = cards.certificate(name="Asha Rao", team="Team Lumen", project="FarmAssist", event_name=event["name"], org_name=org["name"],
+                           date_text="the last day of your hackathon", award="Winner · 1st place", code="ARB-SAMP-LE00",
+                           verify_url=f"{mail.base_url()}/c/ARB-SAMP-LE00", template=template, layout=conf)
+    im.thumbnail((1400, 1400))
+    return im
+
+
+def certs_out(event: dict) -> bool:
+    """Official certificates exist for participants only once someone pressed Publish certificates (4 Dec, boss)."""
+    return event["status"] in AFTER and bool((settings(event).get("cert") or {}).get("published_at"))
+
+
+def publish_certificates(db: DB, event: dict, org: dict, by_email: str, role: str) -> tuple[int, int]:
+    """The last step (4 Dec, boss): after the results, an organizer or a judge publishes every participant's official
+    certificate on the uploaded design. Each gets a code + QR anyone can verify at /verify, each participant is emailed theirs,
+    organizers and judges are told, and the hackathon is over (status closed). Returns (certificates made, participants emailed).
+    Raises ValueError with a message to show when it can't be done yet."""
+    from . import mail
+    if event["status"] not in AFTER:
+        raise ValueError("Publish the results first. Certificates are the last step.")
+    conf = settings(event)
+    cert = dict(conf.get("cert") or {})
+    if not cert.get("template_key"):
+        raise ValueError("Upload your certificate design first, then press Publish certificates.")
+    if cert.get("published_at"):
+        raise ValueError("The certificates are already published.")
+    cert.update(enabled=True, published_at=now(), published_by=by_email)
+    conf["cert"] = cert
+    db.update("events", {"id": event["id"]}, {"settings": json.dumps(conf), "status": "closed", "updated_at": now()})
+    event = db.one("SELECT * FROM events WHERE id = ?", (event["id"],))
+    made = create_all_certificates(db, event)
+    base = mail.base_url()
+    sent = 0
+    for p in participants(db, event):
+        row = db.one("SELECT * FROM certificates WHERE event_id = ? AND user_id = ? AND kind = 'official'", (event["id"], p["id"]))
+        if not row:
+            continue
+        first = (p["name"] or "").split(" ")[0]
+        mail.send(db, p["email"], f"Your certificate from {event['name']}",
+                  "\n".join([f"Hello {first}," if first else "Hello,", "",
+                             f"Your official certificate from {org['name']} for {event['name']} is ready"
+                             + (f", with your award: {row['award']}." if row["award"] else "."), "",
+                             "Download it (PDF or image) from your Results page:", f"{base}/e/{event['slug']}/team/results", "",
+                             f"Its code is {row['code']}. Anyone can check it is genuine at {base}/c/{row['code']}",
+                             f"or at {base}/verify, by typing the code or with a photo of its QR code.", "",
+                             "Thank you for taking part.", f"{org['name']}, with Arbiter"]),
+                  kind="certificate", org_id=org["id"], event_id=event["id"])
+        sent += 1
+    db.audit("certificates_published", by_email, org_id=org["id"], event_id=event["id"], role=role, made=made, emailed=sent)
+    done = (f"{made} official certificate{'s' if made != 1 else ''} issued and every participant ({sent}) emailed their "
+            f"results and certificate. The hackathon is over.")
+    for m in db.all("SELECT u.email FROM org_members m JOIN users u ON u.id = m.user_id WHERE m.org_id = ?", (org["id"],)):
+        mail.send(db, m["email"], f"{event['name']}: certificates published, the hackathon is over",
+                  f"{done}\n\nSee and open every certificate (PDF or image), and its code, here:\n"
+                  f"{base}/org/{org['slug']}/e/{event['slug']}/certificates\n\n"
+                  f"Anyone can check a certificate is genuine at {base}/verify, by typing its code or with a photo of its QR code.",
+                  kind="certificates_published", org_id=org["id"], event_id=event["id"])
+    for j in db.all("SELECT email FROM event_judges WHERE event_id = ?", (event["id"],)):
+        mail.send(db, j["email"], f"{event['name']}: certificates published, the hackathon is over",
+                  f"{done}\n\nThank you for judging. The final leaderboard: {base}/e/{event['slug']}/leaderboard",
+                  kind="certificates_published", org_id=org["id"], event_id=event["id"])
+    return made, sent
 
 
 def create_all_certificates(db: DB, event: dict) -> int:
@@ -178,7 +301,7 @@ def email_results(db: DB, event: dict, org: dict) -> int:
         team = db.one("SELECT * FROM teams WHERE id = ?", (p["team_id"],))
         got = awards(db, event, team)
         first = (p["name"] or "").split(" ")[0]
-        official = (conf.get("cert") or {}).get("enabled")
+        official = (conf.get("cert") or {}).get("published_at")
         link = f"{base}/e/{event['slug']}/team/results"
         lines = [f"Hello {first}," if first else "Hello,", "",
                  f"The results of {event['name']} have been announced.", ""]
@@ -188,7 +311,8 @@ def email_results(db: DB, event: dict, org: dict) -> int:
                   "On that page you can:",
                   "  - see the final leaderboard and where your team placed",
                   *(["  - read the judges' feedback on your project"] if (conf.get("feedback") or {}).get("enabled") else []),
-                  *([f"  - download your certificate from {org['name']} (PDF or image)"] if official else []),
+                  *([f"  - download your certificate from {org['name']} (PDF or image)"] if official else
+                    [f"  - your certificate from {org['name']} follows in a separate email"]),
                   "  - download your certificate of participation from Arbiter by TechGates", "",
                   f"Share your project: {base}/e/{event['slug']}/team/share", "",
                   "Thank you for taking part.", f"{org['name']}, with Arbiter"]

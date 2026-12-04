@@ -8,7 +8,7 @@
   <div class="over">{{ event.org_name }} · {{ event.name }}</div>
   <h1>Leaderboard, <span class="serif">decided by the judges.</span></h1>
   {% if after %}<p class="lede">The final results, decided by the judges.</p>
-  {% elif event.status == 'judging' %}<p class="lede">The hackathon has ended and the judges are deciding. The leaderboard appears here only once the organizers publish their final decision.</p>
+  {% elif event.status == 'judging' %}<p class="lede">The hackathon has ended and the judges are deciding. The leaderboard appears here only once the results are published.</p>
   {% else %}<p class="lede">The hackathon is on. The leaderboard appears only once the judges' final decision is published.</p>{% endif %}
 </div>
 
@@ -34,7 +34,7 @@
   <section class="panel lb-pre">
     {% if event.status in ('ready', 'live') and stats.deadline %}{{ countdown(stats) }}{% endif %}
     {% if event.status == 'judging' %}<div class="lb-wait"><span class="live-dot" aria-hidden="true"></span> The judges are deciding.
-      The podium appears here the moment the organizers publish their decision.</div>{% endif %}
+      The podium appears here the moment the results are published.</div>{% endif %}
     {{ figures(stats) }}
   </section>
   {% if entrants %}
