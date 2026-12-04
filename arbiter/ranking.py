@@ -38,6 +38,8 @@ def order(db: DB, event: dict) -> list[dict]:
         averages, finished, _ = score_state(db, event, {t["id"] for t in teams})
         if averages and (finished or event.get("status") != "judging"):
             out = judged_order(out, averages)
+        else:
+            averages = {}       # judges score independently: nobody sees others' scores until the ranking follows them
     for i, r in enumerate(out, start=1):
         r["rank"] = i
         avg = averages.get(r["team"]["id"])

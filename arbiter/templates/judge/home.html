@@ -168,10 +168,10 @@
 
     {% if judge_mode and mine %}
     <details class="my-scores spot">
-      <summary><b>Your scores so far</b> <span class="muted small">{{ mine | length }} team{{ 's' if mine | length != 1 }}, yours{{ ", all judges'" if judges_n > 1 }} and Arbiter's (out of 100)</span></summary>
-      <table class="my-table"><thead><tr><th>Team</th><th>Yours</th>{% if judges_n > 1 %}<th>Judges</th>{% endif %}<th>Arbiter</th></tr></thead><tbody>
+      <summary><b>Your scores so far</b> <span class="muted small">{{ mine | length }} team{{ 's' if mine | length != 1 }}, yours{{ ", all judges'" if judges_n > 1 and by_scores }} and Arbiter's (out of 100)</span></summary>
+      <table class="my-table"><thead><tr><th>Team</th><th>Yours</th>{% if judges_n > 1 and by_scores %}<th>Judges</th>{% endif %}<th>Arbiter</th></tr></thead><tbody>
       {% for r in room.all | sort(attribute='team.name') if r.team.id in mine %}{% set m = mine[r.team.id] %}
-        <tr><td><a href="/judge/{{ event.slug }}/t/{{ r.team.slug }}">{{ r.team.project_name or r.team.name }}</a></td><td><b>{{ m }}</b></td>{% if judges_n > 1 %}<td>{{ finals.get(r.team.id, '—') }}</td>{% endif %}
+        <tr><td><a href="/judge/{{ event.slug }}/t/{{ r.team.slug }}">{{ r.team.project_name or r.team.name }}</a></td><td><b>{{ m }}</b></td>{% if judges_n > 1 and by_scores %}<td>{{ finals.get(r.team.id, '—') }}</td>{% endif %}
           <td>{{ r.score if r.score is not none else '—' }}{% if r.score is not none and (m - r.score) | abs >= 15 %} <span class="small muted">({{ 'you: higher' if m > r.score else 'you: lower' }})</span>{% endif %}</td></tr>{% endfor %}
       </tbody></table>
       <p class="small muted" style="margin:10px 0 0">Two teams side by side? <a href="/judge/{{ event.slug }}/compare">Compare them →</a></p>

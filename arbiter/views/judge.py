@@ -44,7 +44,7 @@ def register(app):
         return render_template("judge/home.html", event=event, o=reports.overview(g.db, event), room=reports.room(g.db, event),
                                scored=my_scored(event), mine=reports.judge_totals(g.db, event, g.user["email"]), tab="home",
                                moves=recent_moves(g.db, event), judges_n=judges_n, judges_finished=judges_finished, ranked_by_scores=ranked_by_scores,
-                               finals={tid: "%g" % round(v, 1) for tid, v in averages.items()},
+                               finals={tid: "%g" % round(v, 1) for tid, v in averages.items()} if ranked_by_scores else {},
                                cert=student.settings(event).get("cert") or {}, certs_made=g.db.value(
                                    "SELECT COUNT(*) AS n FROM certificates WHERE event_id = ? AND kind = 'official'", (event["id"],), 0)
                                if event["status"] == "closed" else 0)
