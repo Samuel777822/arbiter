@@ -282,3 +282,40 @@ def test_judged_order_sorts_by_score_then_arbiters_score_and_puts_unscored_teams
     rows = [row("A", 90, 1), row("B", 80, 2), row("C", 70, 3), row("D", 95, 4)]
     got = ranking.judged_order(rows, {"A": 60.0, "B": 75.5, "C": 75.5})
     assert [r["team"]["id"] for r in got] == ["B", "C", "A", "D"]                 # 75.5 tie → B (Arbiter 80) before C (70); D unscored last
+
+
+def test_any_number_of_judges_all_submit_and_all_count(app, monkeypatch):
+    """9 Dec (boss): not only 3 judges: however many the organization puts on the hackathon. Ten judges here; the results
+    wait for every one of them, and the final check shows every judge's own column."""
+    c, token, org, slug, judge, jtoken = judged_event(app, monkeypatch)
+    leave_out_ada(c, token, org, slug)
+    e = one("SELECT * FROM events WHERE slug = ?", (slug,))
+    base = f"/org/{org['slug']}/e/{slug}"
+    teams = [t for t in all_("SELECT * FROM teams WHERE event_id = ? ORDER BY project_name", (e["id"],))]
+    judges = [(judge, jtoken, "Ritika Kapoor")]
+    for i in range(9):
+        email, name = f"j{i}@judges.org", f"Judge{i} Panel"
+        c.post(f"/org/{org['slug']}/judges", data={"csrf": token, "email": email, "name": name})
+        c.post(f"{base}/setup/judges", data={"csrf": token, "do": "assign", "email": email})
+        client = app.test_client()
+        judges.append((client, sign_in(client, email, name), name))
+    assert len(all_("SELECT * FROM event_judges WHERE event_id = ? AND skipped_at = ''", (e["id"],))) == 10
+    for n, (client, tok, _) in enumerate(judges):
+        for k, t in enumerate(teams):
+            score(client, tok, slug, t, 3 + (n + k) % 7)                            # every judge has their own habits
+        client.post(f"/judge/{slug}/submit", data={"csrf": tok})
+        done = one("SELECT COUNT(*) AS n FROM event_judges WHERE event_id = ? AND submitted_at != ''", (e["id"],))["n"]
+        assert done == n + 1
+        if n < 9:                                                                   # still sealed for everyone
+            assert c.post(f"{base}/publish", data={"csrf": token}).status_code == 302
+            assert one("SELECT status FROM events WHERE id = ?", (e["id"],))["status"] == "judging"
+            assert f"{n + 1} of 10 judges submitted" in c.get(f"{base}/results").get_data(as_text=True)
+    page = c.get(f"{base}/results").get_data(as_text=True)
+    assert "Every judge has submitted." in page and page.count('<i class="on"></i>') == 10
+    check = c.get(f"{base}/publish").get_data(as_text=True)
+    assert "(10 judges" in check and "pb-wide" in check
+    assert all(f">{name.split(' ')[0]}<" in check for _, _, name in judges)          # a column for every judge
+    p = ranking.panel(DB(), e)
+    assert p["revealed"] and len(p["final"]) == 3 and all(len(v) == 10 for v in p["per"].values())
+    c.post(f"{base}/publish", data={"csrf": token})
+    assert one("SELECT status FROM events WHERE id = ?", (e["id"],))["status"] == "results"

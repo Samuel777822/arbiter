@@ -1847,7 +1847,11 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
 .jx{padding:22px 24px; margin:0 0 24px}
 .jx-head{display:flex; justify-content:space-between; align-items:flex-end; gap:20px; flex-wrap:wrap; padding-bottom:16px; border-bottom:1px solid var(--line)}
 .jx-head h3{margin:8px 0 0; font-size:20px; letter-spacing:-.01em}
-.jx-meter{display:flex; gap:5px}
+.jx-meter{display:flex; flex-wrap:wrap; justify-content:flex-end; gap:5px; max-width:min(100%, 460px)}
+.jx-meter.many{gap:3px}
+.jx-meter.many i{width:12px; height:12px; border-radius:3px}
+.pb-wide th,.pb-wide td{white-space:nowrap}
+.pb-wide th:nth-child(2),.pb-wide td:nth-child(2){position:sticky; left:0; z-index:1; background:var(--panel)}
 .jx-meter i{width:26px; height:26px; border-radius:7px; background:var(--panel-2); border:1px solid var(--line-2)}
 .jx-meter i.on{background:linear-gradient(180deg, var(--b2), var(--b1)); border-color:transparent; box-shadow:0 0 14px -3px var(--b1)}
 .jx-list{list-style:none; margin:0; padding:0}

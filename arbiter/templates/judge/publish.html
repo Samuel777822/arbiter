@@ -13,7 +13,7 @@
 </section>
 
 {% set many = jp.judges | selectattr('counted') | list %}
-{% set cols = many if 1 < many | length <= 6 else [] %}
+{% set cols = many if many | length > 1 else [] %}{# every judge who counts gets a column, however many: the table scrolls sideways #}
 <div class="pb-warn" role="alert">
   <span class="pb-warn-ic" aria-hidden="true">!</span>
   <div><b>If you continue, you cannot change the order of the ranking any more.</b> No score can change either. The ranking below
@@ -26,7 +26,7 @@
     so a strict judge and a generous judge count the same, then averaged. The plain average and every judge's own total are shown
     beside it.{% elif many %}Ranked by the judge's score.{% else %}No judge scores this hackathon: the order is the one on the results page.{% endif %}
     When two teams have the same score, the one Arbiter scored higher goes first.</div>
-  <div class="table-wrap"><table class="plain pb-table">
+  <div class="table-wrap"><table class="plain pb-table{{ ' pb-wide' if cols | length > 6 }}">
     <thead><tr><th>Place</th><th>Team</th>{% if many %}<th>Final score</th>{% endif %}{% if many | length > 1 %}<th>Average</th>{% endif %}
       {% for j in cols %}<th title="{{ j.email }}">{{ j.name.split(' ')[0] }}</th>{% endfor %}
       {% if not org and not cols %}<th>Yours</th>{% endif %}<th>Arbiter</th></tr></thead>

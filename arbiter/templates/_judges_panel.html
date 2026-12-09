@@ -7,7 +7,7 @@
       {% if jp.revealed %}<h3>Every judge has submitted. <span class="serif">The scores are in.</span></h3>
       {% else %}<h3>{{ jp.submitted }} of {{ jp.active }} judge{{ 's' if jp.active != 1 }} submitted. <span class="serif">Scores stay sealed until all have.</span></h3>{% endif %}
     </div>
-    <div class="jx-meter" role="progressbar" aria-valuemin="0" aria-valuemax="{{ jp.active }}" aria-valuenow="{{ jp.submitted }}"
+    <div class="jx-meter{{ ' many' if jp.active > 12 }}" role="progressbar" aria-valuemin="0" aria-valuemax="{{ jp.active }}" aria-valuenow="{{ jp.submitted }}"
          aria-label="{{ jp.submitted }} of {{ jp.active }} judges submitted">
       {% for j in jp.judges if not j.skipped %}<i class="{{ 'on' if j.submitted or jp.revealed }}"></i>{% endfor %}
     </div>
