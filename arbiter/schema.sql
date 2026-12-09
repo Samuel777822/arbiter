@@ -135,6 +135,9 @@ CREATE TABLE IF NOT EXISTS event_judges (
   name TEXT NOT NULL DEFAULT '',
   expertise TEXT NOT NULL DEFAULT '',
   invited_by TEXT NOT NULL DEFAULT '',
+  submitted_at TEXT NOT NULL DEFAULT '',       -- the judge submitted their scores: locked until an organizer reopens them
+  skipped_at TEXT NOT NULL DEFAULT '',         -- the organizer continued without this judge: their scores don't count
+  skipped_by TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   PRIMARY KEY (event_id, email)
 );

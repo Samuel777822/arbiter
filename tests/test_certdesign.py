@@ -10,7 +10,7 @@ import json
 from PIL import Image
 
 from arbiter import cards
-from tests.conftest import sign_in
+from tests.conftest import sign_in, without_judges
 from tests.test_certificates_flow import design
 from tests.test_engine import all_, one
 from tests.test_judges import judged_event
@@ -18,6 +18,7 @@ from tests.test_judges import judged_event
 
 def results_out(c, token, org, slug, awards=None):
     base = f"/org/{org['slug']}/e/{slug}"
+    without_judges(c, token, base)
     c.post(f"{base}/results", data={"csrf": token, "do": "publish", **(awards or {})})
     c.post(f"{base}/publish", data={"csrf": token})
     return base

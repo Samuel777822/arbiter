@@ -3,6 +3,8 @@ team to any place, and once someone has, the human order (human_rank) is the one
 kept with who made it and when."""
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from . import engine, quote, events as ev
 from .db import DB, new_id, now
 
@@ -33,59 +35,170 @@ def order(db: DB, event: dict) -> list[dict]:
                     "key": ((g["human_rank"] if moved and g["human_rank"] else g["ai_rank"]) if g else 10**6,
                             -((rep or {}).get("score") or -1), (t["project_name"] or t["name"]).lower())})
     out.sort(key=lambda r: r["key"])
-    averages: dict[str, float] = {}
-    if event.get("status") in ("judging", "results", "closed"):
-        averages, finished, _ = score_state(db, event, {t["id"] for t in teams})
-        if averages and (finished or event.get("status") != "judging"):
-            out = judged_order(out, averages)
-        else:
-            averages = {}       # judges score independently: nobody sees others' scores until the ranking follows them
+    p = panel(db, event, {t["id"] for t in teams}) if event.get("status") in ("judging", "results", "closed") else None
+    final = p["final"] if p and p["revealed"] else {}   # nobody sees any judge's scores until every judge has submitted
+    if final:
+        out = judged_order(out, final)
     for i, r in enumerate(out, start=1):
         r["rank"] = i
-        avg = averages.get(r["team"]["id"])
-        r["avg"] = None if avg is None else "%g" % round(avg, 1)   # the judges' score as shown (82, 81.5); None = no judge yet
+        r["avg"] = shown(final.get(r["team"]["id"]))       # the judges' final score as shown (82, 81.5); None = not scored
+        r["raw"] = shown(p["raw"].get(r["team"]["id"])) if p and final else None
     return out
 
 
-def score_state(db: DB, event: dict, team_ids: set | None = None) -> tuple[dict[str, float], int, int]:
-    """(judges' average per team out of 100, judges who scored every active team, all judges). Each judge's total is weighted
-    by the organizer's criteria and rounded as the judge sees it; the average across judges is exact. Two queries."""
+# ── 9 Dec (boss): many judges. Each judge scores every team, then SUBMITS (their scores lock). Nobody sees any judge's scores
+#    until every judge has submitted (or the organizer continued without a judge who never came). Then the scores are
+#    normalised, so a strict judge and a generous judge count the same, and a judge or an organizer publishes. ──
+
+MIN_TEAMS_TO_NORMALISE = 3     # with fewer teams a judge's "spread" means nothing: their scores are kept as given
+
+
+def shown(v: float | None) -> str | None:
+    """A score as people read it: one decimal at most, kept inside 0-100 (the ranking itself uses the exact value)."""
+    return None if v is None else "%g" % round(max(0.0, min(100.0, v)), 1)
+
+
+def normalise(per_judge: Mapping[str, Mapping[str, float]]) -> dict[str, float]:
+    """Z-score normalisation. per_judge = {judge: {team: that judge's total out of 100}} -> {team: final score}.
+
+    A strict judge may give 40-60 and a generous one 70-95 for the same work. Each judge's score becomes how far the team
+    sits above or below THAT judge's own average, measured in THAT judge's own spread (standard deviation): z = (x - mean) / sd.
+    The z is mapped back onto a familiar 0-100 scale (the judges' typical average and typical spread), and a team's final
+    score is the average over the judges who scored it. One judge: the final score is exactly their own score. A judge who
+    gave every team the same score has no preference, so they move no team (everyone sits at the typical average)."""
+    stats = {}
+    for email, scores in per_judge.items():
+        vals = list(scores.values())
+        if vals:
+            m = sum(vals) / len(vals)
+            stats[email] = (m, (sum((x - m) ** 2 for x in vals) / len(vals)) ** 0.5, len(vals))
+    if not stats:
+        return {}
+    mean_ref = sum(m for m, _, _ in stats.values()) / len(stats)
+    spreads = [sd for _, sd, n in stats.values() if sd > 0 and n >= MIN_TEAMS_TO_NORMALISE]
+    sd_ref = sum(spreads) / len(spreads) if spreads else 0.0
+    fair: dict[str, list] = {}
+    for email, scores in per_judge.items():
+        m, sd, n = stats[email]
+        for tid, x in scores.items():
+            if n < MIN_TEAMS_TO_NORMALISE:
+                b = x                                           # too few teams to know this judge's habits
+            elif sd > 0:
+                b = mean_ref + (x - m) / sd * sd_ref
+            else:
+                b = mean_ref                                    # gave every team the same score: no preference to keep
+            fair.setdefault(tid, []).append(b)
+    return {tid: sum(v) / len(v) for tid, v in fair.items()}
+
+
+def panel(db: DB, event: dict, team_ids: set | None = None) -> dict:
+    """Everything about the judges of one hackathon, in three queries:
+    judges: [{email, name, scored, submitted, skipped, counted}] · active: judges not left out · submitted: of those, how many
+    submitted · waiting: the active judges who haven't · revealed: every active judge has submitted (or the results are out)
+    · can_publish · per: {team: {judge: total}} · raw: {team: plain average} · final: {team: normalised score}.
+    Only counted judges' scores are used: submitted and not left out. (Results published before 9 Dec had no submit step:
+    there every judge who wasn't left out counts.)"""
     if team_ids is None:
         team_ids = {r["id"] for r in db.all("SELECT id FROM teams WHERE event_id = ? AND status = 'active'", (event["id"],))}
-    per: dict[tuple, list] = {}
+    sums: dict[tuple, list] = {}
     for r in db.all("SELECT s.judge_email, s.team_id, s.score, c.weight FROM judge_scores s JOIN criteria c ON c.id = s.criterion_id "
                     "WHERE s.event_id = ?", (event["id"],)):
-        got = per.setdefault((r["judge_email"], r["team_id"]), [0.0, 0.0])
+        got = sums.setdefault((r["judge_email"], r["team_id"]), [0.0, 0.0])
         got[0] += r["weight"] * r["score"]
         got[1] += r["weight"]
-    totals: dict[str, list] = {}
-    covered: dict[str, set] = {}
-    for (email, tid), (num, w) in per.items():
+    totals: dict[str, dict[str, int]] = {}                      # {judge: {team: total out of 100, rounded as the judge sees it}}
+    for (email, tid), (num, w) in sums.items():
         if w and tid in team_ids:
-            totals.setdefault(tid, []).append(round(10 * num / w))
-            covered.setdefault(email, set()).add(tid)
-    judges = [r["email"] for r in db.all("SELECT email FROM event_judges WHERE event_id = ?", (event["id"],))]
-    finished = sum(1 for j in judges if team_ids and team_ids <= covered.get(j, set()))
-    return {tid: sum(v) / len(v) for tid, v in totals.items()}, finished, len(judges)
+            totals.setdefault(email, {})[tid] = round(10 * num / w)
+    after = event.get("status") in ("results", "closed")
+    rows = db.all("SELECT email, name, submitted_at, skipped_at FROM event_judges WHERE event_id = ? ORDER BY created_at, email",
+                  (event["id"],))
+    legacy = after and not any(r["submitted_at"] or r["skipped_at"] for r in rows)
+    judges = []
+    for r in rows:
+        scored = len(totals.get(r["email"], {}))
+        judges.append({"email": r["email"], "name": r["name"] or r["email"].split("@")[0], "scored": scored,
+                       "all_scored": bool(team_ids) and scored >= len(team_ids), "submitted": bool(r["submitted_at"]),
+                       "submitted_at": r["submitted_at"], "skipped": bool(r["skipped_at"]),
+                       "counted": not r["skipped_at"] and (bool(r["submitted_at"]) or legacy)})
+    active = [j for j in judges if not j["skipped"]]
+    done = [j for j in active if j["submitted"] or legacy]
+    revealed = after or (event.get("status") == "judging" and bool(active) and len(done) == len(active))
+    use = {j["email"]: totals.get(j["email"], {}) for j in judges if j["counted"]}
+    per: dict[str, dict[str, int]] = {}
+    for email, scores in use.items():
+        for tid, v in scores.items():
+            per.setdefault(tid, {})[email] = v
+    return {"judges": judges, "active": len(active), "submitted": len(done), "waiting": [j for j in active if not (j["submitted"] or legacy)],
+            "revealed": revealed, "can_publish": event.get("status") == "judging" and len(done) == len(active),
+            "teams": len(team_ids), "per": per, "raw": {tid: sum(v.values()) / len(v) for tid, v in per.items()},
+            "final": normalise(use) if revealed else {}}
 
 
-def publish_rows(db: DB, event: dict, email: str = "") -> tuple[list[dict], int, int]:
-    """The final check before publishing (4 Dec, boss): the ranking exactly as it will be published, each team with the judges'
-    average, this judge's own total and Arbiter's score. Returns (rows, judges who scored every team, all judges)."""
-    from . import reports
+def submit(db: DB, event: dict, email: str) -> dict:
+    """A judge submits their scores: they lock. Every team must be scored first. Returns the panel after submitting."""
+    p = panel(db, event)
+    me = next((j for j in p["judges"] if j["email"] == email), None)
+    if not me:
+        raise ValueError("Only this hackathon's judges submit scores.")
+    if me["skipped"]:
+        raise ValueError("The organizers are continuing without your scores. Ask them to count you again first.")
+    if not me["all_scored"]:
+        raise ValueError(f"Score every team first: {p['teams'] - me['scored']} still to score.")
+    if not me["submitted"]:
+        db.run("UPDATE event_judges SET submitted_at = ? WHERE event_id = ? AND email = ?", (now(), event["id"], email))
+        db.audit("scores_submitted", email, org_id=event["org_id"], event_id=event["id"])
+    p = panel(db, event)
+    if p["revealed"]:
+        follow_judges(db, event, email, "judge")                # the last judge submitted: the ranking is the final scores now
+    return p
+
+
+def set_judge(db: DB, event: dict, email: str, do: str, by_email: str) -> str:
+    """The organizer's controls for one judge, while judging: reopen (their scores unlock; hidden again from everyone until
+    they submit again), skip (continue without them: their scores stop counting), count (count them again). Returns a message."""
+    j = db.one("SELECT * FROM event_judges WHERE event_id = ? AND email = ?", (event["id"], email))
+    if not j:
+        raise ValueError("That judge is not on this hackathon.")
+    name = j["name"] or email
+    if do == "reopen":
+        db.run("UPDATE event_judges SET submitted_at = '' WHERE event_id = ? AND email = ?", (event["id"], email))
+        msg = f"{name}'s scores are open again. Everyone's scores stay hidden until {name} submits again."
+    elif do == "skip":
+        db.run("UPDATE event_judges SET skipped_at = ?, skipped_by = ? WHERE event_id = ? AND email = ?", (now(), by_email, event["id"], email))
+        msg = f"Continuing without {name}: their scores don't count."
+    elif do == "count":
+        db.run("UPDATE event_judges SET skipped_at = '', skipped_by = '' WHERE event_id = ? AND email = ?", (event["id"], email))
+        msg = f"{name} counts again. Their scores count once they submit."
+    else:
+        raise ValueError("Unknown action.")
+    db.audit("judge_" + do, by_email, org_id=event["org_id"], event_id=event["id"], judge=email)
+    if panel(db, event)["revealed"]:
+        follow_judges(db, event, by_email, "organizer")
+    return msg
+
+
+def score_state(db: DB, event: dict, team_ids: set | None = None) -> tuple[dict[str, float], int, int]:
+    """(the final scores, {} until every judge has submitted; judges who submitted; judges who count)."""
+    p = panel(db, event, team_ids)
+    return p["final"], p["submitted"], p["active"]
+
+
+def publish_rows(db: DB, event: dict, email: str = "") -> tuple[list[dict], dict]:
+    """The final check before publishing (4 Dec, boss): the ranking exactly as it will be published, each team with its final
+    (normalised) score, the plain average, every judge's own total and Arbiter's score. Returns (rows, panel)."""
     rows = order(db, event)
-    averages, finished, n = score_state(db, event, {r["team"]["id"] for r in rows})
-    mine = reports.judge_totals(db, event, email) if email else {}
-    return ([{**r, "avg": averages.get(r["team"]["id"]), "mine": mine.get(r["team"]["id"]),
-              "ai": (r["report"] or {}).get("score")} for r in rows], finished, n)
+    p = panel(db, event, {r["team"]["id"] for r in rows})
+    return ([{**r, "final": p["final"].get(r["team"]["id"]), "per": p["per"].get(r["team"]["id"], {}),
+              "mine": p["per"].get(r["team"]["id"], {}).get(email) if email else None, "ai": (r["report"] or {}).get("score")} for r in rows], p)
 
 
 def by_scores(db: DB, event: dict) -> bool:
-    """True when the ranking is the judges' scores (see order): arrows can't change it."""
+    """True when the ranking is the judges' final scores (see order): arrows can't change it."""
     if event.get("status") not in ("judging", "results", "closed"):
         return False
-    averages, finished, _ = score_state(db, event)
-    return bool(averages) and (bool(finished) or event.get("status") != "judging")
+    p = panel(db, event)
+    return bool(p["final"])
 
 
 def tiers(db: DB, event: dict) -> dict:
@@ -151,7 +264,8 @@ def judged_order(rows: list[dict], averages: dict[str, float]) -> list[dict]:
 
 
 def judge_averages(db: DB, event: dict) -> dict[str, float]:
-    """{team_id: the judges' average score out of 100}, exact (not rounded), so 82.4 beats 82.0 instead of tying."""
+    """{team_id: the judges' final (normalised) score out of 100}, exact (not rounded), so 82.4 beats 82.0 instead of tying.
+    Empty until every judge has submitted."""
     return score_state(db, event)[0]
 
 
@@ -172,8 +286,8 @@ def order_by_judges(db: DB, event: dict, averages: dict[str, float], by_email: s
 
 
 def follow_judges(db: DB, event: dict, by_email: str, role: str) -> bool:
-    """4 Dec (boss): the judges' scores are final. The shared order becomes the judges' average scores, highest first; equal
-    scores go to the team Arbiter scored higher. Runs when a judge has scored every team and again at publishing, so the
+    """4 Dec (boss): the judges' scores are final. The shared order becomes the judges' final (normalised) scores, highest
+    first; equal scores go to the team Arbiter scored higher. Runs when the last judge submits and again at publishing, so the
     published ranking is always the scores. Nothing is written when the order already matches. Returns True if it changed."""
     averages = judge_averages(db, event)
     if not averages:
@@ -193,7 +307,7 @@ def scored_by(db: DB, event: dict, email: str) -> set[str]:
 
 
 def judges_done(db: DB, event: dict) -> tuple[int, int]:
-    """(judges who have scored every active team, all judges of the hackathon)."""
+    """(judges who have submitted their scores, judges who count: everyone the organizer hasn't left out)."""
     _, finished, n = score_state(db, event)
     return finished, n
 

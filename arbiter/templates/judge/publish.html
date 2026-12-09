@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{# 4 Dec (boss): the last look before publishing. A warning that this is final, the exact ranking that will be published (the
-   judges' scores; equal scores → Arbiter's higher score first), then "Publish anyway" or "Look at the scores again".
-   Used by judges (with a "Change score" link per team that comes back here) and organizers. #}
+{# 4 Dec (boss): the last look before publishing. A warning that this is final, the exact ranking that will be published, then
+   "Publish anyway" or go back. 9 Dec (boss): only after every judge submitted; the final (normalised) score, the plain average
+   and every judge's own total. Used by judges and organizers. #}
 {% block look %}new{% endblock %}
 {% block title %}Publish the results · {{ event.name }}{% endblock %}
 {% block nav %}{% if org %}{% include "org/_event_nav.html" %}{% else %}{% include "judge/_nav.html" %}{% endif %}{% endblock %}
@@ -12,27 +12,34 @@
   <h1>This ranking is final <span class="serif">once you publish it.</span></h1>
 </section>
 
+{% set many = jp.judges | selectattr('counted') | list %}
+{% set cols = many if 1 < many | length <= 6 else [] %}
 <div class="pb-warn" role="alert">
   <span class="pb-warn-ic" aria-hidden="true">!</span>
   <div><b>If you continue, you cannot change the order of the ranking any more.</b> No score can change either. The ranking below
     is published as it is: the leaderboard goes live and every participant sees their result and is emailed at once.
-    {% if judges_n > 1 and judges_finished < judges_n %}<br><b>{{ judges_n - judges_finished }} of {{ judges_n }} judges</b> have not scored every team yet.{% endif %}
-    {% if left %}<br><b>You still have {{ left }} team{{ 's' if left != 1 }} to score.</b> Score every team before publishing.{% endif %}</div>
+    {% if many %}<br>Every judge has submitted ({{ many | length }} judge{{ 's' if many | length != 1 }}{% if jp.judges | selectattr('skipped') | list %}; {{ jp.judges | selectattr('skipped') | list | length }} left out by the organizers{% endif %}).{% endif %}</div>
 </div>
 
 <div class="panel pb-list">
-  <div class="pb-note">Ranked by the judges' scores, highest first. When two teams have the same score, the one Arbiter scored higher goes first.</div>
+  <div class="pb-note">{% if many | length > 1 %}Ranked by the judges' <b>final score</b>: each judge's scores put on one common scale (normalised),
+    so a strict judge and a generous judge count the same, then averaged. The plain average and every judge's own total are shown
+    beside it.{% elif many %}Ranked by the judge's score.{% else %}No judge scores this hackathon: the order is the one on the results page.{% endif %}
+    When two teams have the same score, the one Arbiter scored higher goes first.</div>
   <div class="table-wrap"><table class="plain pb-table">
-    <thead><tr><th>Place</th><th>Team</th><th>Judges' score</th>{% if not org %}<th>Yours</th>{% endif %}<th>Arbiter</th>{% if not org %}<th></th>{% endif %}</tr></thead>
+    <thead><tr><th>Place</th><th>Team</th>{% if many %}<th>Final score</th>{% endif %}{% if many | length > 1 %}<th>Average</th>{% endif %}
+      {% for j in cols %}<th title="{{ j.email }}">{{ j.name.split(' ')[0] }}</th>{% endfor %}
+      {% if not org and not cols %}<th>Yours</th>{% endif %}<th>Arbiter</th></tr></thead>
     <tbody>
     {% for r in rows %}{% set t = r.team %}
       <tr id="pb-{{ t.slug }}">
         <td class="pb-rank">{{ r.rank }}</td>
         <td><b>{{ t.project_name or t.name }}</b>{% if t.project_name and t.project_name != t.name %} <small class="muted">· {{ t.name }}</small>{% endif %}</td>
-        <td class="pb-num">{% if r.avg is not none %}<b>{{ '%g' % (r.avg | round(1)) }}</b>{% else %}<span class="muted">Not scored</span>{% endif %}</td>
-        {% if not org %}<td class="pb-num">{{ r.mine if r.mine is not none else '—' }}</td>{% endif %}
+        {% if many %}<td class="pb-num">{% if r.avg is not none %}<b>{{ r.avg }}</b>{% else %}<span class="muted">Not scored</span>{% endif %}</td>{% endif %}
+        {% if many | length > 1 %}<td class="pb-num muted">{{ r.raw if r.raw is not none else '—' }}</td>{% endif %}
+        {% for j in cols %}<td class="pb-num{{ ' pb-me' if not org and j.email == g.user.email }}">{{ r.per.get(j.email, '—') }}</td>{% endfor %}
+        {% if not org and not cols %}<td class="pb-num">{{ r.mine if r.mine is not none else '—' }}</td>{% endif %}
         <td class="pb-num muted">{{ r.ai if r.ai is not none else '—' }}</td>
-        {% if not org %}<td><a class="btn sm quiet" href="/judge/{{ event.slug }}/t/{{ t.slug }}?from=publish#your-scores">Change score</a></td>{% endif %}
       </tr>
     {% endfor %}
     </tbody>
@@ -41,12 +48,13 @@
 
 <div class="pb-actions">
   {% if org %}
-  <a class="btn quiet big" href="/org/{{ org.slug }}/e/{{ event.slug }}/results#ranking">← Look at the scores again</a>
+  <a class="btn quiet big" href="/org/{{ org.slug }}/e/{{ event.slug }}/results#ranking">← Back to the results</a>
   {% else %}
-  <a class="btn quiet big" href="/judge/{{ event.slug }}#ranking">← Look at the scores again</a>
+  <a class="btn quiet big" href="/judge/{{ event.slug }}#ranking">← Back to the ranking</a>
   {% endif %}
   <form method="post" action="{{ action }}"><input type="hidden" name="csrf" value="{{ csrf }}">
-    <button class="btn big" type="submit"{{ ' disabled' if left }}>Publish anyway</button></form>
+    <button class="btn big" type="submit">Publish anyway</button></form>
 </div>
-{% if not org %}<p class="small muted pb-foot">Want to change a score? Press <b>Change score</b> on the team, save, and you come back here with the ranking rearranged.</p>{% endif %}
+<p class="small muted pb-foot">A score looks wrong? {% if org %}Reopen that judge's scores on the results page{% else %}Ask an organizer to reopen your scores{% endif %}:
+  everyone's scores are sealed again until that judge submits again.</p>
 {% endblock %}

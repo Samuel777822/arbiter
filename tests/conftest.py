@@ -68,3 +68,17 @@ def db(app):
     yield d
     d.commit()
     d.close()
+
+
+def without_judges(client, token, base):
+    """9 Dec (boss): results are published only once every judge has submitted. For tests about something else (certificates,
+    the leaderboard, the gallery), the organizer presses "Continue without" on every judge who hasn't submitted. base is
+    /org/<org>/e/<event>."""
+    d = DB()
+    try:
+        emails = [r["email"] for r in d.all("SELECT j.email FROM event_judges j JOIN events e ON e.id = j.event_id "
+                                              "WHERE e.slug = ? AND j.submitted_at = '' AND j.skipped_at = ''", (base.rstrip("/").split("/")[-1],))]
+    finally:
+        d.close()
+    for email in emails:
+        assert client.post(f"{base}/judge-scores", data={"csrf": token, "email": email, "do": "skip"}).status_code == 302

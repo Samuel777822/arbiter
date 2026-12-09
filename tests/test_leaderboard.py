@@ -1,7 +1,7 @@
 """28 Nov: the leaderboard: a countdown before the deadline, no ranking at all until the organizer publishes the judges'
 final decision, then the podium and the final order; the big screen for the ceremony."""
 from arbiter.db import DB
-from tests.conftest import sign_in
+from tests.conftest import sign_in, without_judges
 from tests.test_engine import one
 from tests.test_judges import judged_event
 from tests.test_teams import ready_event, student
@@ -30,6 +30,7 @@ def test_no_ranking_until_the_results_are_published_then_the_podium(app, monkeyp
     assert 'class="podium"' not in lead.get(f"/e/{slug}/leaderboard").get_data(as_text=True)
     farm = one("SELECT * FROM teams WHERE project_name = 'FarmAssist'")
     prize = one("SELECT * FROM prizes WHERE event_id = ?", (farm["event_id"],))
+    without_judges(c, token, f"/org/{org['slug']}/e/{slug}")
     c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish", f"award_{farm['id']}": prize["id"]})
     c.post(f"/org/{org['slug']}/e/{slug}/publish", data={"csrf": token})                 # the final check: publish anyway
     visitor = app.test_client().get(f"/e/{slug}/leaderboard").get_data(as_text=True)      # public after the results
@@ -41,29 +42,25 @@ def test_no_ranking_until_the_results_are_published_then_the_podium(app, monkeyp
     assert "Final standings" in page and page.count('class="lb-rank"') == 3 and "your team" in page
 
 
-def test_balanced_scores_even_out_a_strict_and_a_generous_judge():
-    from arbiter.views.org_event import _balance
+def test_normalised_scores_even_out_a_strict_and_a_generous_judge():
+    from arbiter.ranking import normalise
     # The strict judge gives 40/50/60; the generous one 80/90/100 to the same three teams, but in the opposite order.
-    view = {"a": {"judges": {"strict": 60, "kind": 80}, "average": 70},
-            "b": {"judges": {"strict": 50, "kind": 90}, "average": 70},
-            "c": {"judges": {"strict": 40, "kind": 100}, "average": 70}}
-    _balance(view)
-    assert view["a"]["balanced"] == view["b"]["balanced"] == view["c"]["balanced"] == 70   # each judge's preferences cancel out
-    view = {"a": {"judges": {"strict": 60, "kind": 100}, "average": 80},
-            "b": {"judges": {"strict": 50, "kind": 90}, "average": 70},
-            "c": {"judges": {"strict": 40, "kind": 80}, "average": 60}}
-    _balance(view)
-    assert view["a"]["balanced"] > view["b"]["balanced"] > view["c"]["balanced"]            # they agree: the order holds
-    few = {"a": {"judges": {"only": 55}, "average": 55}}
-    _balance(few)
-    assert few["a"]["balanced"] == 55                                                        # one team scored: kept as it was
+    fair = normalise({"strict": {"a": 60, "b": 50, "c": 40}, "kind": {"a": 80, "b": 90, "c": 100}})
+    assert fair["a"] == fair["b"] == fair["c"] == 70                                  # each judge's preferences cancel out
+    fair = normalise({"strict": {"a": 60, "b": 50, "c": 40}, "kind": {"a": 100, "b": 90, "c": 80}})
+    assert fair["a"] > fair["b"] > fair["c"]                                          # they agree: the order holds
+    # A generous judge's wide range no longer drowns a strict judge out: the plain average says a; normalised, it's a tie
+    wide = normalise({"wide": {"a": 95, "b": 55, "c": 75}, "narrow": {"a": 60, "b": 70, "c": 65}})
+    assert round(wide["a"], 6) == round(wide["b"], 6) == round(wide["c"], 6)
+    assert normalise({"only": {"a": 80, "b": 70, "c": 55}}) == {"a": 80, "b": 70, "c": 55}   # one judge: exactly their scores
+    assert normalise({"only": {"a": 55}}) == {"a": 55}                                # too few teams: kept as given
+    same = normalise({"flat": {"a": 70, "b": 70, "c": 70}, "real": {"a": 90, "b": 60, "c": 75}})
+    assert same["a"] > same["c"] > same["b"]                                          # a judge with no preference moves nothing
 
 
 def test_publishing_emails_every_participant_once(app, monkeypatch):
     c, token, org, slug, judge, jtoken = judged_event(app, monkeypatch)
-    page = c.get(f"/org/{org['slug']}/e/{slug}/results").get_data(as_text=True)
-    assert "Balanced" in page and "Order by the balanced scores" in page
-    assert c.post(f"/org/{org['slug']}/e/{slug}/move", data={"csrf": token, "do": "by_balanced"}).status_code == 302
+    without_judges(c, token, f"/org/{org['slug']}/e/{slug}")
     c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish"})
     c.post(f"/org/{org['slug']}/e/{slug}/publish", data={"csrf": token})                 # the final check: publish anyway
     mails = DB().all("SELECT * FROM outbox WHERE kind = 'results'")

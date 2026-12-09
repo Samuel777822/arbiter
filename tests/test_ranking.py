@@ -3,7 +3,7 @@ import json
 
 from arbiter import ai, engine, quote, ranking, events as ev
 from arbiter.db import DB, new_id, now, short_code
-from tests.conftest import sign_in
+from tests.conftest import sign_in, without_judges
 from tests.test_engine import FakeGitHub, FakeModels, live_event, one, all_
 from tests.test_setup import approved_org, new_event
 
@@ -130,6 +130,7 @@ def test_judges_and_organizers_override_the_order_and_it_is_recorded(app, monkey
     d = DB()
     assert [r["team"]["project_name"] for r in ranking.order(d, e)][0] == "P000"
     d.close()
+    without_judges(c, token, f"/org/{org['slug']}/e/{slug}")
     c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish"})
     c.post(f"/org/{org['slug']}/e/{slug}/publish", data={"csrf": token})                 # the final check: publish anyway
     assert c.post(f"/org/{org['slug']}/e/{slug}/move", data={"csrf": token, "team_id": last["id"], "to": "1"}).status_code == 403
@@ -215,6 +216,7 @@ def test_drag_and_drop_moves_save_as_json_for_judges_and_organizers(app, monkeyp
     r = judge.post(f"/judge/{slug}/move", data={"do": "reset"}, headers={"X-CSRF-Token": jtoken})
     assert r.get_json()["reset"] and [o["id"] for o in r.get_json()["order"]] == start
 
+    without_judges(c, token, f"/org/{org['slug']}/e/{slug}")
     c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish"})
     c.post(f"/org/{org['slug']}/e/{slug}/publish", data={"csrf": token})                 # the final check: publish anyway
     r = judge.post(f"/judge/{slug}/move", data={"team_id": start[0], "to": "2"}, headers={"X-CSRF-Token": jtoken})

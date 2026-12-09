@@ -43,7 +43,7 @@
     <td class="small">{{ t.commits }}{% if t.last_commit %}<br><span class="muted">last {{ t.last_commit[5:16].replace('T', ' ') }} UTC</span>{% endif %}</td>
     {% if event.status in ('judging','results','closed') %}
     <td><b>{{ t.score if t.score is not none else '—' }}</b>{% if t.deep %} <span class="small muted">deep</span>{% endif %}</td>
-    <td class="small">{% if t.judges %}{{ t.judges.average }} <span class="muted">({{ t.judges.count }})</span>{% else %}—{% endif %}</td>
+    <td class="small">{% if t.judges %}{{ t.judges.final }} <span class="muted">({{ t.judges.count }})</span>{% else %}—{% endif %}</td>
     {% endif %}
     <td><a class="btn link" href="/org/{{ org.slug }}/e/{{ event.slug }}/t/{{ t.slug }}">Open</a>
       {% if event.payer == 'teams' %}<form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/t/{{ t.slug }}/paid" style="margin-top:4px">

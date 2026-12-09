@@ -1,7 +1,7 @@
 """Milestones 9-10: the public gallery and permanent project pages; the founders' console (hackathons, engine health, delete)."""
 from arbiter import teams as tm
 from arbiter.db import DB
-from tests.conftest import sign_in
+from tests.conftest import sign_in, without_judges
 from tests.test_engine import all_, one
 from tests.test_judges import judged_event
 
@@ -21,6 +21,7 @@ def test_the_gallery_opens_only_with_the_results_and_shows_only_what_teams_chose
     d.run("UPDATE teams SET gallery_visible = 1 WHERE project_name != 'MediQueue'")      # teams opt in (27 Nov: off by default)
     d.commit()
     d.close()
+    without_judges(c, token, f"/org/{org['slug']}/e/{slug}")
     c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish", f"award_{carbon['id']}": winners["id"]})
     c.post(f"/org/{org['slug']}/e/{slug}/publish", data={"csrf": token})                 # the final check: publish anyway
     page = visitor.get(f"/g/{slug}").get_data(as_text=True)
@@ -38,6 +39,7 @@ def test_a_project_page_is_shareable_and_private_things_stay_private(app, monkey
     d.run("UPDATE teams SET gallery_visible = 1 WHERE id = ?", (carbon["id"],))           # the team chose to show it
     d.commit()
     d.close()
+    without_judges(c, token, f"/org/{org['slug']}/e/{slug}")
     c.post(f"/org/{org['slug']}/e/{slug}/results", data={"csrf": token, "do": "publish", f"award_{carbon['id']}": winners["id"]})
     c.post(f"/org/{org['slug']}/e/{slug}/publish", data={"csrf": token})                 # the final check: publish anyway
     page = app.test_client().get(f"/p/{slug}/{carbon['slug']}").get_data(as_text=True).split("<main>")[1].split("</main>")[0]   # the page itself, not the site footer

@@ -231,15 +231,13 @@
 <div class="spot sp" id="your-scores"><div class="sp-head"><div class="lbl"><b>FIG 3.1</b> &nbsp;Judges' scores</div></div>
   <p class="sp-ro" style="margin-top:12px">You're seeing this room as an organizer: exactly what your judges see. Only judges score here; their scores appear on the results page.</p></div>
 {% else %}
-{% set locked = event.status in ('results', 'closed') %}
+{% set locked = event.status in ('results', 'closed') or sealed %}
 <form method="post" action="/judge/{{ event.slug }}/t/{{ t.slug }}/score" class="spot sp" id="your-scores" data-radar="{{ 1 if n >= 3 else 0 }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  {% if request.args.get('from') == 'publish' %}<input type="hidden" name="back" value="publish">
-  <p class="sp-back"><a href="/judge/{{ event.slug }}/publish">← Back to the final check</a> · Save, and you go back there with the ranking rearranged.</p>{% endif %}
   {% set ns = namespace(mine=0) %}{% for c in criteria if mine.get(c.id) %}{% set ns.mine = ns.mine + 1 %}{% endfor %}
   <div class="sp-head"><div class="lbl"><b>FIG 3.1</b> &nbsp;Your scores</div><span class="chip a" id="sp-n"><i></i>{{ ns.mine }} of {{ n }}</span></div>
   <a class="btn sm quiet wide" href="/judge/{{ event.slug }}/t/{{ t.slug }}/questions" style="margin-top:12px">Your question sheet: the questions you picked →</a>
-  <p class="sp-how">Give each part a score from <b>0</b> (missing) to <b>10</b> (outstanding). Arbiter's mark is underlined for reference; the judges' scores decide. Then <b>Save &amp; next</b>.</p>
+  {% if not locked %}<p class="sp-how">Give each part a score from <b>0</b> (missing) to <b>10</b> (outstanding). Arbiter's mark is underlined for reference; the judges' scores decide. Then <b>Save &amp; next</b>.</p>{% endif %}
   <div class="sp-body"><div class="sp-side">
   {% if n >= 3 %}
   {% set R = 86 %}
@@ -267,8 +265,10 @@
   {% if not locked %}
   <div class="sp-actions"><button class="btn quiet" type="submit">Save</button>
     <button class="btn hot" type="submit" name="go" value="next">Save &amp; next <span class="arr">→</span></button></div>
+  {% elif sealed == 'submitted' and event.status == 'judging' %}<p class="sp-ro">You've submitted your scores, so they're locked. Need to change one? Ask an organizer to reopen your scores.</p>
+  {% elif sealed == 'skipped' and event.status == 'judging' %}<p class="sp-ro">The organizers are continuing without your scores. Ask them to count you again to score.</p>
   {% else %}<p class="sp-ro">Results are out; scores can no longer change.</p>{% endif %}
-  {% if scored %}<div class="sp-done"><b>Your scores for this team are saved.</b> You can still change them until the results are out.
+  {% if scored and not locked %}<div class="sp-done"><b>Your scores for this team are saved.</b> You can change them until you submit your scores.
     {% if next_team %}<a class="btn sm" href="/judge/{{ event.slug }}/t/{{ next_team.slug }}">Next: {{ next_team.project_name or next_team.name }} →</a>
     {% else %}<a class="btn sm quiet" href="/judge/{{ event.slug }}">You've scored every team. Back to the ranking</a>{% endif %}</div>{% endif %}
 </form>

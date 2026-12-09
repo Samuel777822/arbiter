@@ -10,6 +10,8 @@
 {# 4 Dec (boss): once this judge has scored every team, the order IS the judges' scores (ties: Arbiter's higher score); no arrows #}
 {% set by_scores = ranked_by_scores %}
 {% set fixed = locked or by_scores %}
+{% set i_sent = me_judge and me_judge.submitted %}
+{% set i_skipped = me_judge and me_judge.skipped %}
 {% set ns = namespace(next=none, pick='') %}{% if not locked %}{% for r in room.all %}{% if ns.next is none and r.team.id not in scored %}{% set ns.next = r %}{% endif %}{% endfor %}{% endif %}
 {% if room.all %}{% set ns.pick = room.all[0].team.project_name or room.all[0].team.name %}{% endif %}
 
@@ -42,7 +44,7 @@
     <p class="sub rv" style="--d:2">Arbiter read every submission, opened every app and ranked {{ 'both' if room.total == 2 else 'all ' ~ room.total }} teams
       {%- if written >= room.total %}, and wrote each one a plain explanation and questions to ask.{% else %}. It is writing each one a plain
       explanation: {{ written }} of {{ room.total }} ready so far.{% endif %} <b>It recommends; the judges' scores decide.</b>
-      {% if locked %}The final ranking below is the judges' scores.{% elif by_scores %}The ranking below now follows the judges' scores.{% elif judge_mode %}Start with the next team: once the judges have scored every team, the ranking follows their scores.{% endif %}</p>
+      {% if locked %}The final ranking below is the judges' scores.{% elif by_scores %}The ranking below now follows the judges' scores.{% elif judge_mode %}Start with the next team: once every judge has scored every team and submitted, the ranking follows the judges' scores.{% endif %}</p>
     {% else %}
     <h1 class="rv" style="--d:1">Every team, read and run.<br><span class="serif">The choice is always yours.</span></h1>
     <p class="sub rv" style="--d:2">{% if event.status in ('ready', 'live') %}The hackathon is still running. When the deadline passes, Arbiter reads
@@ -54,17 +56,19 @@
   {% if room.all %}
   <div class="upnext rv" style="--d:3">
     {% if judge_mode %}
-    <div class="lbl">{{ 'Up next' if ns.next else ('Published' if locked else 'All scored') }}</div>
+    <div class="lbl">{{ 'Up next' if ns.next else ('Published' if locked else ('Scores in' if by_scores else ('Submitted' if i_sent else 'All scored'))) }}</div>
     {% if ns.next %}
     <div class="nm">{{ ns.next.team.project_name or ns.next.team.name }}</div>
     <div class="meta"><span>#{{ ns.next.rank }} in the ranking{% if not ns.next.same_name %} · {{ ns.next.team.name }}{% endif %}</span><span class="un-sc">{{ arc(ns.next.score, 'xs') }} Arbiter's score</span></div>
     {% elif locked %}<div class="nm">Results published.</div><div class="meta">The judgment is made. The leaderboard is live and every participant can see their result.</div>
-    {% else %}<div class="nm">Every team scored.</div><div class="meta">The ranking now follows the judges' scores. Check it, then publish the results.</div>{% endif %}
+    {% elif by_scores %}<div class="nm">Every judge has submitted.</div><div class="meta">The ranking now follows the judges' normalised scores. Check it, then publish the results.</div>
+    {% elif i_sent %}<div class="nm">Your scores are submitted.</div><div class="meta">Waiting for {{ jp.waiting | length }} of {{ jp.active }} judges. The scores are revealed when every judge has submitted.</div>
+    {% else %}<div class="nm">Every team scored.</div><div class="meta">Check your scores, then submit them. Nobody sees any judge's scores until every judge has submitted.</div>{% endif %}
     <div class="segs" style="--n:{{ room.total }}" aria-hidden="true">{% for r in room.all %}<i class="{{ 'done' if r.team.id in scored else ('next' if ns.next and r.team.id == ns.next.team.id) }}" title="{{ r.team.project_name or r.team.name }}"></i>{% endfor %}</div>
     <div class="count" role="progressbar" aria-valuemin="0" aria-valuemax="{{ room.total }}" aria-valuenow="{{ scored | length }}"><span>Your scores</span><span><b>{{ scored | length }}</b> of {{ room.total }} scored</span></div>
     {% if ns.next %}<a class="btn" href="/judge/{{ event.slug }}/t/{{ ns.next.team.slug }}">{{ 'Start with' if not scored else 'Next:' }} {{ ns.next.team.project_name or ns.next.team.name }} <span class="arr">→</span></a>
     {% elif locked %}<a class="btn" href="/e/{{ event.slug }}/leaderboard">See the leaderboard <span class="arr">→</span></a>
-    {% elif event.status == 'judging' %}<a class="btn" href="#publish">Publish the results <span class="arr">↓</span></a>{% endif %}
+    {% elif event.status == 'judging' %}<a class="btn" href="#publish">{{ 'Publish the results' if by_scores else ('See who we wait for' if i_sent else 'Submit your scores') }} <span class="arr">↓</span></a>{% endif %}
     {% if o.flagged %}<p class="sub2"><a href="/judge/{{ event.slug }}/flags">{{ o.flagged }} team{{ 's' if o.flagged != 1 }} with something to check</a></p>{% endif %}
     {% else %}
     <div class="lbl">Organizer view</div>
@@ -100,15 +104,16 @@
 {% if by_scores and not locked %}
 <div class="coach" role="note">
   <span class="coach-ic" aria-hidden="true"><b>★</b></span>
-  <p><b>Ranked by the judges' scores.</b> The highest score is #1. When two teams have the same score, the one Arbiter scored higher
-    goes first. Change a score to change the order; this is the order that gets published.</p>
+  <p><b>Ranked by the judges' normalised scores.</b> Every judge has submitted, and each judge's scores are put on one common scale,
+    so a strict judge and a generous judge count the same. The highest score is #1; when two teams have the same score, the one
+    Arbiter scored higher goes first. This is the order that gets published.</p>
 </div>
 {% elif not locked %}
 <div class="coach" id="coach" role="note">
   <span class="coach-ic" aria-hidden="true"><b>▲</b><b>▼</b></span>
   <p id="coach-txt"><b>This order is yours to change.</b> Use the <b class="coach-arr">▲ ▼</b> arrows beside each team's number to move it up or down. Changes the shared order that every judge and organizer sees;
     your name and the time are saved with each move, and Arbiter's original place stays on every team.
-    <b>Once a judge has scored every team, the ranking follows the judges' scores.</b></p>
+    <b>Once every judge has submitted their scores, the ranking follows the judges' scores.</b></p>
   <button class="btn sm quiet" type="button" id="coach-x">Got it</button>
 </div>
 {% endif %}
@@ -162,7 +167,7 @@
       <form method="post" action="/judge/{{ event.slug }}/move" id="reset-form"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="reset">
         <button class="btn sm quiet reset" type="submit"{{ ' disabled' if not room.moved }}>↺ &nbsp;Back to Arbiter's order</button></form>
       <p class="chg-more">Undo a drop from the message that appears after it. Every move stays in the history.</p>
-      {% elif not locked %}<p class="chg-more">The order now follows the judges' scores; change a score to change it.</p>
+      {% elif not locked %}<p class="chg-more">The order now follows the judges' submitted scores.</p>
       {% else %}<p class="chg-more">Results are out, so the order can no longer change.</p>{% endif %}
     </div>
 
@@ -195,26 +200,42 @@
 {% if judge_mode and event.status in ('judging', 'results', 'closed') %}
 {% set left = room.total - (scored | length) %}
 <div class="rs-publish spot" id="publish">
-  <div><div class="lbl"><b>§ 03</b> &nbsp;Publish the results</div>
+  <div><div class="lbl"><b>§ 03</b> &nbsp;{{ 'Publish the results' if locked or by_scores else 'Submit your scores' }}</div>
     {% if locked %}
     <p class="muted small" style="margin-top:8px">The judgment is made. The ranking above is final, the leaderboard is live and every participant
       can see their result.{% if event.status == 'results' %} <b>Last step: publish the certificates, below.</b>{% endif %}</p>
+    {% elif i_skipped %}
+    <p class="muted small" style="margin-top:8px">The organizers are continuing without your scores, so they don't count. If that's a
+      mistake, ask an organizer to count you again.</p>
+    {% elif by_scores %}
+    <p class="muted small" style="margin-top:8px">Every judge has submitted. The ranking above is the judges' <b>normalised</b> scores
+      {%- if judges_n > 1 %} ({{ judges_n }} judges, each put on one common scale so strict and generous judges count the same){% endif %}.
+      Publishing makes it final: the leaderboard goes live, every participant sees their result and is emailed, and scores and
+      order can no longer change. Any judge or organizer can publish.</p>
     {% elif left > 0 %}
-    <p class="muted small" style="margin-top:8px">Score every team first: <b>{{ left }}</b> still to score. Once you have, the ranking follows
-      the judges' scores and you can publish it.</p>
+    <p class="muted small" style="margin-top:8px">Score every team first: <b>{{ left }}</b> still to score. Then submit your scores.
+      Nobody sees any judge's scores until every judge has submitted.</p>
+    {% elif i_sent %}
+    <p class="muted small" style="margin-top:8px"><b>Your scores are submitted and locked.</b> Waiting for {{ jp.waiting | length }} of
+      {{ jp.active }} judge{{ 's' if jp.active != 1 }}: {{ jp.waiting | map(attribute='name') | join(', ') }}. When the last one
+      submits, everyone sees the normalised scores and the results can be published. Need to change a score? Ask an organizer to reopen yours.</p>
     {% else %}
-    <p class="muted small" style="margin-top:8px">The ranking above follows the judges' scores{% if judges_n > 1 %} (the average of every judge
-      who scored a team; <b>{{ judges_finished }} of {{ judges_n }}</b> judges have scored every team){% endif %}. Publishing makes it final:
-      the leaderboard goes live, every participant sees their result and is emailed, and scores and order can no longer change.</p>
+    <p class="muted small" style="margin-top:8px">You've scored every team. <b>Submitting locks your scores</b>; check them in
+      <em>Your scores so far</em> first. Nobody, not even the organizers, sees any judge's scores until every judge has submitted.</p>
     {% endif %}</div>
   <div class="rs-actions">
     {% if locked %}<span class="chip ok"><i></i>Published</span> <a class="btn quiet" href="/e/{{ event.slug }}/leaderboard">See the leaderboard</a>
-    {% elif left > 0 %}<button class="btn" type="button" disabled>Publish results</button>
+    {% elif i_skipped %}<span class="chip">Left out</span>
+    {% elif by_scores %}<a class="btn" href="/judge/{{ event.slug }}/publish">Publish results</a>
+    {% elif left > 0 %}<button class="btn" type="button" disabled>Submit my scores</button>
+    {% elif i_sent %}<span class="chip ok"><i></i>Submitted</span>
     {% else %}
-    <a class="btn" href="/judge/{{ event.slug }}/publish">Publish results</a>
+    <form method="post" action="/judge/{{ event.slug }}/submit"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn" type="submit">Submit my scores</button></form>
     {% endif %}
   </div>
 </div>
+{% if event.status == 'judging' and jp.judges | length > 1 %}{% with org=none %}{% include "_judges_panel.html" %}{% endwith %}{% endif %}
 {% endif %}
 
 {% if judge_mode and locked %}

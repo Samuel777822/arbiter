@@ -35,13 +35,17 @@ def test_results_combine_judges_and_arbiter_then_publish_with_awards(app, monkey
     crit = DB().all("SELECT * FROM criteria WHERE event_id = ?", (farm["event_id"],))
     judge.post(f"/judge/{slug}/t/{carbon['slug']}/score", data={"csrf": jtoken, **{f"s_{x['id']}": "9" for x in crit}})
     judge.post(f"/judge/{slug}/t/{farm['slug']}/score", data={"csrf": jtoken, **{f"s_{x['id']}": "6" for x in crit}})
+    medi = one("SELECT * FROM teams WHERE project_name = 'MediQueue'")
+    judge.post(f"/judge/{slug}/t/{medi['slug']}/score", data={"csrf": jtoken, **{f"s_{x['id']}": "7" for x in crit}})
+    sealed = c.get(f"/org/{org['slug']}/e/{slug}/t/{farm['slug']}").get_data(as_text=True)
+    assert "stay hidden until every judge has submitted" in sealed and "ritika@judges.org" not in sealed   # 9 Dec: sealed
+    results = c.get(f"/org/{org['slug']}/e/{slug}/results").get_data(as_text=True)
+    assert results.index("FarmAssist") < results.index("CampusCarbon")          # Arbiter's order until every judge submits
+    c.post(f"/org/{org['slug']}/e/{slug}/judge-scores", data={"csrf": token, "email": "ada@judges.org", "do": "skip"})  # Ada never came
+    judge.post(f"/judge/{slug}/submit", data={"csrf": jtoken})
 
     team_page = c.get(f"/org/{org['slug']}/e/{slug}/t/{farm['slug']}").get_data(as_text=True)
     assert "The judges' scores" in team_page and "ritika@judges.org" in team_page and "What Arbiter checked" in team_page
-    results = c.get(f"/org/{org['slug']}/e/{slug}/results").get_data(as_text=True)
-    assert results.index("FarmAssist") < results.index("CampusCarbon")          # Arbiter's order until a person changes it
-    assert "Order by the judges" in results
-    c.post(f"/org/{org['slug']}/e/{slug}/move", data={"csrf": token, "do": "by_judges"})
     results = c.get(f"/org/{org['slug']}/e/{slug}/results").get_data(as_text=True)
     assert results.index("CampusCarbon") < results.index("FarmAssist")          # the judges' scores now set the order (90 vs 60)
     winners = one("SELECT * FROM prizes WHERE event_id = ?", (farm["event_id"],))
@@ -55,6 +59,7 @@ def test_results_combine_judges_and_arbiter_then_publish_with_awards(app, monkey
     rows = list(csv.DictReader(io.StringIO(data)))
     farm_row = next(r for r in rows if r["Project"] == "FarmAssist")
     assert farm_row["Arbiter score"] and farm_row["Judges' average"] == "60" and farm_row["Shortlist rank"]
+    assert farm_row["Judges' final score"] == "60"                                     # one judge: normalising changes nothing
 
 
 def test_organizers_only_see_their_own_event(app, monkeypatch):

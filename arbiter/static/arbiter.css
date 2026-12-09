@@ -1842,3 +1842,34 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
 @media (max-width:760px){ .promo.stage{left:10px; right:10px; width:auto; bottom:calc(78px + env(safe-area-inset-bottom))} }
 @media (prefers-reduced-motion:reduce){ .promo.stage{transition:none; transform:none} }
 
+
+/* ── 9 Dec (boss): the judges panel. Each judge scores, then submits; scores stay sealed until all have (jx = judges) ── */
+.jx{padding:22px 24px; margin:0 0 24px}
+.jx-head{display:flex; justify-content:space-between; align-items:flex-end; gap:20px; flex-wrap:wrap; padding-bottom:16px; border-bottom:1px solid var(--line)}
+.jx-head h3{margin:8px 0 0; font-size:20px; letter-spacing:-.01em}
+.jx-meter{display:flex; gap:5px}
+.jx-meter i{width:26px; height:26px; border-radius:7px; background:var(--panel-2); border:1px solid var(--line-2)}
+.jx-meter i.on{background:linear-gradient(180deg, var(--b2), var(--b1)); border-color:transparent; box-shadow:0 0 14px -3px var(--b1)}
+.jx-list{list-style:none; margin:0; padding:0}
+.jx-row{display:grid; grid-template-columns:34px minmax(0,1.3fr) minmax(140px,1fr) 190px 150px; align-items:center; gap:16px; padding:13px 0; border-bottom:1px solid var(--line)}
+.jx.ro .jx-row{grid-template-columns:34px minmax(0,1.3fr) minmax(140px,1fr) 190px}
+.jx-st{justify-self:end}
+.jx-do{justify-self:end}
+.jx-row:last-child{border-bottom:0}
+.jx-row.off{opacity:.55}
+.jx-av{width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font:600 13px/1 var(--mono); color:var(--fg); background:var(--panel-2); border:1px solid var(--line-2)}
+.jx-who{display:flex; flex-direction:column; min-width:0}
+.jx-who b{font-weight:600}
+.jx-who small,.jx-prog small{font:500 11px/1.4 var(--mono); color:var(--fg-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.jx-prog{display:flex; flex-direction:column; gap:6px; min-width:0}
+.jx-bar{height:5px; border-radius:99px; background:var(--panel-2); overflow:hidden}
+.jx-bar i{display:block; height:100%; border-radius:99px; background:linear-gradient(90deg, var(--b1), var(--b2))}
+.jx-do{margin:0}
+.jx-row > .jx-empty{grid-column:2 / -1}
+.jx-foot{margin:14px 0 0; font-size:13px; color:var(--fg-2)}
+.pb-table td.pb-me{color:var(--fg); font-weight:600}
+@media (max-width:760px){
+  .jx-row,.jx.ro .jx-row{grid-template-columns:34px minmax(0,1fr) auto; row-gap:10px}
+  .jx-prog{grid-column:2 / -1}
+  .jx-do{grid-column:2 / -1}
+}

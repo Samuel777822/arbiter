@@ -8,6 +8,7 @@ import io
 from PIL import Image
 
 from arbiter.db import DB
+from tests.conftest import without_judges
 from tests.test_engine import all_, one
 from tests.test_judges import judged_event
 
@@ -21,6 +22,7 @@ def design():
 def publish_with_certificates(c, token, org, slug, awards=None):
     """Results first, then the organizer's design, then Publish certificates (the last step)."""
     base = f"/org/{org['slug']}/e/{slug}"
+    without_judges(c, token, base)
     c.post(f"{base}/results", data={"csrf": token, "do": "publish", **(awards or {})})
     c.post(f"{base}/publish", data={"csrf": token})                 # the final check: publish anyway
     c.post(f"{base}/certificates", data={"csrf": token, "do": "upload", "template": design()}, content_type="multipart/form-data")
@@ -32,6 +34,7 @@ def test_publish_issues_official_certificates_tells_everyone_and_anyone_can_veri
     base = f"/org/{org['slug']}/e/{slug}"
     farm = one("SELECT * FROM teams WHERE project_name = 'FarmAssist'")
     prize = one("SELECT * FROM prizes WHERE event_id = ?", (farm["event_id"],))
+    without_judges(c, token, base)
     c.post(f"{base}/results", data={"csrf": token, "do": "publish", f"award_{farm['id']}": prize["id"]})
     c.post(f"{base}/publish", data={"csrf": token})                 # the final check: publish anyway
     assert not all_("SELECT * FROM certificates WHERE event_id = ? AND kind = 'official'", (farm["event_id"],))   # not with the results

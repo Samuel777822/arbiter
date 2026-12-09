@@ -40,12 +40,14 @@ def register(app):
     @login_required
     def judge_home(slug):
         event = room(slug)
-        averages, judges_finished, judges_n = ranking.score_state(g.db, event)
-        ranked_by_scores = bool(averages) and (bool(judges_finished) or event["status"] != "judging")             and event["status"] in ("judging", "results", "closed")
+        jp = ranking.panel(g.db, event)
+        ranked_by_scores = bool(jp["final"])
+        me = next((j for j in jp["judges"] if j["email"] == g.user["email"]), None)
         return render_template("judge/home.html", event=event, o=reports.overview(g.db, event), room=reports.room(g.db, event),
                                scored=my_scored(event), mine=reports.judge_totals(g.db, event, g.user["email"]), tab="home",
-                               moves=recent_moves(g.db, event), judges_n=judges_n, judges_finished=judges_finished, ranked_by_scores=ranked_by_scores,
-                               finals={tid: "%g" % round(v, 1) for tid, v in averages.items()} if ranked_by_scores else {},
+                               moves=recent_moves(g.db, event), judges_n=jp["active"], judges_finished=jp["submitted"],
+                               ranked_by_scores=ranked_by_scores, jp=jp, me_judge=me,
+                               finals={tid: ranking.shown(v) for tid, v in jp["final"].items()},
                                cert=student.settings(event).get("cert") or {}, certs_made=g.db.value(
                                    "SELECT COUNT(*) AS n FROM certificates WHERE event_id = ? AND kind = 'official'", (event["id"],), 0)
                                if event["status"] == "closed" else 0)
@@ -100,7 +102,9 @@ def register(app):
         i = next((k for k, t in enumerate(order) if t["id"] == team["id"]), None)
         prev_t = order[i - 1] if i else None
         next_t = order[i + 1] if i is not None and i + 1 < len(order) else None
+        me = g.db.one("SELECT submitted_at, skipped_at FROM event_judges WHERE event_id = ? AND email = ?", (event["id"], g.user["email"]))
         return render_template("judge/team.html", event=event, v=view, scored=team["id"] in done, tab="team", next_team=nxt,
+                               sealed="submitted" if me and me["submitted_at"] else ("skipped" if me and me["skipped_at"] else ""),
                                prev_t=prev_t, next_t=next_t, pos=(i + 1) if i is not None else None, n_teams=len(order), done_n=len(done),
                                criteria=g.db.all("SELECT * FROM criteria WHERE event_id = ? ORDER BY position", (event["id"],)),
                                mine={r["criterion_id"]: r for r in g.db.all(
@@ -125,6 +129,11 @@ def register(app):
         team = team_in(event, team_slug)
         if event["status"] in ("results", "closed"):
             abort(403, "Results are out; scores can no longer change.")
+        me = g.db.one("SELECT submitted_at, skipped_at FROM event_judges WHERE event_id = ? AND email = ?", (event["id"], g.user["email"]))
+        if me and me["submitted_at"]:                           # 9 Dec (boss): submitted scores are locked
+            abort(403, "You've submitted your scores, so they're locked. Ask an organizer to reopen them if you need to change one.")
+        if me and me["skipped_at"]:
+            abort(403, "The organizers are continuing without your scores. Ask them to count you again to score.")
         for c in g.db.all("SELECT * FROM criteria WHERE event_id = ?", (event["id"],)):
             raw = request.form.get(f"s_{c['id']}", "")
             if raw == "":
@@ -144,52 +153,66 @@ def register(app):
         flash("Your scores for this team are saved.")
         done = my_scored(event)
         teams = [r["team"] for r in ranking.order(g.db, event)]
-        if request.form.get("back") == "publish":               # came from the final check: back to it, the ranking rearranged
-            if teams and all(t["id"] in done for t in teams):
-                ranking.follow_judges(g.db, event, g.user["email"], "judge")
-            flash("The ranking is rearranged with your new score. Check it, then publish.")
-            return redirect(f"/judge/{slug}/publish")
-        if teams and all(t["id"] in done for t in teams):     # 4 Dec (boss): every team scored → the judges' scores decide the order
-            ranking.follow_judges(g.db, event, g.user["email"], "judge")
-            flash("You've scored every team. The ranking now follows the judges' scores. Check it, then publish the results.")
+        if teams and all(t["id"] in done for t in teams):     # every team scored: next is submitting them
+            flash("You've scored every team. Check your scores, then submit them. Nobody sees any judge's scores until "
+                  "every judge has submitted.")
             return redirect(f"/judge/{slug}#publish")
-        if ranking.judges_done(g.db, event)[0]:                 # another judge already finished: keep the order = the scores
-            ranking.follow_judges(g.db, event, g.user["email"], "judge")
         if request.form.get("go") == "next":                    # "Save and go to the next team": the next one you haven't scored
             nxt = next((t for t in teams if t["id"] not in done), None)
             return redirect(f"/judge/{slug}/t/{nxt['slug']}" if nxt else f"/judge/{slug}#ranking")
         return redirect(f"/judge/{slug}/t/{team_slug}#score")
 
+    @app.post("/judge/<slug>/submit")
+    @login_required
+    def judge_submit(slug):
+        """9 Dec (boss): the judge submits their scores. They lock; when the last judge submits, the scores are revealed to
+        everyone, normalised, and the ranking follows them."""
+        event = room(slug, scoring=True)
+        if event["status"] != "judging":
+            abort(400, "Scores are submitted while judging is on.")
+        try:
+            p = ranking.submit(g.db, event, g.user["email"])
+        except ValueError as e:
+            flash(str(e))
+            return redirect(f"/judge/{slug}#publish")
+        if p["revealed"]:
+            flash("Every judge has submitted. The ranking now follows the judges' normalised scores. Check it, then publish the results.")
+        else:
+            flash(f"Your scores are submitted and locked. Waiting for {len(p['waiting'])} more judge"
+                  f"{'s' if len(p['waiting']) != 1 else ''}: nobody sees any scores until every judge has submitted.")
+        return redirect(f"/judge/{slug}#publish")
+
     @app.get("/judge/<slug>/publish")
     @login_required
     def judge_publish_check(slug):
-        """4 Dec (boss): the final check. A warning that the order can't change after this, the ranking as it will be published,
-        "Publish anyway", or "Look at the scores again" (each team has Change score, which comes back here)."""
+        """4 Dec (boss): the final check. A warning that the order can't change after this, the ranking as it will be published
+        (9 Dec: the normalised scores, the plain average and every judge's own total), "Publish anyway" or go back."""
         event = room(slug, scoring=True)
         if event["status"] != "judging":
             return redirect(f"/judge/{slug}#publish")
-        rows, finished, n = ranking.publish_rows(g.db, event, g.user["email"])
-        done = my_scored(event)
-        return render_template("judge/publish.html", event=event, org=None, rows=rows, judges_finished=finished, judges_n=n,
-                               left=sum(1 for r in rows if r["team"]["id"] not in done), action=f"/judge/{slug}/publish", tab="home")
+        rows, p = ranking.publish_rows(g.db, event, g.user["email"])
+        if not p["can_publish"] or not p["active"]:
+            flash("Every judge submits their scores first; then the results can be published.")
+            return redirect(f"/judge/{slug}#publish")
+        return render_template("judge/publish.html", event=event, org=None, rows=rows, jp=p, left=0,
+                               action=f"/judge/{slug}/publish", tab="home")
 
     @app.post("/judge/<slug>/publish")
     @login_required
     def judge_publish(slug):
-        """4 Dec (boss): the judge publishes the judgment. The order on screen (the judges' scores once every team is scored)
-        becomes final: the leaderboard goes live, participants see their results and are emailed. Only a judge who has
-        scored every team can do it; organizers publish from their results page."""
+        """4 Dec (boss): a judge publishes the judgment. 9 Dec: only once every judge has submitted their scores (the
+        organizer can continue without a judge who never came); the ranking is the normalised scores."""
         event = room(slug, scoring=True)
         if event["status"] in ("results", "closed"):
             flash("The results are already published.")
             return redirect(f"/judge/{slug}")
         if event["status"] != "judging":
             abort(400, "Results can be published once judging has started.")
-        done = my_scored(event)
-        left = [r["team"] for r in ranking.order(g.db, event) if r["team"]["id"] not in done]
-        if left:
-            flash(f"Score every team before publishing: {len(left)} still to score, starting with "
-                  f"{left[0]['project_name'] or left[0]['name']}.")
+        p = ranking.panel(g.db, event)
+        me = next((j for j in p["judges"] if j["email"] == g.user["email"]), None)
+        if not me or not me["counted"] or not p["can_publish"]:
+            flash("Every judge submits their scores first; then the results can be published."
+                  + (f" Waiting for: {', '.join(j['name'] for j in p['waiting'])}." if p["waiting"] else ""))
             return redirect(f"/judge/{slug}#publish")
         org = g.db.one("SELECT * FROM organizations WHERE id = ?", (event["org_id"],))
         made, sent = student.publish(g.db, event, org, g.user["email"], "judge")
@@ -371,17 +394,6 @@ def move_team(db, event, form, email, role, back):
         if js:
             return jsonify(ranking_state(db, event, reset=True))
         flash("Back to Arbiter's order. Earlier moves stay in the history.")
-        return redirect(back + "#ranking")
-    if form.get("do") in ("by_judges", "by_balanced"):
-        from .org_event import judges_view
-        key = "balanced" if form.get("do") == "by_balanced" else "average"
-        averages = {tid: v[key] for tid, v in judges_view(db, event).items()}
-        if not averages:
-            flash("No judge has scored a team yet.")
-            return redirect(back + "#ranking")
-        ranking.order_by_judges(db, event, averages, email, role)
-        flash(f"The order now follows the judges' {'balanced ' if key == 'balanced' else ''}scores ({len(averages)} teams scored). "
-              "You can still move any team.")
         return redirect(back + "#ranking")
     team = db.one("SELECT * FROM teams WHERE id = ? AND event_id = ?", (form.get("team_id", ""), event["id"]))
     try:

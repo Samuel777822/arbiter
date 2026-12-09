@@ -1,0 +1,46 @@
+{# 9 Dec (boss): every judge's state. Each judge scores every team, then submits (their scores lock). Nobody sees any judge's
+   scores until every judge has submitted; then the scores are normalised and the results can be published.
+   Needs: jp (ranking.panel), event; org (organizer view: the controls) or none (judges' room: read only). #}
+<div class="jx spot{{ ' ro' if not (org and event.status == 'judging') }}" id="judges">
+  <div class="jx-head">
+    <div><div class="lbl"><b>§ J</b> &nbsp;The judges</div>
+      {% if jp.revealed %}<h3>Every judge has submitted. <span class="serif">The scores are in.</span></h3>
+      {% else %}<h3>{{ jp.submitted }} of {{ jp.active }} judge{{ 's' if jp.active != 1 }} submitted. <span class="serif">Scores stay sealed until all have.</span></h3>{% endif %}
+    </div>
+    <div class="jx-meter" role="progressbar" aria-valuemin="0" aria-valuemax="{{ jp.active }}" aria-valuenow="{{ jp.submitted }}"
+         aria-label="{{ jp.submitted }} of {{ jp.active }} judges submitted">
+      {% for j in jp.judges if not j.skipped %}<i class="{{ 'on' if j.submitted or jp.revealed }}"></i>{% endfor %}
+    </div>
+  </div>
+  <ol class="jx-list">
+  {% for j in jp.judges %}
+    <li class="jx-row{{ ' off' if j.skipped }}">
+      <span class="jx-av" aria-hidden="true">{{ j.name[:1] | upper }}</span>
+      <span class="jx-who"><b>{{ j.name }}</b><small>{{ j.email }}</small></span>
+      <span class="jx-prog"><span class="jx-bar"><i style="width:{{ (100 * j.scored / jp.teams) | round | int if jp.teams else 0 }}%"></i></span>
+        <small>{{ j.scored }} of {{ jp.teams }} scored</small></span>
+      <span class="jx-st">
+        {% if j.skipped %}<span class="chip">Left out</span>
+        {% elif j.submitted or (jp.revealed and j.counted) %}<span class="chip ok"><i></i>Submitted</span>
+        {% elif j.all_scored %}<span class="chip a"><i></i>Scored, not submitted</span>
+        {% elif j.scored %}<span class="chip"><i></i>Scoring</span>
+        {% else %}<span class="chip warn"><i></i>Not started</span>{% endif %}
+      </span>
+      {% if org and event.status == 'judging' %}
+      <form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/judge-scores" class="jx-do">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="email" value="{{ j.email }}">
+        {% if j.skipped %}<button class="btn sm quiet" name="do" value="count">Count again</button>
+        {% elif j.submitted %}<button class="btn sm quiet" name="do" value="reopen" title="Unlocks {{ j.name }}'s scores so they can change one. Everyone's scores are sealed again until they submit.">Reopen scores</button>
+        {% else %}<button class="btn sm quiet" name="do" value="skip" title="Publish without this judge: their scores won't count.">Continue without</button>{% endif %}
+      </form>
+      {% endif %}
+    </li>
+  {% else %}
+    <li class="jx-row"><span></span><span class="muted small jx-empty">No judges on this hackathon. The organizers publish the ranking themselves.</span></li>
+  {% endfor %}
+  </ol>
+  {% if org and event.status == 'judging' and not jp.revealed and jp.waiting %}
+  <p class="jx-foot">A judge who can't come? <b>Continue without</b> them and their scores won't count. Need a judge to change a submitted
+    score? <b>Reopen scores</b>: everyone's scores are sealed again until they submit.</p>
+  {% endif %}
+</div>

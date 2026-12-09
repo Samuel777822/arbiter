@@ -14,61 +14,22 @@ from ..db import new_id, now
 
 
 def judges_view(db, event: dict) -> dict:
-    """Per team: each judge's weighted 0-100 and the average. Weighted by the organizer's criteria."""
-    crit = {c["id"]: c for c in db.all("SELECT * FROM criteria WHERE event_id = ?", (event["id"],))}
-    by_team: dict[str, dict[str, list]] = {}
-    for s in db.all("SELECT * FROM judge_scores WHERE event_id = ?", (event["id"],)):
-        if s["criterion_id"] in crit:
-            by_team.setdefault(s["team_id"], {}).setdefault(s["judge_email"], []).append(s)
+    """Per team: each judge's weighted 0-100, the plain average and the final (normalised) score. 9 Dec (boss): nothing
+    until every judge has submitted (organizers don't see the scores early either), then only the judges who count."""
+    p = ranking.panel(db, event)
+    if not p["revealed"]:
+        return {}
     out = {}
-    for team_id, judges in by_team.items():
-        per_judge = {}
-        for email, scores in judges.items():
-            w = sum(crit[s["criterion_id"]]["weight"] for s in scores)
-            if w:
-                per_judge[email] = round(100 * sum(crit[s["criterion_id"]]["weight"] * s["score"] / 10 for s in scores) / w)
-        if per_judge:
-            out[team_id] = {"judges": per_judge, "average": round(sum(per_judge.values()) / len(per_judge)), "count": len(per_judge)}
-    _balance(out)
+    for tid, per in p["per"].items():
+        out[tid] = {"judges": per, "average": ranking.shown(p["raw"][tid]), "count": len(per),
+                    "final": ranking.shown(p["final"].get(tid))}
     return out
 
 
-MIN_TEAMS_TO_BALANCE = 3
-
-
-def _balance(view: dict) -> None:
-    """Score normalisation: evening out strict and generous judges.
-
-    A strict judge may give everyone 40-60 and a generous one 70-95 for the same work. Each judge who scored at least
-    three teams has their scores put on one common scale: how far a team sits above or below that judge's own average,
-    measured in that judge's own spread, then mapped onto the average and spread of all the judges' scores together.
-    A judge with fewer teams is kept as they scored. Each team then gets "balanced": the average of its balanced scores.
-    The raw average stays beside it; the organizer chooses which one orders the teams."""
-    by_judge: dict = {}
-    for team_id, v in view.items():
-        for email, score in v["judges"].items():
-            by_judge.setdefault(email, {})[team_id] = score
-    every = [s for scores in by_judge.values() for s in scores.values()]
-    if not every:
-        return
-    mean_all = sum(every) / len(every)
-    sd_all = (sum((s - mean_all) ** 2 for s in every) / len(every)) ** 0.5 or 1.0
-    fair: dict = {}
-    for email, scores in by_judge.items():
-        vals = list(scores.values())
-        m = sum(vals) / len(vals)
-        sd = (sum((s - m) ** 2 for s in vals) / len(vals)) ** 0.5
-        for team_id, s in scores.items():
-            if len(vals) >= MIN_TEAMS_TO_BALANCE and sd > 0:
-                b = mean_all + (s - m) / sd * sd_all
-            elif len(vals) >= MIN_TEAMS_TO_BALANCE:
-                b = mean_all                       # gave every team the same score: no preference to keep
-            else:
-                b = s
-            fair.setdefault(team_id, []).append(max(0.0, min(100.0, b)))
-    for team_id, v in view.items():
-        got = fair.get(team_id) or []
-        v["balanced"] = round(sum(got) / len(got)) if got else v["average"]
+def waiting_note(p: dict) -> str:
+    names = ", ".join(j["name"] for j in p["waiting"])
+    return (f"Every judge submits their scores before the results are published. Waiting for {len(p['waiting'])} of "
+            f"{p['active']}: {names}. A judge who can't come? Press Continue without them.")
 
 
 def register(app):
@@ -132,9 +93,12 @@ def register(app):
         if not team:
             abort(404)
         crit = g.db.all("SELECT * FROM criteria WHERE event_id = ? ORDER BY position", (event["id"],))
-        scores = g.db.all("SELECT * FROM judge_scores WHERE event_id = ? AND team_id = ? ORDER BY judge_email", (event["id"], team["id"]))
+        jp = ranking.panel(g.db, event)
+        counted = {j["email"] for j in jp["judges"] if j["counted"]}
+        scores = [s for s in g.db.all("SELECT * FROM judge_scores WHERE event_id = ? AND team_id = ? ORDER BY judge_email",
+                                      (event["id"], team["id"])) if s["judge_email"] in counted] if jp["revealed"] else []
         return render_template("org/team.html", org=org, event=event, v=reports.team_view(g.db, event, team), tab="teams",
-                               criteria=crit, scores=scores, jv=judges_view(g.db, event).get(team["id"]))
+                               criteria=crit, scores=scores, jv=judges_view(g.db, event).get(team["id"]), jp=jp)
 
     @app.post("/org/<slug>/e/<event_slug>/announce")
     @login_required
@@ -205,9 +169,24 @@ def register(app):
         awards = {}
         for a in g.db.all("SELECT * FROM awards WHERE event_id = ?", (event["id"],)):
             awards.setdefault(a["team_id"], []).append(a)
+        jp = ranking.panel(g.db, event)
         return render_template("org/results.html", org=org, event=event, rows=rows, prizes=prizes, awards=awards, tab="results",
                                moved=ranking.human_moved(g.db, event), moves=ranking.moves(g.db, event),
-                               by_scores=ranking.by_scores(g.db, event))
+                               by_scores=bool(jp["final"]), jp=jp)
+
+    @app.post("/org/<slug>/e/<event_slug>/judge-scores")
+    @login_required
+    def org_judge_scores(slug, event_slug):
+        """9 Dec (boss): the organizer's controls for one judge while judging: reopen their submitted scores, continue without
+        a judge who never came, or count them again."""
+        org, event = mine(slug, event_slug)
+        if event["status"] != "judging":
+            abort(400, "Judges' scores can be reopened or left out only while judging is on.")
+        try:
+            flash(ranking.set_judge(g.db, event, request.form.get("email", "").strip().lower(), request.form.get("do", ""), g.user["email"]))
+        except ValueError as e:
+            flash(str(e))
+        return redirect(f"/org/{slug}/e/{event_slug}/results#judges")
 
     @app.post("/org/<slug>/e/<event_slug>/move")
     @login_required
@@ -240,12 +219,16 @@ def register(app):
     @app.get("/org/<slug>/e/<event_slug>/publish")
     @login_required
     def org_publish_check(slug, event_slug):
-        """The final check: the warning, the ranking exactly as it will be published, "Publish anyway" or go back to the scores."""
+        """The final check: the warning, the ranking exactly as it will be published, "Publish anyway" or go back to the scores.
+        9 Dec (boss): only once every judge has submitted (or the organizer continued without them)."""
         org, event = mine(slug, event_slug)
         if event["status"] != "judging":
             return redirect(f"/org/{slug}/e/{event_slug}/results")
-        rows, finished, n = ranking.publish_rows(g.db, event)
-        return render_template("judge/publish.html", event=event, org=org, rows=rows, judges_finished=finished, judges_n=n, left=0,
+        rows, p = ranking.publish_rows(g.db, event)
+        if not p["can_publish"]:
+            flash(waiting_note(p))
+            return redirect(f"/org/{slug}/e/{event_slug}/results#judges")
+        return render_template("judge/publish.html", event=event, org=org, rows=rows, jp=p, left=0,
                                action=f"/org/{slug}/e/{event_slug}/publish", tab="results")
 
     @app.post("/org/<slug>/e/<event_slug>/publish")
@@ -255,6 +238,10 @@ def register(app):
         if event["status"] != "judging":
             flash("The results are already published." if event["status"] in student.AFTER else "Results can be published once judging has started.")
             return redirect(f"/org/{slug}/e/{event_slug}/results")
+        p = ranking.panel(g.db, event)
+        if not p["can_publish"]:
+            flash(waiting_note(p))
+            return redirect(f"/org/{slug}/e/{event_slug}/results#judges")
         made, sent = student.publish(g.db, event, org, g.user["email"], "organizer")
         flash("Results are published. The leaderboard is live and every project has its permanent page, with its awards."
               + (f" Every participant ({sent}) has been emailed the results." if sent else "")
@@ -403,11 +390,11 @@ def register(app):
         buf = io.StringIO()
         w = csv.writer(buf)
         w.writerow(["Team", "Project", "Members", "Repository", "Live site", "Rounds submitted", "Late", "Commits",
-                    "Arbiter score", "Deep review", "Shortlist rank", "Judges' average", "Judges", "Flags", "Summary"])
+                    "Arbiter score", "Deep review", "Shortlist rank", "Judges' final score", "Judges' average", "Judges", "Flags", "Summary"])
         for r in team_rows(event):
             w.writerow([r["name"], r["project_name"], r["members"], r["repo_url"], r["live_url"], r["submitted"], r["late"], r["commits"],
                         "" if r["score"] is None else r["score"], "yes" if r["deep"] else "", (r["shortlist"] or {}).get("rank", ""),
-                        (r["judges"] or {}).get("average", ""), (r["judges"] or {}).get("count", ""),
+                        (r["judges"] or {}).get("final", ""), (r["judges"] or {}).get("average", ""), (r["judges"] or {}).get("count", ""),
                         " | ".join(f["detail"] for f in r["flags"]), r["summary"]])
         return Response(buf.getvalue().encode("utf-8-sig"), mimetype="text/csv",
                         headers={"Content-Disposition": f'attachment; filename="{event["slug"]}-teams.csv"'})

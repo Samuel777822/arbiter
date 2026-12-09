@@ -8,7 +8,8 @@
   <div class="over">{{ t.name }}{% if v.track %} · {{ v.track.name }}{% endif %}{% if v.problem %} · {{ v.problem.code }}{% endif %}</div>
   <h1>{{ t.project_name or t.name }}</h1>
   <div class="muted">{% for m in v.members %}{{ m.name or m.email }} ({{ m.email }}{% if m.github_username %}, @{{ m.github_username }}{% endif %}){{ ' · ' if not loop.last }}{% endfor %}</div>
-  <div class="tbar">{% if jv %}<b style="color:var(--ink)">{{ jv.average }}</b><small>judges' score ({{ jv.count }} judge{{ 's' if jv.count != 1 }})</small>{% endif %}
+  <div class="tbar">{% if jv %}<b style="color:var(--ink)">{{ jv.final }}</b><small>judges' final score ({{ jv.count }} judge{{ 's' if jv.count != 1 }}; plain average {{ jv.average }})</small>
+    {% elif jp and jp.active and event.status == 'judging' %}<small>Judges' scores stay hidden until every judge has submitted ({{ jp.submitted }} of {{ jp.active }} so far).</small>{% endif %}
     {% if v.report %}<b>{{ v.report.score }}</b><small>Arbiter's score</small>{% endif %}</div>
 </div>
 {% if scores %}

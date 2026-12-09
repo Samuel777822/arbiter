@@ -208,6 +208,9 @@ ADDED_COLUMNS = [
     ("payments", "created_by", "TEXT NOT NULL DEFAULT ''"),
     ("payments", "updated_at", "TEXT NOT NULL DEFAULT ''"),
     ("payments", "paid_at", "TEXT NOT NULL DEFAULT ''"),
+    ("event_judges", "submitted_at", "TEXT NOT NULL DEFAULT ''"),  # 9 Dec (boss): the judge submitted their scores (locked)
+    ("event_judges", "skipped_at", "TEXT NOT NULL DEFAULT ''"),    # the organizer continued without this judge's scores
+    ("event_judges", "skipped_by", "TEXT NOT NULL DEFAULT ''"),
 ]
 
 

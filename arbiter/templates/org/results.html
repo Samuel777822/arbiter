@@ -13,15 +13,15 @@
     <div class="lbl rv"><b>§ 01</b> &nbsp;Results · {{ event.name }}</div>
     <h1 class="rv" style="--d:1">{{ rows | length }} team{{ 's' if rows | length != 1 }} ranked.<br><span class="serif">You and your judges decide.</span></h1>
     <p class="sub rv" style="--d:2">Teams in {{ 'your order (judges or organizers moved teams)' if moved else "Arbiter's recommended order" }}.
-      Tick each prize, then publish. <b>Publishing ranks every team by the judges' scores</b> (highest first; equal scores go to the
-      team Arbiter scored higher). Every project gets its permanent page, with its awards.
-      You see exactly what your judges see, plus every judge's score.</p>
+      Every judge scores every team, then submits; <b>once every judge has submitted, the ranking is the judges' normalised
+      scores</b> (highest first; equal scores go to the team Arbiter scored higher). Tick each prize, then publish. Every project
+      gets its permanent page, with its awards.</p>
   </div>
   <div class="upnext rv" style="--d:3">
     <div class="lbl">{{ 'Ready to publish?' if judging else ('Published' if event.status in ('results', 'closed') else 'Not yet') }}</div>
-    {% set scored = rows | selectattr('judges') | list %}
-    <div class="org-figs"><div><b>{{ rows | length }}</b><span>team{{ 's' if rows | length != 1 }} ranked</span></div><div><b>{{ scored | length }}</b><span>scored by judges</span></div><div><b>{{ moves | selectattr('team_id') | list | length }}</b><span>moves</span></div></div>
-    {% if judging %}<a class="btn" href="#publish">Give prizes and publish <span class="arr">↓</span></a>
+    <div class="org-figs"><div><b>{{ rows | length }}</b><span>team{{ 's' if rows | length != 1 }} ranked</span></div><div><b>{{ jp.submitted }}/{{ jp.active }}</b><span>judges submitted</span></div><div><b>{{ moves | selectattr('team_id') | list | length }}</b><span>moves</span></div></div>
+    {% if judging and not jp.can_publish %}<a class="btn" href="#judges">See the judges <span class="arr">↓</span></a>
+    {% elif judging %}<a class="btn" href="#publish">Give prizes and publish <span class="arr">↓</span></a>
     {% elif event.status in ('results', 'closed') %}<a class="btn glass" href="/g/{{ event.slug }}">Open the public gallery ↗</a>{% endif %}
   </div>
 </section>
@@ -29,20 +29,24 @@
 {% if event.status not in ('judging', 'results', 'closed') %}
 <div class="panel empty"><h3>Not yet</h3><p>Results open once judging has started.</p></div>
 {% else %}
+{% if jp.judges %}{% include "_judges_panel.html" %}{% endif %}
 <div class="sechead" id="ranking"><div><div class="lbl"><b>§ 02</b> &nbsp;The order</div>
   {% if by_scores %}<h2>Ranked by <span class="serif">the judges' scores.</span></h2>
-  {% else %}<h2>Arbiter's recommendation, <span class="serif">decided by people.</span></h2>{% endif %}</div></div>
+  {% elif jp.active %}<h2>Arbiter's recommendation, <span class="serif">until every judge submits.</span></h2>
+  {% else %}<h2>Arbiter's recommendation, <span class="serif">yours to arrange.</span></h2>{% endif %}</div></div>
 {% if by_scores and judging %}
 <div class="coach" role="note">
   <span class="coach-ic" aria-hidden="true"><b>★</b></span>
-  <p><b>Ranked by the judges' scores.</b> The highest score is #1. When two teams have the same score, the one Arbiter scored higher
+  <p><b>Ranked by the judges' normalised scores.</b> Every judge's scores are put on one common scale, so a strict judge and a
+    generous judge count the same. The highest score is #1; when two teams have the same score, the one Arbiter scored higher
     goes first. This is the order that gets published.</p>
 </div>
 {% elif judging %}
 <div class="coach" id="coach" role="note">
   <span class="coach-ic" aria-hidden="true"><b>▲</b><b>▼</b></span>
   <p id="coach-txt"><b>This order is yours to change.</b> Use the <b class="coach-arr">▲ ▼</b> arrows beside each team's number to move it. Changes the shared order that every judge and organizer
-    sees; each move is saved with your name and the time, and Arbiter's original place stays on every team.</p>
+    sees; each move is saved with your name and the time, and Arbiter's original place stays on every team.
+    {% if jp.active %}<b>Once every judge has submitted their scores, the ranking follows the judges' scores.</b>{% endif %}</p>
   <button class="btn sm quiet" type="button" id="coach-x">Got it</button>
 </div>
 {% endif %}
@@ -70,10 +74,10 @@
       {# 4 Dec (boss): once the ranking follows the judges' scores, the ring is the judges' score; Arbiter's becomes a small figure. #}
       <div class="rs-figs">
         {% if by_scores %}<div title="Arbiter's score, out of 100"><b>{{ t.score if t.score is not none else '—' }}</b><span>Arbiter</span></div>
-        {% else %}<div title="The judges' average, out of 100"><b>{{ t.judges.average if t.judges else '—' }}</b><span>Judges{% if t.judges %} · {{ t.judges.count }}{% endif %}</span></div>{% endif %}
-        <div title="Strict and generous judges evened out"><b>{{ t.judges.balanced if t.judges else '—' }}</b><span>Balanced</span></div>
+        <div title="The plain average of the judges' scores, before normalising"><b>{{ t.judges.average if t.judges else '—' }}</b><span>Average{% if t.judges %} · {{ t.judges.count }}{% endif %}</span></div>
+        {% elif jp.active %}<div title="Judges' scores stay sealed until every judge has submitted"><b>—</b><span>Judges · sealed</span></div>{% endif %}
       </div>
-      {% if by_scores %}{{ arc(t.judges.average if t.judges else none, label="Judges' score" ~ (' (' ~ t.judges.count ~ ' judges)' if t.judges and t.judges.count > 1 else ''), empty="Not scored by the judges yet") }}
+      {% if by_scores %}{{ arc(t.judges.final if t.judges else none, label="Judges' final score" ~ (' (' ~ t.judges.count ~ ' judges, normalised)' if t.judges and t.judges.count > 1 else ''), empty="Not scored by the judges yet") }}
       {% else %}{{ arc(t.score) }}{% endif %}
     </li>
   {% endfor %}
@@ -93,15 +97,14 @@
         <span class="when">{{ m.by_email }} · {{ m.role }} · {{ m.created_at[5:16].replace('T', ' ') }} UTC</span></div></li>
       {% else %}<li><span class="av">A</span><div class="muted">No changes yet. Arbiter's order stands.</div></li>{% endfor %}
       </ol>
-      {% if judging %}
+      {% if judging and not by_scores %}
       <div class="rs-orderby">
-        <button class="btn sm quiet" type="submit" form="by-judges">Order by the judges' scores</button>
-        <button class="btn sm quiet" type="submit" form="by-balanced">Order by the balanced scores</button>
         <button class="btn sm quiet reset" type="submit" form="reset-form"{{ ' disabled' if not moved }}>↺ &nbsp;Back to Arbiter's order</button>
       </div>
-      <p class="chg-more">Balanced: some judges score strictly, some generously. For every judge who scored at least three teams, Arbiter puts
-        their scores on one common scale, so a strict judge's favourite counts as much as a generous judge's.</p>
       {% endif %}
+      {% if jp.active %}<p class="chg-more"><b>Normalised scores.</b> Some judges score strictly, some generously. Arbiter measures each score
+        against that judge's own average and spread, then puts every judge on one common scale, so a strict judge's favourite
+        counts as much as a generous judge's. With one judge, the scores stay exactly as given.</p>{% endif %}
     </div>
   </aside>
 </div>
@@ -109,17 +112,18 @@
 <div class="rs-publish spot" id="publish">
   <div><div class="lbl"><b>§ 03</b> &nbsp;Prizes and publishing</div>
     <p class="muted small" style="margin-top:8px">Tick each prize on its team above, save, then publish. Publishing makes every project page
-      public with its awards and emails every participant at once.</p></div>
+      public with its awards and emails every participant at once.
+      {% if judging and not jp.can_publish %}<br><b>Waiting for {{ jp.waiting | length }} of {{ jp.active }} judge{{ 's' if jp.active != 1 }} to submit
+      ({{ jp.waiting | map(attribute='name') | join(', ') }}).</b> Publishing opens once every judge has submitted.{% endif %}</p></div>
   <div class="rs-actions">
     <button class="btn quiet" name="do" value="save" type="submit">Save prizes</button>
-    {% if judging %}<button class="btn" name="do" value="publish" type="submit" >Publish results</button>
+    {% if judging and not jp.can_publish %}<button class="btn" type="button" disabled title="Every judge submits first">Publish results</button>
+    {% elif judging %}<button class="btn" name="do" value="publish" type="submit" >Publish results</button>
     {% else %}<span class="chip ok"><i></i>Published</span>{% endif %}
   </div>
 </div>
 </form>
 {% if judging %}
-<form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/move" id="by-judges" hidden><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="by_judges"></form>
-<form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/move" id="by-balanced" hidden><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="by_balanced"></form>
 <form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/move" id="reset-form" hidden><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="reset"></form>
 {% endif %}
 {% endif %}
