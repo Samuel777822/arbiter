@@ -147,7 +147,10 @@ def test_organizers_create_every_certificate_and_email_results_and_everyone_gets
     results = lead.get(f"/e/{slug}/team/results").get_data(as_text=True)
     assert "Official · from your organizers" in results and "not your official certificate" in results
     r = lead.get(f"/e/{slug}/team/complimentary.pdf")
-    assert r.data[:4] == b"%PDF"
+    assert r.data[:4] == b"%PDF" and r.headers["ETag"] and "private" in r.headers["Cache-Control"]
+    again = lead.get(f"/e/{slug}/team/complimentary.pdf", headers={"If-None-Match": r.headers["ETag"]})
+    assert again.status_code == 304 and again.data == b""          # 11 Dec: opened again, nothing is drawn
+    assert lead.get(f"/e/{slug}/team/certificate.pdf", headers={"If-None-Match": r.headers["ETag"]}).status_code == 200
     comp = one("SELECT * FROM certificates WHERE kind = 'complimentary'")
     check = app.test_client().get(f"/c/{comp['code']}").get_data(as_text=True)
     assert "complimentary" in check and "not the official certificate" in check

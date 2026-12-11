@@ -13,7 +13,7 @@
       <button class="btn link" type="submit">{{ 'Write again' if got else 'Write it' }}</button></form>{% endfor %}</div>
 </div>
 {% if waiting %}<div class="panel"><p><b>Being written…</b> It takes about a minute. This page refreshes by itself.</p></div>
-<script>setTimeout(function () { location.reload(); }, 8000);</script>{% endif %}
+<script nonce="{{ csp_nonce }}">setTimeout(function () { location.reload(); }, 8000);</script>{% endif %}
 {% if s %}
 {% set team = team %}{% set shots = v.shots %}
 {% set scores_by_name = {} %}{% for r in (v.breakdown.rows if v.breakdown else []) %}{% set _ = scores_by_name.update({r.name|lower: r.out_of}) %}{% endfor %}

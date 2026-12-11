@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from .db import DB, new_id, now
 
@@ -275,3 +275,30 @@ def hours_between(start: str, end: str) -> float:
         return max(1.0, (b - a).total_seconds() / 3600)
     except ValueError:
         return 24.0
+
+
+# ---------------------------------------------------------------- 11 Dec (audit BUG-016): a deadline extension on the day
+def extend_deadline(db: DB, event: dict, phase: dict, new_local: str, by_email: str) -> str:
+    """Move a round's deadline later, while it hasn't passed yet (once it passes, each team's code is frozen at it).
+    The final round also moves the hackathon's end. Returns a problem or ''."""
+    from . import clock
+    tzn = event.get("timezone") or "Asia/Kolkata"
+    new_local = (new_local or "").strip()[:16]
+    if event["status"] not in ("ready", "live"):
+        return "Deadlines can only move before judging starts."
+    if not clock.to_utc(new_local, tzn):
+        return "Please give the new deadline as a date and time."
+    if not phase.get("deadline"):
+        return "This round has no deadline to extend."
+    if clock.passed(phase["deadline"], tzn):
+        return "This deadline has already passed, so the teams' code is frozen at it. It can't be extended now."
+    if new_local <= phase["deadline"][:16]:
+        return "An extension must be later than the current deadline."
+    if clock.to_utc(new_local, tzn) - clock.to_utc(phase["deadline"], tzn) > timedelta(hours=48):
+        return "An extension can be at most 48 hours."
+    db.update("phases", {"id": phase["id"]}, {"deadline": new_local})
+    if (event.get("ends_at") or "")[:16] <= phase["deadline"][:16]:            # the last round: the hackathon ends later too
+        db.update("events", {"id": event["id"]}, {"ends_at": new_local, "updated_at": now()})
+    db.audit("deadline_extended", by_email, org_id=event["org_id"], event_id=event["id"], round=phase["name"],
+             old=phase["deadline"], new=new_local)
+    return ""

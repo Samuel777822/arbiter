@@ -6,11 +6,11 @@
 <title>{% block title %}Arbiter{% endblock %}</title>
 <meta name="description" content="Arbiter reads every hackathon submission, tests every app and gives judges a calm, clear report on each team.">
 {# The saved theme is applied before the first paint, so the page never flashes the wrong colours. Dark is the default. #}
-<script>(function(){var t;try{t=localStorage.getItem("arb-theme")}catch(e){}document.documentElement.setAttribute("data-theme",t==="light"?"light":"dark")})()</script>
+<script nonce="{{ csp_nonce }}">(function(){var t;try{t=localStorage.getItem("arb-theme")}catch(e){}document.documentElement.setAttribute("data-theme",t==="light"?"light":"dark")})()</script>
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="{{ url_for('static', filename='art/mark.svg') }}?v=1" type="image/svg+xml">
 <link rel="preload" href="{{ url_for('static', filename='fonts/SpaceGrotesk.woff2') }}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=231">
+<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=232">
 {% if false %}{% block look %}{% endblock %}{% endif %}
 {% set new_look = (self.look() | trim) == "new" %}
 {% if not new_look %}<link rel="stylesheet" href="{{ url_for('static', filename='legacy.css') }}?v=203">{% endif %}
@@ -78,11 +78,11 @@
 </div>
 {% include "_promo.html" %}
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-txt"></span><span class="sv" id="toast-sv">● saved</span><button class="btn sm" type="button" id="toast-undo">Undo</button></div>
-<script src="{{ url_for('static', filename='js/shell.js') }}?v=2" defer></script>
+<script src="{{ url_for('static', filename='js/shell.js') }}?v=3" defer></script>
 {% block scripts %}{% endblock %}
 {% if support_api_base %}
 <script src="{{ support_api_base }}/support-widget.js" data-product="arbiter" data-api-base="{{ support_api_base }}" defer></script>
-<script>
+<script nonce="{{ csp_nonce }}">
 (function(){try{var k="ad_analytics_sid",s=sessionStorage.getItem(k);if(!s){s=(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2,10));sessionStorage.setItem(k,s);}fetch("{{ support_api_base }}/api/analytics/collect",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sessionId:s,path:location.pathname,referrer:document.referrer||null,utmSource:new URLSearchParams(location.search).get("utm_source"),product:"arbiter"}),keepalive:true}).catch(function(){});}catch(e){}})();
 </script>
 {% endif %}

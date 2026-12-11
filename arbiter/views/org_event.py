@@ -26,6 +26,23 @@ def judges_view(db, event: dict) -> dict:
     return out
 
 
+CERT_ACTIONS = ("upload", "remove", "layout", "turn", "own", "finish", "publish_certs", "create_all", "email_results", "feedback")
+FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def safe_cell(value):
+    """11 Dec (audit BUG-014): a team chooses its own name, project and links, and Excel or Sheets would RUN a cell that starts
+    like a formula (=HYPERLINK(...) can phish the organizer or leak the sheet). Such text gets a leading ' so it stays text.
+    Numbers (an Arbiter score) are left as they are."""
+    if isinstance(value, str) and value.startswith(FORMULA_START):
+        try:
+            float(value)
+            return value
+        except ValueError:
+            return "'" + value
+    return value
+
+
 def waiting_note(p: dict) -> str:
     names = ", ".join(j["name"] for j in p["waiting"])
     return (f"Every judge submits their scores before the results are published. Waiting for {len(p['waiting'])} of "
@@ -43,21 +60,34 @@ def register(app):
         return org, event
 
     def team_rows(event):
+        """Every team of the hackathon with its numbers, for the teams page, the results and the CSV. 11 Dec (audit BUG-010):
+        six queries for the whole hackathon. It was seven per team: 1,400 round trips for 200 teams, which at 210 ms each
+        (Oregon to Singapore) was the 296-second page in the audit."""
+        eid = event["id"]
         jv = judges_view(g.db, event)
+        reps = engine.latest_reports(g.db, eid)
+        members = {r["team_id"]: r["n"] for r in g.db.all(
+            "SELECT m.team_id, COUNT(*) AS n FROM team_members m JOIN teams t ON t.id = m.team_id WHERE t.event_id = ? "
+            "GROUP BY m.team_id", (eid,))}
+        subs = {r["team_id"]: r for r in g.db.all(
+            "SELECT s.team_id, SUM(CASE WHEN s.status = 'submitted' THEN 1 ELSE 0 END) AS submitted, "
+            "SUM(CASE WHEN s.late = 1 THEN 1 ELSE 0 END) AS late FROM submissions s JOIN teams t ON t.id = s.team_id "
+            "WHERE t.event_id = ? GROUP BY s.team_id", (eid,))}
+        commits = {r["team_id"]: r for r in g.db.all(
+            "SELECT c.team_id, COUNT(*) AS n, MAX(c.committed_at) AS last FROM commits c JOIN teams t ON t.id = c.team_id "
+            "WHERE t.event_id = ? GROUP BY c.team_id", (eid,))}
+        short = {r["team_id"]: {"rank": r["rank"]} for r in g.db.all("SELECT team_id, rank FROM shortlist WHERE event_id = ?", (eid,))}
         rows = []
-        for t in g.db.all("SELECT * FROM teams WHERE event_id = ? ORDER BY created_at", (event["id"],)):
-            rep = engine.latest_report(g.db, t["id"])
+        for t in g.db.all("SELECT * FROM teams WHERE event_id = ? ORDER BY created_at", (eid,)):
+            rep = reps.get(t["id"])
             data = (rep or {}).get("data") or {}
-            last = g.db.one("SELECT committed_at FROM commits WHERE team_id = ? ORDER BY committed_at DESC LIMIT 1", (t["id"],))
-            rows.append({**t, "members": len(tm.members(g.db, t["id"])),
-                         "submitted": g.db.value("SELECT COUNT(*) AS n FROM submissions WHERE team_id = ? AND status = 'submitted'", (t["id"],), 0),
-                         "late": g.db.value("SELECT COUNT(*) AS n FROM submissions WHERE team_id = ? AND late = 1", (t["id"],), 0),
-                         "commits": g.db.value("SELECT COUNT(*) AS n FROM commits WHERE team_id = ?", (t["id"],), 0),
-                         "last_commit": (last or {}).get("committed_at", ""), "score": (rep or {}).get("score"),
+            sub, com = subs.get(t["id"]) or {}, commits.get(t["id"]) or {}
+            rows.append({**t, "members": members.get(t["id"], 0),
+                         "submitted": int(sub.get("submitted") or 0), "late": int(sub.get("late") or 0),
+                         "commits": com.get("n", 0), "last_commit": com.get("last") or "", "score": (rep or {}).get("score"),
                          "deep": (rep or {}).get("kind") == "deep", "summary": data.get("plain_summary", ""),
                          "flags": [f for f in data.get("flags") or [] if f.get("severity") == "warn"],
-                         "judges": jv.get(t["id"]),
-                         "shortlist": g.db.one("SELECT rank FROM shortlist WHERE event_id = ? AND team_id = ?", (event["id"], t["id"]))})
+                         "judges": jv.get(t["id"]), "shortlist": short.get(t["id"])})
         return rows
 
     @app.get("/org/<slug>/e/<event_slug>/teams")
@@ -70,7 +100,9 @@ def register(app):
         progress = {"jobs": g.db.value("SELECT COUNT(*) AS n FROM jobs WHERE event_id = ? AND status IN ('queued', 'running')", (event["id"],), 0),
                     "failed": g.db.value("SELECT COUNT(*) AS n FROM jobs WHERE event_id = ? AND status = 'failed'", (event["id"],), 0),
                     "reviewed": sum(1 for r in rows if r["score"] is not None)}
-        return render_template("org/teams.html", org=org, event=event, rows=rows, progress=progress, tab="teams",
+        phases = (g.db.all("SELECT * FROM phases WHERE event_id = ? AND deadline != '' ORDER BY position, deadline", (event["id"],))
+                  if event["status"] in ("ready", "live") else [])
+        return render_template("org/teams.html", org=org, event=event, rows=rows, progress=progress, tab="teams", phases=phases,
                                ready=bool(json.loads(event["settings"] or "{}").get("reports_ready")))
 
     @app.post("/org/<slug>/e/<event_slug>/teams/add")
@@ -132,6 +164,46 @@ def register(app):
             abort(404)
         g.db.update("teams", {"id": team["id"]}, {"paid_status": status})
         g.db.audit("team_payment", g.user["email"], org_id=org["id"], event_id=event["id"], team=team["name"], status=status)
+        return redirect(f"/org/{slug}/e/{event_slug}/teams")
+
+    @app.post("/org/<slug>/e/<event_slug>/t/<team_slug>/manage")
+    @login_required
+    def org_manage_team(slug, event_slug, team_slug):
+        """11 Dec (audit BUG-016): withdraw a team, bring it back, or take a person out of it, from the team's page."""
+        org, event = mine(slug, event_slug)
+        team = g.db.one("SELECT * FROM teams WHERE event_id = ? AND slug = ?", (event["id"], team_slug))
+        if not team:
+            abort(404)
+        do = request.form.get("do", "")
+        if do in ("withdraw", "restore"):
+            problem = tm.set_withdrawn(g.db, event, team, do == "withdraw", g.user["email"])
+            done = (f"{team['name']} is withdrawn: Arbiter no longer judges or ranks it." if do == "withdraw"
+                    else f"{team['name']} is back in the hackathon.")
+        elif do == "remove_member":
+            problem = tm.remove_member(g.db, event, team, request.form.get("user_id", ""), g.user["email"])
+            done = "Removed from the team. They can join another team now."
+        else:
+            problem, done = "That action isn't known. Please reload the page and try again.", ""
+        flash(problem or done)
+        return redirect(f"/org/{slug}/e/{event_slug}/t/{team_slug}")
+
+    @app.post("/org/<slug>/e/<event_slug>/deadline")
+    @login_required
+    def org_extend_deadline(slug, event_slug):
+        """11 Dec (audit BUG-016): give the teams more time, before the deadline passes."""
+        from .. import events as ev
+        org, event = mine(slug, event_slug)
+        phase = g.db.one("SELECT * FROM phases WHERE event_id = ? AND id = ?", (event["id"], request.form.get("phase_id", "")))
+        if not phase:
+            abort(404)
+        new = request.form.get("deadline", "")
+        problem = ev.extend_deadline(g.db, event, phase, new, g.user["email"])
+        if not problem and request.form.get("announce") == "1":
+            from .. import clock
+            g.db.insert("announcements", {"id": new_id(), "event_id": event["id"], "title": f"More time: {phase['name']}",
+                                          "body": f"The deadline for {phase['name']} is now {clock.pretty(new)}.",
+                                          "created_by": g.user["id"], "created_at": now()})
+        flash(problem or f"The deadline for {phase['name']} is now {new.replace('T', ' ')}.")
         return redirect(f"/org/{slug}/e/{event_slug}/teams")
 
     @app.post("/org/<slug>/e/<event_slug>/start-judging")
@@ -244,7 +316,8 @@ def register(app):
             return redirect(f"/org/{slug}/e/{event_slug}/results#judges")
         made, sent = student.publish(g.db, event, org, g.user["email"], "organizer")
         flash("Results are published. The leaderboard is live and every project has its permanent page, with its awards."
-              + (f" Every participant ({sent}) has been emailed the results." if sent else "")
+              + (f" {sent} participant{'s are' if sent != 1 else ' is'} being emailed the results; the certificates page shows"
+                 " how many have gone out." if sent else "")
               + " Last step: publish the certificates.")
         return redirect(f"/org/{slug}/e/{event_slug}/certificates#publish-certs")
 
@@ -270,7 +343,8 @@ def register(app):
                                files_base=f"/org/{slug}/e/{event_slug}/certificates",
                                samples=student.final_samples(g.db, event) if cert.get("template_key") and not cert.get("published_at") else [],
                                feedback=conf.get("feedback") or {}, people=len(people), made=made,
-                               emailed=conf.get("results_emailed_at", ""), after=event["status"] in student.AFTER)
+                               emailed=conf.get("results_emailed_at", ""), after=event["status"] in student.AFTER,
+                               mailp=mail.progress(g.db, event["id"], ("certificate",)) if cert.get("published_at") else None)
 
     @app.post("/org/<slug>/e/<event_slug>/certificates")
     @login_required
@@ -279,6 +353,9 @@ def register(app):
         conf = student.settings(event)
         cert = dict(conf.get("cert") or {})
         do = request.form.get("do", "")
+        if do not in CERT_ACTIONS:                              # 11 Dec (audit BUG-031): never a silent no-op
+            flash("That action isn't known. Refresh the page and try again.")
+            return redirect(f"/org/{slug}/e/{event_slug}/certificates")
         if do == "upload":
             upload = request.files.get("template")
             problem = student.save_template(g.db, event, upload.read(student.TEMPLATE_MAX + 1) if upload else b"")
@@ -322,8 +399,9 @@ def register(app):
             except ValueError as e:
                 flash(str(e))
             else:
-                flash(f"Certificates published: {made} issued. Every participant ({sent}) has been emailed their results and their "
-                      "certificate, and anyone can verify one by its code or QR. The hackathon is over.")
+                flash(f"Certificates published: {made} issued. {sent} participant{'s are' if sent != 1 else ' is'} being emailed "
+                      "their certificate (this page shows how many have gone out), and anyone can verify one by its code or QR. "
+                      "The hackathon is over.")
             return redirect(f"/org/{slug}/e/{event_slug}/certificates#publish-certs")
         elif do == "create_all":
             if not student.certs_out(event):
@@ -337,10 +415,11 @@ def register(app):
             elif conf.get("results_emailed_at"):
                 flash("Every participant has already been emailed their results.")
             else:
-                n = student.email_results(g.db, event, org)
+                n = student.email_results(g.db, event, org)          # each participant at most once, even on a double click
                 save_settings(event, "results_emailed_at", now())
                 event = g.db.one("SELECT * FROM events WHERE id = ?", (event["id"],))
-                flash(f"Emailed {n} participants their results.")
+                flash(f"{n} participant{'s are' if n != 1 else ' is'} being emailed their results." if n else
+                      "Every participant has already been emailed their results.")
             return redirect(f"/org/{slug}/e/{event_slug}/certificates")
         elif do == "feedback":
             save_settings(event, "feedback", {"enabled": request.form.get("enabled") == "1"})
@@ -392,9 +471,9 @@ def register(app):
         w.writerow(["Team", "Project", "Members", "Repository", "Live site", "Rounds submitted", "Late", "Commits",
                     "Arbiter score", "Deep review", "Shortlist rank", "Judges' final score", "Judges' average", "Judges", "Flags", "Summary"])
         for r in team_rows(event):
-            w.writerow([r["name"], r["project_name"], r["members"], r["repo_url"], r["live_url"], r["submitted"], r["late"], r["commits"],
+            w.writerow([safe_cell(v) for v in [r["name"], r["project_name"], r["members"], r["repo_url"], r["live_url"], r["submitted"], r["late"], r["commits"],
                         "" if r["score"] is None else r["score"], "yes" if r["deep"] else "", (r["shortlist"] or {}).get("rank", ""),
                         (r["judges"] or {}).get("final", ""), (r["judges"] or {}).get("average", ""), (r["judges"] or {}).get("count", ""),
-                        " | ".join(f["detail"] for f in r["flags"]), r["summary"]])
+                        " | ".join(f["detail"] for f in r["flags"]), r["summary"]]])
         return Response(buf.getvalue().encode("utf-8-sig"), mimetype="text/csv",
                         headers={"Content-Disposition": f'attachment; filename="{event["slug"]}-teams.csv"'})

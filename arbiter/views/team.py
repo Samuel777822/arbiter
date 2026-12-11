@@ -4,9 +4,9 @@ from __future__ import annotations
 import io
 import re
 
-from flask import abort, flash, g, redirect, render_template, request, send_file, session
+from flask import abort, flash, g, make_response, redirect, render_template, request, send_file, session
 
-from .. import auth, cards, events as ev, files, linkcheck, mail, payments, student, teams as tm
+from .. import auth, cards, certdesign, events as ev, files, linkcheck, mail, payments, student, teams as tm
 from ..auth import login_required
 
 
@@ -97,7 +97,8 @@ def register(app):
     @login_required
     def team_check(slug):
         event, team = team_or_join(slug)
-        linkcheck.check_team(g.db, team)
+        g.db.run("DELETE FROM facts WHERE team_id = ? AND kind = 'linkcheck'", (team["id"],))   # shows "Checking..." until done
+        linkcheck.check_soon(g.db, team["id"])
         return redirect(f"/e/{slug}/team/project#links")
 
     @app.get("/e/<slug>/team/members")
@@ -170,10 +171,24 @@ def register(app):
 
     def certificate_file(event, team, user, kind, complimentary=False):
         row = student.certificate_for(g.db, event, team, user, "complimentary" if complimentary else "official")
+        # 11 Dec (audit): a conditional GET. The tag is made from everything printed on the certificate, BEFORE drawing it, so
+        # opening it again answers "304 Not Modified" without drawing (the drawing is the costly part); any change, a new award
+        # or a new design, makes a new tag and a fresh drawing.
+        import hashlib
+        design = "complimentary-1" if complimentary else certdesign.version((student.settings(event).get("cert") or {}))
+        tag = hashlib.sha256("|".join(str(x) for x in (row["code"], row["name"], row["award"], team["name"], team.get("project_name"),
+                                                         event["name"], event.get("ends_at"), design, kind)).encode()).hexdigest()[:32]
+        if tag in request.if_none_match:
+            resp = make_response("", 304)
+            resp.set_etag(tag)
+            resp.headers["Cache-Control"] = "private, max-age=3600"
+            return resp
         im = student.draw_certificate(g.db, event, team, row, complimentary=complimentary)
         data = cards.pdf(im) if kind == "pdf" else cards.png(im)
-        return send_file(io.BytesIO(data), mimetype="application/pdf" if kind == "pdf" else "image/png", as_attachment=True,
-                         download_name=f"{'complimentary-' if complimentary else ''}certificate-{row['code']}.{kind}", max_age=0)
+        resp = send_file(io.BytesIO(data), mimetype="application/pdf" if kind == "pdf" else "image/png", as_attachment=True,
+                         download_name=f"{'complimentary-' if complimentary else ''}certificate-{row['code']}.{kind}", etag=tag)
+        resp.headers["Cache-Control"] = "private, max-age=3600"        # this person's browser keeps it an hour; never a shared cache
+        return resp
 
     @app.get("/verify")
     def certificate_verify():
@@ -211,7 +226,7 @@ def register(app):
         problems = tm.save_profile(g.db, event, team, request.form, g.user["id"])
         fresh = g.db.one("SELECT * FROM teams WHERE id = ?", (team["id"],))
         if (fresh["repo_url"], fresh["live_url"]) != (before["repo_url"], before["live_url"]) or not linkcheck.last(g.db, fresh):
-            linkcheck.check_team(g.db, fresh)                     # 28 Nov: tell the team at once if a link doesn't work
+            linkcheck.check_soon(g.db, fresh["id"])               # 28 Nov: tell the team if a link doesn't work (11 Dec: after the save)
         if problems:
             # keep what they typed, and say which box is wrong, right next to it (27 Nov)
             session["profile_draft"] = {k: request.form.get(k, "")[:500] for k in ("repo_url", "live_url", "github_username")}

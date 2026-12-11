@@ -20,4 +20,19 @@
   </tbody></table></div>
 {% endif %}
 {% include "report/_report.html" %}
+{% if event.status not in ('results', 'closed') %}
+<div class="panel" id="manage"><h2>Manage this team</h2>
+  {% set mbase = '/org/' ~ org.slug ~ '/e/' ~ event.slug ~ '/t/' ~ t.slug ~ '/manage' %}
+  {% if t.status == 'withdrawn' %}
+  <p class="small muted">This team is withdrawn: Arbiter doesn't watch, judge or rank it, and it gets no award.</p>
+  <form method="post" action="{{ mbase }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn quiet" name="do" value="restore">Bring the team back</button></form>
+  {% else %}
+  <form method="post" action="{{ mbase }}" data-confirm="Withdraw {{ t.name }}? Arbiter stops judging and ranking it. You can bring it back later."><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn quiet" name="do" value="withdraw">Withdraw this team</button></form>
+  {% endif %}
+  {% if v.members %}<table class="plain" style="margin-top:14px"><tbody>{% for m in v.members %}
+  <tr><td class="small">{{ m.name or m.email }} <span class="muted">{{ m.email }}{% if m.role == 'lead' %} · lead{% endif %}</span></td>
+    <td><form method="post" action="{{ mbase }}" data-confirm="Remove {{ m.name or m.email }} from {{ t.name }}?"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="user_id" value="{{ m.id }}"><button class="btn link" name="do" value="remove_member">Remove</button></form></td></tr>
+  {% endfor %}</tbody></table>{% endif %}
+</div>
+{% endif %}
 {% endblock %}

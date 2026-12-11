@@ -168,9 +168,8 @@ def register(app):
         if not _re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", to) or not subject or len(body) < 2:
             flash("Write an address, a subject and a message.")
             return redirect("/founders/outbox#write")
-        row = mail.send(g.db, to, subject, body, kind="founder_note")
         g.db.audit("mail_written", g.user["email"], to=to, subject=subject[:120])
-        ok = g.db.one("SELECT status, error FROM outbox WHERE id = ?", (row["id"],))
+        ok = mail.send_now(g.db, to, subject, body, kind="founder_note")
         flash(f"Sent to {to}." if ok["status"] == "sent" else f"Not delivered: {ok['error'] or 'email is not set up'}.")
         return redirect("/founders/outbox")
 
@@ -179,10 +178,9 @@ def register(app):
     def founders_mail_test():
         """A short test email to the founder who presses it: proves Brevo delivers, without bothering anyone else."""
         from .. import mail
-        row = mail.send(g.db, g.user["email"], "Arbiter test email",
-                        "This is a test from Arbiter's founders' console.\n\nIf you can read this in your inbox, email works.\n\n— Arbiter",
-                        kind="test")
-        status = g.db.one("SELECT status, error FROM outbox WHERE id = ?", (row["id"],))
+        status = mail.send_now(g.db, g.user["email"], "Arbiter test email",
+                               "This is a test from Arbiter's founders' console.\n\nIf you can read this in your inbox, email works.\n\n— Arbiter",
+                               kind="test")
         flash(f"Test email sent to {g.user['email']}. Check your inbox (and spam)." if status["status"] == "sent" else
               f"The test email was not delivered: {status['error'] or 'email is not set up'}.")
         return redirect("/founders/outbox")
@@ -199,11 +197,10 @@ def register(app):
         to = g.user["email"] if do == "copy" else m["to_email"]
         subject = f"[Test copy] {m['subject']}" if do == "copy" else m["subject"]
         body = (f"(A test copy. The original went to {m['to_email']}.)\n\n" if do == "copy" else "") + m["body"]
-        row = mail.send(g.db, to, subject, body, kind=m["kind"] if do == "resend" else "test", org_id=m["org_id"], event_id=m["event_id"])
         if do == "resend" and m["status"] in ("local", "failed"):
-            g.db.update("outbox", {"id": m["id"]}, {"error": "sent again"})
+            g.db.update("outbox", {"id": m["id"]}, {"error": "sent again", "next_try_at": ""})   # never also retried by itself
         g.db.audit("mail_" + do, g.user["email"], to=to, subject=m["subject"][:120])
-        ok = g.db.one("SELECT status, error FROM outbox WHERE id = ?", (row["id"],))
+        ok = mail.send_now(g.db, to, subject, body, kind=m["kind"] if do == "resend" else "test", org_id=m["org_id"], event_id=m["event_id"])
         flash((f"Sent to {to}." if ok["status"] == "sent" else f"Not delivered: {ok['error'] or 'email is not set up'}."))
         return redirect("/founders/outbox" + (f"?q={request.args.get('q')}" if request.args.get("q") else ""))
 
@@ -352,7 +349,10 @@ def register(app):
                          "WHERE j.status = 'running' AND j.lease_until != '' AND j.lease_until < ?", (stamp,))
         counts = g.db.all("SELECT kind, status, COUNT(*) AS n FROM jobs GROUP BY kind, status ORDER BY kind")
         from ..progress import plain_error
-        return render_template("founders/health.html", failed=failed, stuck=stuck, counts=counts, step_words=STEP_WORDS, plain=plain_error)
+        from ..db import SKIPPED_RULES
+        mail_failed = g.db.value("SELECT COUNT(*) AS n FROM outbox WHERE status = 'failed' AND next_try_at = ''", (), 0)
+        return render_template("founders/health.html", failed=failed, stuck=stuck, counts=counts, step_words=STEP_WORDS, plain=plain_error,
+                               skipped_rules=SKIPPED_RULES, mail_failed=mail_failed)
 
     @app.post("/founders/jobs/<job_id>/retry")
     @founders_only

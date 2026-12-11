@@ -38,7 +38,7 @@ def check_live(url: str) -> dict:
         if not _public_host(parts.hostname):
             return {"ok": False, "text": "We couldn't reach this address from the internet."}
         try:
-            resp = httpx.get(current, timeout=httpx.Timeout(8, connect=5), follow_redirects=False,
+            resp = httpx.get(current, timeout=httpx.Timeout(5, connect=3), follow_redirects=False,
                              headers={"User-Agent": "Arbiter link check"})
         except httpx.HTTPError:
             return {"ok": False, "text": "It didn't open: the site took too long or refused the connection."}
@@ -75,6 +75,52 @@ def check_team(db, team: dict) -> dict:
               "repo_url": team.get("repo_url", ""), "live_url": team.get("live_url", ""), "at": now()}
     engine.put_facts(db, team["id"], "linkcheck", result)
     return result
+
+
+INLINE = False                       # tests set True: check at commit, in the same thread
+_POOL = None
+_POOL_LOCK = __import__("threading").Lock()
+_RUNNING: set[str] = set()           # teams being checked right now (a double save checks once)
+
+
+def check_soon(db, team_id: str) -> None:
+    """11 Dec (audit BUG-009): the check visits the team's own site (up to 4 redirects, seconds each), so it no longer runs
+    inside the save: the save answers at once and a few background threads check the links once it is committed. The
+    project page says "Checking..." until the result is in."""
+    db.on_commit(lambda: _submit(team_id))
+
+
+def _submit(team_id: str) -> None:
+    global _POOL
+    if INLINE:
+        _run(team_id)
+        return
+    with _POOL_LOCK:
+        if team_id in _RUNNING:
+            return
+        _RUNNING.add(team_id)
+        if _POOL is None:
+            from concurrent.futures import ThreadPoolExecutor
+            _POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="arbiter-linkcheck")
+    _POOL.submit(_run, team_id)
+
+
+def _run(team_id: str) -> None:
+    import logging
+    from .db import DB
+    db = DB()
+    try:
+        team = db.one("SELECT * FROM teams WHERE id = ?", (team_id,))
+        if team:
+            check_team(db, team)
+            db.commit()
+    except Exception:
+        logging.getLogger("arbiter.linkcheck").exception("link check for %s failed", team_id)
+        db.rollback()
+    finally:
+        db.close()
+        with _POOL_LOCK:
+            _RUNNING.discard(team_id)
 
 
 def last(db, team: dict) -> dict:

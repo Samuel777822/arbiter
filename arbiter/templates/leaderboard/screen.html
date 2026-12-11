@@ -1,9 +1,9 @@
 {% from "_brand.html" import mark, wordmark %}<!doctype html>
 <html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ event.name }} · Leaderboard</title>
-<script>(function(){var t;try{t=localStorage.getItem("arb-theme")}catch(e){}document.documentElement.setAttribute("data-theme",t==="light"?"light":"dark")})()</script>
+<script nonce="{{ csp_nonce }}">(function(){var t;try{t=localStorage.getItem("arb-theme")}catch(e){}document.documentElement.setAttribute("data-theme",t==="light"?"light":"dark")})()</script>
 <link rel="preload" href="{{ url_for('static', filename='fonts/SpaceGrotesk.woff2') }}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=228">
+<link rel="stylesheet" href="{{ url_for('static', filename='arbiter.css') }}?v=232">
 <link rel="stylesheet" href="{{ url_for('static', filename='legacy.css') }}?v=203">
 </head>
 <body class="screen">
@@ -24,7 +24,7 @@
     {% if entrants %}<div class="panel" style="margin-top:26px">{{ entrants_board(entrants, event.status) }}</div>{% endif %}
   {% endif %}
 </main>
-<script>
+<script nonce="{{ csp_nonce }}">
 setTimeout(function () { location.reload(); }, 60000);
 (function () {
   var box = document.querySelector("[data-deadline]");

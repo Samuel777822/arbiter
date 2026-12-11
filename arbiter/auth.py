@@ -71,13 +71,25 @@ def start_session(user: dict) -> None:
     session.clear()
     session.permanent = True
     session["uid"] = user["id"]
+    session["sv"] = int(user.get("session_version") or 0)
     session["csrf"] = secrets.token_urlsafe(32)
 
 
 def load_user():
+    """11 Dec (audit BUG-015): a session is a signed cookie, so the server can't delete it. Instead it carries the user's
+    session version; signing out raises the version, and every older cookie (on any device, or a stolen copy) stops working.
+    Costs nothing: the user's row is read here anyway."""
     uid = session.get("uid")
     g.user = people.get_user(g.db, uid) if uid else None
+    if g.user and int(session.get("sv", 0)) != int(g.user.get("session_version") or 0):
+        session.clear()
+        g.user = None
     return g.user
+
+
+def end_sessions(db, user_id: str) -> None:
+    """Sign this person out everywhere: every cookie issued before now stops working."""
+    db.run("UPDATE users SET session_version = session_version + 1 WHERE id = ?", (user_id,))
 
 
 def login_required(view):

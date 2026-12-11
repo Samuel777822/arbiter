@@ -40,7 +40,7 @@
       <h3>Your link</h3>
       <p class="share-url">{{ url }}</p>
       <div class="share-actions">
-        <button class="btn quiet" type="button" data-t="{{ url }}" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>{this.textContent='Link copied ✓'})">Copy the link</button>
+        <button class="btn quiet" type="button" data-t="{{ url }}" data-copy data-done="Link copied ✓">Copy the link</button>
         <a class="btn quiet" href="{{ url }}" target="_blank" rel="noopener">Open the page ↗</a>
       </div>
     </section>

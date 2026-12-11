@@ -47,11 +47,19 @@ def test_a_team_report_is_calm_complete_and_scorable(app, monkeypatch):
     assert "<script" not in page.split("Everything else")[1].split("</main>")[0].lower()   # nothing from the team runs
     assert judge.get(f"/screens/{team['id']}/desktop").status_code == 200
 
-    crit = DB().all("SELECT * FROM criteria WHERE event_id = ?", (team["event_id"],))
+    crit = DB().all("SELECT * FROM criteria WHERE event_id = ? ORDER BY position", (team["event_id"],))
+    assert len(crit) > 2
     form = {"csrf": jtoken, f"s_{crit[0]['id']}": "8", f"n_{crit[0]['id']}": "Works offline, impressive", f"s_{crit[1]['id']}": "11"}
     judge.post(f"/judge/{slug}/t/{team['slug']}/score", data=form)
     scores = DB().all("SELECT * FROM judge_scores WHERE team_id = ?", (team["id"],))
     assert {(s["score"], s["note"]) for s in scores} == {(8, "Works offline, impressive"), (10, "")}     # 11 is capped at 10
+    room = judge.get(f"/judge/{slug}").get_data(as_text=True)
+    assert "<b>0</b> of 3 scored" in room            # 11 Dec (audit BUG-005): a team with blank criteria is not scored yet
+    page = judge.post(f"/judge/{slug}/t/{team['slug']}/score", data={"csrf": jtoken, f"s_{crit[2]['id']}": "seven"},
+                      follow_redirects=True).get_data(as_text=True)
+    assert f"Not saved: {crit[2]['name']}" in page    # 11 Dec (audit BUG-012): a bad score is said, never dropped quietly
+    rest = {"csrf": jtoken, **{f"s_{c['id']}": "7" for c in crit[2:]}}
+    judge.post(f"/judge/{slug}/t/{team['slug']}/score", data=rest)
     room = judge.get(f"/judge/{slug}").get_data(as_text=True)
     assert "<b>1</b> of 3 scored" in room and "Next: CampusCarbon" in room and "✓ <b>" in room
 

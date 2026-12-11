@@ -44,7 +44,7 @@
   {% if after and not emailed %}
   <div class="toggle-row">
     <div><b>Email every participant their results</b><p class="hint">One email each: the results are out, their award if any, and a link to their feedback.</p></div>
-    <form method="post" onsubmit="return confirm('Email all {{ people }} participants their results now?')"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="email_results">
+    <form method="post" data-confirm="Email all {{ people }} participants their results now?"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="email_results">
       <button class="btn quiet" type="submit">Email everyone</button></form>
   </div>
   {% endif %}

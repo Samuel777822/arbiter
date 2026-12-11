@@ -20,7 +20,7 @@
       {% set js = v.place.avg if v.place else none %}
       {% if js is not none %}{{ arc(js, 'lg', label="Judges' score") }}<span class="faint small">Judges' score{% if score is not none %} · Arbiter's {{ score }}{% endif %}</span>
       {% else %}{{ arc(score, 'lg') }}<span class="faint small">Arbiter's score</span>{% endif %}
-      <button class="btn sm quiet" type="button" onclick="window.print()">Print</button>
+      <button class="btn sm quiet" type="button" data-print>Print</button>
       <a class="btn sm" href="/judge/{{ event.slug }}/t/{{ t.slug }}#your-scores">Score this team →</a>
     </div>
   </header>
@@ -69,7 +69,7 @@
 </section>
 {% endblock %}
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 (function () {
   /* only the questions this judge picked on the team page (remembered on this device, key arb-q-<team>); none picked = all */
   var list = document.getElementById("dm-qs"); if (!list) return;

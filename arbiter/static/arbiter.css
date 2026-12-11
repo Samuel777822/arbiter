@@ -1598,7 +1598,7 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
   .tabnav{display:flex; position:fixed; left:0; right:0; bottom:0; z-index:45; justify-content:space-around; gap:2px; padding:6px 6px calc(6px + env(safe-area-inset-bottom));
     background:color-mix(in srgb, var(--bg) 96%, transparent); border-top:1px solid var(--line);
     overflow-x:auto; scrollbar-width:none}
-  .tabnav a.ri{position:relative; flex:1 0 64px; max-width:96px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:48px;
+  .tabnav a.ri{position:relative; flex:1 1 0; min-width:0; max-width:96px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:48px;
     padding:4px; border-radius:12px; color:var(--fg-3); text-decoration:none; font-size:10.5px; font-weight:500}
   .tabnav a.ri[aria-current]{color:var(--fg); background:var(--panel-2)}
   .tabnav a.ri[aria-current] svg{color:var(--a)}
@@ -1608,6 +1608,11 @@ body.is-dragging,body.is-dragging *,body.is-dragging .rk-row{cursor:grabbing}
   .tabnav .badge{position:absolute; top:2px; right:14px; min-width:15px; height:15px; padding:0 3px; border-radius:8px; background:var(--a); color:var(--bg);
     font:600 9px/15px var(--mono); text-align:center}
   body.has-tabnav{padding-bottom:72px}
+  /* 11 Dec (audit BUG-026): the support chat bubble sat on the tab bar. It lives in a shadow root, so it can't be styled; a
+     transform on its host makes the host the box its position:fixed is measured from, so the bubble rides above the bar. */
+  body.has-tabnav #ad-support-widget-host{position:fixed; right:0; bottom:calc(64px + env(safe-area-inset-bottom)); width:0; height:0;
+    transform:translateZ(0); z-index:46}
+  .foot-grid a{overflow-wrap:anywhere}
   .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
   .page{padding:16px 12px 56px}
   .site-main{padding:16px 14px 56px}

@@ -10,6 +10,7 @@ here from the organizer's weights, never made up by a model."""
 from __future__ import annotations
 
 import json
+import logging
 import os
 import math
 import threading
@@ -19,6 +20,8 @@ from datetime import datetime, timedelta, timezone
 
 from . import ai, clock, events as ev, files, github, mail, prompts, runner, snapshot, teams as tm
 from .db import DB, new_id, now
+
+log = logging.getLogger("arbiter.engine")
 
 REVIEW_CODE_CHARS = 220_000          # ≈ 55K tokens: fits DeepSeek cheaply and stays under Haiku's 100K fallback limit
 DEEP_CODE_CHARS = 420_000            # the most code a deep review may ever see (before the token budget below)
@@ -82,9 +85,23 @@ WAKE = threading.Event()             # set after a form is sent in this process:
 SOON_MIN = 35                        # a hackathon starting this soon keeps the worker awake
 
 
+def sweep_outbox(db: DB) -> None:
+    """11 Dec (audit BUG-029): emails that failed are tried again when due, and emails whose sender stopped (a deploy) are
+    picked up. Sending happens on the mail threads, never on the worker that moves the clock."""
+    from . import mail
+    try:
+        mail.deliver_soon(mail.due(db))
+    except Exception:
+        log.exception("outbox sweep failed")
+        db.rollback()
+
+
 def has_work(db: DB) -> bool:
     """Is there anything for the worker to do now or soon? When not, it rests and the free database can sleep."""
+    from . import mail
     if db.one("SELECT 1 AS x FROM jobs WHERE status IN ('queued', 'running') LIMIT 1"):
+        return True
+    if mail.pending(db):                                    # 11 Dec: emails still going out or due another try
         return True
     if db.one("SELECT 1 AS x FROM events WHERE status = 'live' LIMIT 1"):    # watching commits every 30 minutes
         return True
@@ -107,6 +124,7 @@ def claim(db: DB) -> dict | None:
         stamp = clock.utcnow().isoformat(timespec="seconds")
         job = db.one("SELECT * FROM jobs WHERE status = 'queued' AND run_at <= ? ORDER BY run_at, created_at LIMIT 1", (stamp,))
         if not job:
+            db.commit()             # 11 Dec (audit BUG-013): end the read's transaction, never sit "idle in transaction"
             return None
         lease = (clock.utcnow() + timedelta(minutes=LEASE_MIN)).isoformat(timespec="seconds")
         cur = db.run("UPDATE jobs SET status = 'running', attempts = attempts + 1, started_at = ?, lease_until = ? "
@@ -189,6 +207,7 @@ def never_retry(exc: Exception) -> bool:
 # ---------------------------------------------------------------- the clock
 def tick(db: DB) -> None:
     recover_stuck(db)
+    sweep_outbox(db)
     for e in db.all("SELECT e.* FROM events e JOIN organizations o ON o.id = e.org_id WHERE o.status = 'approved' "
                     "AND e.status IN ('ready', 'live', 'judging')"):
         tzn = e["timezone"] or "Asia/Kolkata"
@@ -243,7 +262,8 @@ def judging_clock(db: DB, event: dict) -> None:
         if ready and ready["n"] and (ready["ok"] or 0) * 2 >= ready["n"]:   # never a ranking of almost nobody (e.g. GitHub down)
             enqueue(db, "rank", event["id"], dedupe=f"rank:{event['id']}")
     if mins >= FINISH_BY_MIN and db.one("SELECT 1 AS x FROM jobs WHERE dedupe = ? AND status IN ('done', 'failed')",
-                                        (f"rank:{event['id']}",)):
+                                        (f"rank:{event['id']}",)) and not db.one(
+            "SELECT 1 AS x FROM jobs WHERE dedupe = ? AND status IN ('queued', 'running')", (f"rank:{event['id']}",)):
         enqueue(db, "finish", event["id"], dedupe=f"finish:{event['id']}")
 
 
@@ -793,6 +813,7 @@ def job_rank(db: DB, job: dict) -> None:
     from . import quote
     event = _event(db, job)
     setup = ev.load(db, event)
+    no_ai = bool(json.loads(job.get("payload") or "{}").get("no_ai"))      # 11 Dec (audit BUG-027): the model is down
     rows = db.all("SELECT t.*, r.score, r.confidence, r.body FROM teams t JOIN reports r ON r.team_id = t.id AND r.kind = 'base' "
                   "WHERE t.event_id = ? AND t.status = 'active' AND r.version = (SELECT MAX(version) FROM reports WHERE team_id = t.id AND kind = 'base')",
                   (event["id"],))
@@ -810,7 +831,10 @@ def job_rank(db: DB, job: dict) -> None:
         groups = math.ceil(len(keys) / RANK_GROUP)
         parts = [keys[gi::groups] for gi in range(groups)]                         # every group spans the whole range
         if groups == 1:
-            adjusted.update(_rank_group(db, event, rb, ids, parts[0]))
+            adjusted.update(_rank_group(db, event, rb, ids, parts[0], no_ai))
+        elif no_ai:
+            for part in parts:
+                adjusted.update(_rank_group(db, event, rb, ids, part, True))
         else:                                                                      # the groups are ranked at the same time
             db.commit()
             with ThreadPoolExecutor(max_workers=min(8, groups)) as pool:
@@ -820,7 +844,7 @@ def job_rank(db: DB, job: dict) -> None:
     if len(keys) > RANK_GROUP:                                                     # merge: the cut-off, decided side by side
         lo, hi = max(0, n - MERGE_WINDOW), min(len(order), n + MERGE_WINDOW)
         window = order[lo:hi]
-        again = _rank_group(db, event, rb, ids, window)
+        again = _rank_group(db, event, rb, ids, window, no_ai)
         for k, v in again.items():
             adjusted[k] = (v[0], v[1] or adjusted[k][1])
         order[lo:hi] = sorted(window, key=lambda k: (-adjusted[k][0], -ids[k]["score"], window.index(k)))
@@ -863,7 +887,7 @@ def clamp_shift(base: int, wanted) -> int:
 
 
 def _rank_group_own_db(event, rb, ids, group):
-    own = DB()
+    own = DB(kind="engine")
     try:
         got = _rank_group(own, event, rb, ids, group)
         own.commit()
@@ -872,8 +896,11 @@ def _rank_group_own_db(event, rb, ids, group):
         own.close()
 
 
-def _rank_group(db, event, rb, ids: dict, group: list[str]) -> dict[str, tuple[int, str]]:
-    """Sonnet's ranking score and reason for each team of the group. A team the model leaves out keeps its first score."""
+def _rank_group(db, event, rb, ids: dict, group: list[str], no_ai: bool = False) -> dict[str, tuple[int, str]]:
+    """Sonnet's ranking score and reason for each team of the group. A team the model leaves out keeps its first score.
+    no_ai: the model failed for good, so the order is the first reports' scores (computed in code from the criteria)."""
+    if no_ai:
+        return {k: (int(ids[k]["score"]), "Ordered by the first report's score: Arbiter's ranking model was unavailable.") for k in group}
     cards = [_card(k, ids[k]) for k in group]
     system, user = prompts.rank_prompt(rb, cards, RANK_SHIFT)
     out = ai.call(db, event=event, team_id="", step="rank", role="select", system=system, user=user, max_tokens=300 + 80 * len(group),
@@ -951,6 +978,10 @@ def job_finish(db: DB, job: dict) -> None:
 
 def _after_failure(db: DB, job: dict) -> None:
     """A step failed for good: keep the pipeline moving so one broken repository never blocks the judges."""
+    if job["kind"] == "rank" and not json.loads(job.get("payload") or "{}").get("no_ai"):
+        # 11 Dec (audit BUG-027): with the model down the judges still get an order, from the scores, instead of none
+        enqueue(db, "rank", job["event_id"], payload={"no_ai": True}, dedupe=f"rank:{job['event_id']}")
+        return
     if not job["team_id"]:
         return
     nxt = {"facts": "review", "build": "review", "build_poll": "review", "vision": "review"}.get(job["kind"])

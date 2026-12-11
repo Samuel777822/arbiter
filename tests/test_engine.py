@@ -557,3 +557,25 @@ def test_one_teams_bad_request_never_trips_the_breaker_for_everyone(app, monkeyp
         assert all(ai.breaker_allows(m) for m in set(calls))
     finally:
         d.close()
+
+
+def test_with_the_ranking_model_down_the_judges_still_get_an_order(app, monkeypatch):
+    """11 Dec (audit BUG-027): the rank job failed for good, so the ranking stayed empty and the room opened with no order.
+    Now the ranking is made from the first reports' scores instead, and the reports are declared ready."""
+    FakeGitHub(monkeypatch)
+    real = FakeModels(monkeypatch, {"FarmAssist": 9, "MediQueue": 6, "CampusCarbon": 8})
+
+    def no_ranking(model, messages, max_tokens, json_mode):
+        if "rank these teams from best to worst" in messages[0]["content"]:
+            raise ai.AIUnavailable("every model is down")
+        return real(model, messages, max_tokens, json_mode)
+    monkeypatch.setattr(ai, "TRANSPORT", no_ranking)
+    c, token, org, slug = live_event(app)
+    run_all("2026-12-05T10:00")
+    for at in ("2026-12-06T09:20", "2026-12-06T09:22", "2026-12-06T09:25", "2026-12-06T09:30", "2026-12-06T09:50"):
+        run_all(at, rounds=40)
+    e = one("SELECT * FROM events WHERE slug = ?", (slug,))
+    assert json.loads(e["settings"]).get("reports_ready")
+    order = all_("SELECT t.project_name FROM ranking g JOIN teams t ON t.id = g.team_id WHERE g.event_id = ? ORDER BY g.ai_rank", (e["id"],))
+    assert [r["project_name"] for r in order][:3] == ["FarmAssist", "CampusCarbon", "MediQueue"]       # by the scores
+    assert one("SELECT COUNT(*) AS n FROM jobs WHERE kind = 'rank' AND status = 'failed'")["n"] == 1

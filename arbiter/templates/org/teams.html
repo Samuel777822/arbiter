@@ -36,7 +36,7 @@
   <tbody>{% for t in rows %}
   <tr>
     <td><b>{{ t.project_name or t.name }}</b>{% if t.shortlist %} <span class="pill ok">#{{ t.shortlist.rank }}</span>{% endif %}<br>
-      <span class="small muted">{{ t.name }}{% if not t.repo_url %} · <span style="color:var(--fail)">no repository</span>{% endif %}
+      <span class="small muted">{{ t.name }}{% if t.status == 'withdrawn' %} · <span class="pill off">Withdrawn</span>{% endif %}{% if not t.repo_url %} · <span style="color:var(--fail)">no repository</span>{% endif %}
       {% for f in t.flags %} · <span style="color:var(--fail)">{{ f.kind|replace('_', ' ') }}</span>{% endfor %}</span></td>
     <td class="small">{{ t.members }}</td>
     <td class="small">{{ t.submitted }}{% if t.late %} <span class="muted">({{ t.late }} late)</span>{% endif %}</td>
@@ -58,6 +58,17 @@
 {% include "org/_share_code.html" %}
 {% endif %}
 {% if rows %}{% include "org/_share_code.html" %}{% endif %}
+{% if phases %}
+<form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/deadline" class="panel" style="max-width:640px">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>Give the teams more time</h2>
+  <p class="small muted">Move a round's deadline later, up to 48 hours, before it passes. Once a deadline passes, each team's code is frozen at it.</p>
+  <div class="field"><label for="dphase">Round</label><select id="dphase" name="phase_id">{% for p in phases %}<option value="{{ p.id }}">{{ p.name }} (now {{ p.deadline.replace('T', ' ') }})</option>{% endfor %}</select></div>
+  <div class="field"><label for="dnew">New deadline ({{ event.timezone or 'Asia/Kolkata' }})</label><input id="dnew" name="deadline" type="datetime-local" required></div>
+  <label style="font-weight:400; display:flex; gap:8px; margin-bottom:14px"><input type="checkbox" name="announce" value="1" checked> Post it as an announcement</label>
+  <button class="btn quiet" type="submit">Extend the deadline</button>
+</form>
+{% endif %}
 <form method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/announce" class="panel" style="max-width:640px">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>Tell every participant</h2>

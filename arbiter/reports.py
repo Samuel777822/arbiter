@@ -171,8 +171,9 @@ def overview(db: DB, event: dict) -> dict:
         body = json.loads(p.pop("body") or "{}")
         p["summary"] = body.get("plain_summary", "")
     flagged = 0
+    reps = engine.latest_reports(db, event["id"])               # 11 Dec (audit BUG-010): one query, not one per team
     for t in teams:
-        rep = engine.latest_report(db, t["id"])
+        rep = reps.get(t["id"])
         if rep and any(f.get("severity") == "warn" for f in rep["data"].get("flags") or []):
             flagged += 1
     settings = json.loads(event.get("settings") or "{}")
@@ -217,10 +218,11 @@ def judge_totals(db: DB, event: dict, email: str) -> dict:
 
 def all_teams(db: DB, event: dict, q: str = "") -> list[dict]:
     rows = []
+    reps = engine.latest_reports(db, event["id"])               # 11 Dec (audit BUG-010): one query, not one per team
     for t in db.all("SELECT * FROM teams WHERE event_id = ? AND status = 'active' ORDER BY name", (event["id"],)):
         if q and q.lower() not in f"{t['name']} {t['project_name']} {t['tagline']}".lower():
             continue
-        rep = engine.latest_report(db, t["id"])
+        rep = reps.get(t["id"])
         data = (rep or {}).get("data") or {}
         flags = [f for f in data.get("flags") or [] if f.get("severity") == "warn"]
         rows.append({**t, "score": (rep or {}).get("score"), "kind": (rep or {}).get("kind"), "summary": data.get("plain_summary", ""),

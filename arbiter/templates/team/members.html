@@ -19,7 +19,7 @@
   <p style="font-family:var(--mono); font-size:26px; letter-spacing:.2em; margin:0">{{ team.invite_code }}</p>
   <p class="small muted" style="word-break:break-all">{{ join_link }}</p>
   <button class="btn quiet" type="button" data-t="Join our team {{ team.name }} for {{ event.name }} on Arbiter: {{ join_link }} · you need the hackathon code from the organizers, then our team code {{ team.invite_code }}"
-    onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>{this.textContent='Copied ✓'})">Copy the invitation</button>
+    data-copy data-done="Copied ✓">Copy the invitation</button>
   {% endif %}
 </div>
 {% endblock %}

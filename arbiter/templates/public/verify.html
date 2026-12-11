@@ -27,7 +27,7 @@
 </div>
 {% endblock %}
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 (function () {
   var input = document.getElementById("vf-photo"), msg = document.getElementById("vf-msg");
   input.addEventListener("change", function () {

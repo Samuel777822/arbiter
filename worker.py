@@ -51,7 +51,7 @@ def workers() -> int:
 
 
 def run_once() -> int:
-    db = DB()
+    db = DB(kind="engine")
     try:
         engine.tick(db)
         return engine.run_due(db)
@@ -61,49 +61,56 @@ def run_once() -> int:
 
 def worker_thread(index: int, stop: threading.Event, idle: float = 2.0, ticks: bool = True, pace: Pace | None = None) -> None:
     """One worker: take a due job, run it, repeat; rest a moment when nothing is due. Worker 0 also moves the clock.
-    With a resting pace, the workers stop asking the database while there is nothing to do (see the top of this file)."""
+    With a resting pace, the workers stop asking the database while there is nothing to do (see the top of this file).
+    11 Dec (audit BUG-008): a worker borrows a connection from the engine's pool for one round (a job, or a look for one)
+    and gives it back, instead of holding one for its whole life: 20 resting workers hold no connection at all."""
     pace = pace or Pace(resting=False)
-    db, last_tick = DB(), 0.0
-    try:
-        while not stop.is_set():
-            try:
-                if not pace.awake():
-                    db.rollback()                                # never sit "in a transaction": that keeps the database awake
-                    if index != 0:
-                        stop.wait(idle)                          # no database calls while resting
-                        continue
-                    woken = engine.WAKE.wait(idle)               # worker 0: a form was sent, or 30 minutes passed
-                    if not woken and time.time() - last_tick < rest_seconds():
-                        continue
-                    engine.WAKE.clear()
-                    engine.tick(db)
-                    last_tick = time.time()
-                    if engine.has_work(db):
-                        pace.stay_awake()
-                    db.commit()
+    last_tick = 0.0
+    while not stop.is_set():
+        db = None
+        try:
+            if not pace.awake():
+                if index != 0:
+                    stop.wait(idle)                          # no database calls while resting
                     continue
-                if engine.WAKE.is_set():
-                    engine.WAKE.clear()
+                woken = engine.WAKE.wait(idle)               # worker 0: a form was sent, or 30 minutes passed
+                if not woken and time.time() - last_tick < rest_seconds():
+                    continue
+                engine.WAKE.clear()
+                db = DB(kind="engine")
+                engine.tick(db)
+                last_tick = time.time()
+                if engine.has_work(db):
                     pace.stay_awake()
-                if ticks and index == 0 and time.time() - last_tick >= TICK_EVERY:
-                    last_tick = time.time()
-                    engine.tick(db)
-                    if pace.resting and engine.has_work(db):
-                        pace.stay_awake()
-                    db.commit()
-                if engine.run_one(db):
+                db.commit()
+                continue
+            if engine.WAKE.is_set():
+                engine.WAKE.clear()
+                pace.stay_awake()
+            db = DB(kind="engine")
+            if ticks and index == 0 and time.time() - last_tick >= TICK_EVERY:
+                last_tick = time.time()
+                engine.tick(db)
+                if pace.resting and engine.has_work(db):
                     pace.stay_awake()
-                    continue                                     # more may be waiting: go again at once
-            except Exception:
-                log.exception("worker %s round failed", index)
+                db.commit()
+            if engine.run_one(db):
+                pace.stay_awake()
+                db.close()
+                db = None
+                continue                                     # more may be waiting: go again at once
+            db.rollback()                                    # never sit "in a transaction" while waiting
+        except Exception:
+            log.exception("worker %s round failed", index)
+            if db is not None:
                 try:
                     db.rollback()
                 except Exception:
-                    db.close()
-                    db = DB()
-            stop.wait(idle)
-    finally:
-        db.close()
+                    pass
+        finally:
+            if db is not None:
+                db.close()                                   # back to the engine's pool
+        stop.wait(idle)
 
 
 def start_pool(n: int | None = None, stop: threading.Event | None = None, idle: float = 2.0, ticks: bool = True,

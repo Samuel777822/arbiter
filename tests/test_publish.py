@@ -143,7 +143,7 @@ def test_the_judges_scores_rank_the_teams_and_the_judge_publishes_the_results(ap
     assert f"/judge/{slug}/certificates/preview.png" in page and 'value="publish"' in page and "Final check" in page
     assert judge.get(f"/judge/{slug}/certificates/preview.png").mimetype == "image/png"
     done = judge.post(f"/judge/{slug}/certificates", data={"csrf": jtoken, "do": "publish"}, follow_redirects=True).get_data(as_text=True)
-    assert "has been emailed their results and their certificate" in done and "The hackathon is over." in done
+    assert "being emailed their certificate" in done and "The hackathon is over." in done
     assert one("SELECT status FROM events WHERE id = ?", (e["id"],))["status"] == "closed"
     cert = one("SELECT c.* FROM certificates c JOIN users u ON u.id = c.user_id WHERE u.email = 'lead0@college.edu' AND c.kind = 'official'")
     assert cert and one("SELECT 1 AS x FROM outbox WHERE kind = 'certificate' AND to_email = 'lead0@college.edu' AND body LIKE ?",

@@ -11,8 +11,8 @@
     <div>
       <div class="link">{{ join_url }}</div>
       <span class="share-actions">
-        <button class="btn" type="button" data-t="{{ event.join_code }}" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>{this.textContent='Code copied ✓'})">Copy the code</button>
-        <button class="btn quiet" type="button" data-t="{{ share_text }}" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>{this.textContent='Invitation copied ✓'})">Copy the invitation</button>
+        <button class="btn" type="button" data-t="{{ event.join_code }}" data-copy data-done="Code copied ✓">Copy the code</button>
+        <button class="btn quiet" type="button" data-t="{{ share_text }}" data-copy data-done="Invitation copied ✓">Copy the invitation</button>
       </span>
       <p class="small muted" style="margin:10px 0 0">The invitation reads: “{{ share_text }}”</p>
       <p class="small muted" style="margin:8px 0 0">Only people you give this code to can create a team. Arbiter never shows it or emails it

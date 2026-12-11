@@ -1,7 +1,8 @@
 """Rate limits for the forms a stranger could hammer: sign-up, contact, hackathon codes and team codes.
 
-Kept in memory, which is right for one web process (Render runs one). Each person is counted by their account when signed in,
-else by their address (client_ip: never a header a visitor could forge). Too many tries in the window get a calm "please wait"."""
+11 Dec (audit BUG-020): counted in the database (rate_hits), so every web process shares one count and a deploy doesn't reset
+it; in memory only when there is no database at hand. Each person is counted by their account when signed in, else by their
+address (client_ip: never a header a visitor could forge). Too many tries in the window get a calm "please wait"."""
 from __future__ import annotations
 
 import ipaddress
@@ -72,11 +73,28 @@ def who() -> str:
 
 
 def too_many(endpoint: str) -> bool:
-    """Count this try; True when this person has used up their tries for this form."""
+    """Count this try; True when this person has used up their tries for this form.
+    A fixed-window counter: tries are counted per window of `window` seconds with one atomic upsert (INSERT ... ON CONFLICT
+    DO UPDATE ... RETURNING), so two processes counting at once can't both miss each other's try."""
     if endpoint not in LIMITS:
         return False
     limit, window = LIMITS[endpoint]
-    key, now = (endpoint, who()), time.time()
+    now = time.time()
+    db = getattr(g, "db", None)
+    if db is None:
+        return _too_many_here(endpoint, limit, window, now)
+    slot = int(now // window)
+    key = f"{endpoint}|{who()}"[:200]
+    row = db.run("INSERT INTO rate_hits (key, slot, n, expires_at) VALUES (?, ?, 1, ?) "
+                 "ON CONFLICT (key, slot) DO UPDATE SET n = rate_hits.n + 1 RETURNING n",
+                 (key, slot, (slot + 1) * window)).fetchone()
+    if int(now) % 97 == 0:                              # now and then, forget windows that are over
+        db.run("DELETE FROM rate_hits WHERE expires_at < ?", (int(now),))
+    return int(dict(row)["n"]) > limit
+
+
+def _too_many_here(endpoint: str, limit: int, window: int, now: float) -> bool:
+    key = (endpoint, who())
     with _lock:
         q = _hits[key]
         while q and q[0] < now - window:
@@ -91,5 +109,6 @@ def too_many(endpoint: str) -> bool:
 
 
 def reset() -> None:
+    """Tests: forget every count (in memory; each test has its own database)."""
     with _lock:
         _hits.clear()

@@ -99,8 +99,11 @@ def certificate_for(db: DB, event: dict, team: dict, user: dict, kind: str = "of
     code = cards.new_code()
     while db.one("SELECT 1 AS x FROM certificates WHERE code = ?", (code,)):
         code = cards.new_code()
-    return db.insert("certificates", {"code": code, "event_id": event["id"], "team_id": team["id"], "user_id": user["id"],
-                                      "name": name, "award": award, "kind": kind, "created_at": now()})
+    fresh = {"code": code, "event_id": event["id"], "team_id": team["id"], "user_id": user["id"],
+             "name": name, "award": award, "kind": kind, "created_at": now()}
+    if db.insert_ignore("certificates", fresh):              # 11 Dec: two downloads at once make one certificate, not two
+        return fresh
+    return db.one("SELECT * FROM certificates WHERE event_id = ? AND user_id = ? AND kind = ?", (event["id"], user["id"], kind))
 
 
 def participants(db: DB, event: dict) -> list[dict]:
@@ -184,8 +187,14 @@ def publish(db: DB, event: dict, org: dict, by_email: str, role: str) -> tuple[i
     if event["status"] in AFTER:
         return 0, 0
     from . import ranking
+    # 11 Dec (audit BUG-019): compare-and-set. Only the one press that moves the status on does the rest; an organizer and two
+    # judges pressing at once used to send every staff notice three times. (On PostgreSQL the UPDATE locks the row, so a
+    # second press waits, then finds the status already changed and updates nothing.)
+    won = db.run("UPDATE events SET status = 'results', updated_at = ? WHERE id = ? AND status NOT IN ('results', 'closed')",
+                 (now(), event["id"]))
+    if won.rowcount != 1:
+        return 0, 0
     ranking.follow_judges(db, event, by_email, role)          # the published ranking is the judges' scores (ties: Arbiter's higher score)
-    db.update("events", {"id": event["id"]}, {"status": "results", "updated_at": now()})
     db.audit("results_published", by_email, org_id=org["id"], event_id=event["id"], role=role)
     event = db.one("SELECT * FROM events WHERE id = ?", (event["id"],))
     made = 0                                                 # 4 Dec (boss): certificates are their own, last step (publish_certificates)
@@ -204,18 +213,21 @@ def notify_published(db: DB, event: dict, org: dict, made: int, emailed: int) ->
     publish the certificates (from the organizers' certificates page or the judging room)."""
     from . import mail
     base = mail.base_url()
-    told = (f"every participant ({emailed}) has been emailed their result" if emailed else "participants had already been emailed")
+    told = (f"{emailed} participant{'s are' if emailed != 1 else ' is'} being emailed their result" if emailed
+            else "participants had already been emailed")
     last = "Last step: publish every participant's certificate"
     for m in db.all("SELECT u.email FROM org_members m JOIN users u ON u.id = m.user_id WHERE m.org_id = ?", (org["id"],)):
         mail.send(db, m["email"], f"{event['name']}: results published",
                   f"The results of {event['name']} are published and {told}. The leaderboard is live: "
                   f"{base}/e/{event['slug']}/leaderboard\n\n{last} here:\n{base}/org/{org['slug']}/e/{event['slug']}/certificates",
-                  kind="results_published", org_id=org["id"], event_id=event["id"])
+                  kind="results_published", org_id=org["id"], event_id=event["id"],
+                  dedupe=f"results_published:{event['id']}:{m['email']}")
     for j in db.all("SELECT email FROM event_judges WHERE event_id = ?", (event["id"],)):
         mail.send(db, j["email"], f"{event['name']}: the results are published",
                   f"Thank you for judging {event['name']}. The results are published: {base}/e/{event['slug']}/leaderboard\n\n"
                   f"{last} from the judging room:\n{base}/judge/{event['slug']}#certificates",
-                  kind="results_published", org_id=org["id"], event_id=event["id"])
+                  kind="results_published", org_id=org["id"], event_id=event["id"],
+                  dedupe=f"results_published:{event['id']}:{j['email']}")
 
 
 TEMPLATE_MAX = 8 * 1024 * 1024
@@ -325,7 +337,10 @@ def finish_without_certificates(db: DB, event: dict, org: dict, by_email: str, r
         raise ValueError("Turn on “We give our own certificates” first, or publish Arbiter's certificates.")
     conf = settings(event)
     conf["cert"] = {**(conf.get("cert") or {}), "finished_at": now(), "finished_by": by_email}
-    db.update("events", {"id": event["id"]}, {"settings": json.dumps(conf), "status": "closed", "updated_at": now()})
+    won = db.run("UPDATE events SET settings = ?, status = 'closed', updated_at = ? WHERE id = ? AND status = 'results'",
+                 (json.dumps(conf), now(), event["id"]))
+    if won.rowcount != 1:                                     # 11 Dec: someone else finished it a moment ago
+        raise ValueError("The hackathon is already over.")
     db.audit("hackathon_finished", by_email, org_id=org["id"], event_id=event["id"], role=role)
     base = mail.base_url()
     msg = (f"{event['name']} is over. The results are published and every participant can see theirs. You give the official "
@@ -335,7 +350,7 @@ def finish_without_certificates(db: DB, event: dict, org: dict, by_email: str, r
     tell |= {j["email"] for j in db.all("SELECT email FROM event_judges WHERE event_id = ?", (event["id"],))}
     for email in sorted(tell):
         mail.send(db, email, f"{event['name']} is over", f"{msg}\n\nThe final leaderboard: {base}/e/{event['slug']}/leaderboard",
-                  kind="hackathon_finished", org_id=org["id"], event_id=event["id"])
+                  kind="hackathon_finished", org_id=org["id"], event_id=event["id"], dedupe=f"hackathon_finished:{event['id']}:{email}")
 
 
 def publish_certificates(db: DB, event: dict, org: dict, by_email: str, role: str) -> tuple[int, int]:
@@ -359,40 +374,48 @@ def publish_certificates(db: DB, event: dict, org: dict, by_email: str, role: st
                          "their repo link get certificates once their members join with the team code.")
     cert.update(enabled=True, published_at=now(), published_by=by_email)
     conf["cert"] = cert
-    db.update("events", {"id": event["id"]}, {"settings": json.dumps(conf), "status": "closed", "updated_at": now()})
+    # 11 Dec (audit BUG-003): compare-and-set, then a few batched writes; the emails are rows sent after the commit, so the
+    # page answers in a second and a timeout can never leave "emailed" participants without a certificate
+    won = db.run("UPDATE events SET settings = ?, status = 'closed', updated_at = ? WHERE id = ? AND status = 'results'",
+                 (json.dumps(conf), now(), event["id"]))
+    if won.rowcount != 1:
+        raise ValueError("The certificates are already published.")
     event = db.one("SELECT * FROM events WHERE id = ?", (event["id"],))
     made = create_all_certificates(db, event)
     base = mail.base_url()
-    sent = 0
     issued_to = {r["user_id"]: r for r in db.all("SELECT * FROM certificates WHERE event_id = ? AND kind = 'official'", (event["id"],))}
+    letters = []
     for p in participants(db, event):
         row = issued_to.get(p["id"])
         if not row:
             continue
         first = (p["name"] or "").split(" ")[0]
-        mail.send(db, p["email"], f"Your certificate from {event['name']}",
-                  "\n".join([f"Hello {first}," if first else "Hello,", "",
-                             f"Your official certificate from {org['name']} for {event['name']} is ready"
-                             + (f", with your award: {row['award']}." if row["award"] else "."), "",
-                             "Download it (PDF or image) from your Results page:", f"{base}/e/{event['slug']}/team/results", "",
-                             f"Its code is {row['code']}. Anyone can check it is genuine at {base}/c/{row['code']}",
-                             f"or at {base}/verify, by typing the code or with a photo of its QR code.", "",
-                             "Thank you for taking part.", f"{org['name']}, with Arbiter"]),
-                  kind="certificate", org_id=org["id"], event_id=event["id"])
-        sent += 1
+        letters.append({"to": p["email"], "subject": f"Your certificate from {event['name']}",
+                        "body": "\n".join([f"Hello {first}," if first else "Hello,", "",
+                                           f"Your official certificate from {org['name']} for {event['name']} is ready"
+                                           + (f", with your award: {row['award']}." if row["award"] else "."), "",
+                                           "Download it (PDF or image) from your Results page:", f"{base}/e/{event['slug']}/team/results", "",
+                                           f"Its code is {row['code']}. Anyone can check it is genuine at {base}/c/{row['code']}",
+                                           f"or at {base}/verify, by typing the code or with a photo of its QR code.", "",
+                                           "Thank you for taking part.", f"{org['name']}, with Arbiter"]),
+                        "kind": "certificate", "org_id": org["id"], "event_id": event["id"],
+                        "dedupe": f"certificate:{event['id']}:{p['id']}"})
+    sent = mail.send_many(db, letters)
     db.audit("certificates_published", by_email, org_id=org["id"], event_id=event["id"], role=role, made=made, emailed=sent)
-    done = (f"{made} official certificate{'s' if made != 1 else ''} issued and every participant ({sent}) emailed their "
-            f"results and certificate. The hackathon is over.")
+    done = (f"{made} official certificate{'s' if made != 1 else ''} issued, and {sent} participant{'s are' if sent != 1 else ' is'} "
+            f"being emailed their certificate. The hackathon is over.")
     for m in db.all("SELECT u.email FROM org_members m JOIN users u ON u.id = m.user_id WHERE m.org_id = ?", (org["id"],)):
         mail.send(db, m["email"], f"{event['name']}: certificates published, the hackathon is over",
                   f"{done}\n\nSee and open every certificate (PDF or image), and its code, here:\n"
                   f"{base}/org/{org['slug']}/e/{event['slug']}/certificates\n\n"
                   f"Anyone can check a certificate is genuine at {base}/verify, by typing its code or with a photo of its QR code.",
-                  kind="certificates_published", org_id=org["id"], event_id=event["id"])
+                  kind="certificates_published", org_id=org["id"], event_id=event["id"],
+                  dedupe=f"certificates_published:{event['id']}:{m['email']}")
     for j in db.all("SELECT email FROM event_judges WHERE event_id = ?", (event["id"],)):
         mail.send(db, j["email"], f"{event['name']}: certificates published, the hackathon is over",
                   f"{done}\n\nThank you for judging. The final leaderboard: {base}/e/{event['slug']}/leaderboard",
-                  kind="certificates_published", org_id=org["id"], event_id=event["id"])
+                  kind="certificates_published", org_id=org["id"], event_id=event["id"],
+                  dedupe=f"certificates_published:{event['id']}:{j['email']}")
     return made, sent
 
 
@@ -407,7 +430,7 @@ def create_all_certificates(db: DB, event: dict) -> int:
         won.setdefault(a["team_id"], []).append(a["label"])
     have = {r["user_id"]: r for r in db.all("SELECT * FROM certificates WHERE event_id = ? AND kind = 'official'", (event["id"],))}
     codes = {r["code"] for r in have.values()}
-    made = 0
+    made, fresh = 0, []
     for p in people:
         award = ", ".join(won.get(p["team_id"], []))
         name = (p.get("name") or p["email"].split("@")[0]).strip()
@@ -420,28 +443,34 @@ def create_all_certificates(db: DB, event: dict) -> int:
         while code in codes:
             code = cards.new_code()
         codes.add(code)
-        have[p["id"]] = db.insert("certificates", {"code": code, "event_id": event["id"], "team_id": p["team_id"], "user_id": p["id"],
-                                                   "name": name, "award": award, "kind": "official", "created_at": now()})
+        have[p["id"]] = {"code": code, "event_id": event["id"], "team_id": p["team_id"], "user_id": p["id"],
+                         "name": name, "award": award, "kind": "official", "created_at": now()}
+        fresh.append(have[p["id"]])
         made += 1
+    db.insert_many("certificates", fresh, conflict="ON CONFLICT DO NOTHING")   # 11 Dec (audit BUG-003): one batch
     return made
 
 
 def email_results(db: DB, event: dict, org: dict) -> int:
-    """One email to every participant: the results are out, their award if any, and where to find feedback and certificates."""
+    """One email to every participant: the results are out, their award if any, and where to find feedback and certificates.
+    11 Dec (audit BUG-002/010/011): two queries for everyone (it was one per person, sent while the organizer waited), one
+    batch of outbox rows sent after the commit, each participant at most once ever. Returns how many were queued now."""
     from . import mail
     conf = settings(event)
     base = mail.base_url()
-    sent = 0
+    won: dict[str, list[str]] = {}
+    for a in db.all("SELECT team_id, label FROM awards WHERE event_id = ? ORDER BY created_at", (event["id"],)):
+        won.setdefault(a["team_id"], []).append(a["label"])
+    official = (conf.get("cert") or {}).get("published_at")
+    link = f"{base}/e/{event['slug']}/team/results"
+    letters = []
     for p in participants(db, event):
-        team = db.one("SELECT * FROM teams WHERE id = ?", (p["team_id"],))
-        got = awards(db, event, team)
+        got = won.get(p["team_id"], [])
         first = (p["name"] or "").split(" ")[0]
-        official = (conf.get("cert") or {}).get("published_at")
-        link = f"{base}/e/{event['slug']}/team/results"
         lines = [f"Hello {first}," if first else "Hello,", "",
                  f"The results of {event['name']} have been announced.", ""]
         if got:
-            lines += [f"Congratulations! {team['name']} won: {', '.join(got)}.", ""]
+            lines += [f"Congratulations! {p['team_name']} won: {', '.join(got)}.", ""]
         lines += ["Please check them out here:", link, "",
                   "On that page you can:",
                   "  - see the final leaderboard and where your team placed",
@@ -451,7 +480,7 @@ def email_results(db: DB, event: dict, org: dict) -> int:
                   "  - download your certificate of participation from Arbiter by TechGates", "",
                   f"Share your project: {base}/e/{event['slug']}/team/share", "",
                   "Thank you for taking part.", f"{org['name']}, with Arbiter"]
-        mail.send(db, p["email"], f"The results of {event['name']} are out", "\n".join(lines), kind="results", org_id=event["org_id"], event_id=event["id"])
-        sent += 1
-    return sent
-
+        letters.append({"to": p["email"], "subject": f"The results of {event['name']} are out", "body": "\n".join(lines),
+                        "kind": "results", "org_id": event["org_id"], "event_id": event["id"],
+                        "dedupe": f"results:{event['id']}:{p['id']}"})
+    return mail.send_many(db, letters)

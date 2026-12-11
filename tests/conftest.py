@@ -1,10 +1,13 @@
 import os
 import re
+from datetime import datetime, timezone
 
 import pytest
 
 from arbiter import create_app
 from arbiter.db import DB, init_db
+
+TEST_NOW = datetime(2026, 12, 3, 4, 30, tzinfo=timezone.utc)     # 3 Dec 2026, 10:00 in India: before every fixture's event
 
 
 @pytest.fixture()
@@ -14,12 +17,15 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setenv("FOUNDER_EMAILS", "founder@arbiter.test")
     monkeypatch.setenv("ARBITER_UPLOADS", str(tmp_path / "uploads"))
     from arbiter import clock, engine, limits, linkcheck
-    clock.set_now(None)
+    # 11 Dec (audit BUG-021): the fixtures hard-code hackathons on 5-6 Dec 2026, so "now" starts on 3 Dec 2026 (10:00 India)
+    # in every test, never the real date. A test that needs another moment moves the clock itself (clock.set_now).
+    clock.set_now(TEST_NOW)
     # 1 Dec: in production the organizer presses Start judging; the older end-to-end tests let it start at the deadline
     # (tests/test_start_judging.py covers the organizer's flow with this off)
     monkeypatch.setattr(engine, "AUTO_START_JUDGING", True)
     monkeypatch.setattr(linkcheck, "check_repo", lambda url: {"ok": True, "text": "Found on GitHub, and public."} if url else {})
     monkeypatch.setattr(linkcheck, "check_live", lambda url: {"ok": True, "text": "Your live site opens."} if url else {})
+    monkeypatch.setattr(linkcheck, "INLINE", True)       # 11 Dec: the link check runs at commit, in the request's own thread
     limits.reset()                                        # rate limits count per test, not across the whole run
     from arbiter import ai as _ai
     _ai.breaker_reset()                                   # 2 Dec: AI circuit breakers start closed in every test

@@ -45,7 +45,7 @@ def test_publish_issues_official_certificates_tells_everyone_and_anyone_can_veri
     c.post(f"{base}/certificates", data={"csrf": token, "do": "upload", "template": design()}, content_type="multipart/form-data")
     assert 'value="publish_certs"' in c.get(f"{base}/certificates").get_data(as_text=True)
     done = c.post(f"{base}/certificates", data={"csrf": token, "do": "publish_certs"}, follow_redirects=True).get_data(as_text=True)
-    assert "has been emailed their results and their certificate" in done and "The hackathon is over." in done
+    assert "being emailed their certificate" in done and "The hackathon is over." in done
     assert one("SELECT status FROM events WHERE id = ?", (farm["event_id"],))["status"] == "closed"
     lead_mail = all_("SELECT * FROM outbox WHERE kind = 'certificate'")
     assert lead_mail and all("/c/ARB-" in m["body"] and "/verify" in m["body"] for m in lead_mail)   # each participant: their code

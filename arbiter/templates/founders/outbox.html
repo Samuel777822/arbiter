@@ -50,7 +50,7 @@
       <form method="post" action="/founders/outbox/{{ m.id }}/copy{{ '?q=' ~ q if q }}"><input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="btn quiet" type="submit">Send me a test copy</button></form>
       {% if m.status in ('local', 'failed') and m.error != 'sent again' %}
-      <form method="post" action="/founders/outbox/{{ m.id }}/resend{{ '?q=' ~ q if q }}" onsubmit="return confirm('Send this email again to {{ m.to_email }}?')">
+      <form method="post" action="/founders/outbox/{{ m.id }}/resend{{ '?q=' ~ q if q }}" data-confirm="Send this email again to {{ m.to_email }}?">
         <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn" type="submit">Send again to {{ m.to_email }}</button></form>
       {% elif m.error == 'sent again' %}<span class="small muted">Sent again; see the newer copy above.</span>{% endif %}
     </div>

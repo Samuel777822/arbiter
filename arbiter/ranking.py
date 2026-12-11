@@ -79,6 +79,8 @@ def normalise(per_judge: Mapping[str, Mapping[str, float]]) -> dict[str, float]:
     sd_ref = sum(spreads) / len(spreads) if spreads else 0.0
     fair: dict[str, list] = {}
     for email, scores in per_judge.items():
+        if email not in stats:                                  # 11 Dec: a judge who scored no team moves no team
+            continue
         m, sd, n = stats[email]
         for tid, x in scores.items():
             if n < MIN_TEAMS_TO_NORMALISE:
@@ -100,15 +102,22 @@ def panel(db: DB, event: dict, team_ids: set | None = None) -> dict:
     there every judge who wasn't left out counts.)"""
     if team_ids is None:
         team_ids = {r["id"] for r in db.all("SELECT id FROM teams WHERE event_id = ? AND status = 'active'", (event["id"],))}
+    n_criteria = db.value("SELECT COUNT(*) AS n FROM criteria WHERE event_id = ?", (event["id"],), 0) or 0
     sums: dict[tuple, list] = {}
     for r in db.all("SELECT s.judge_email, s.team_id, s.score, c.weight FROM judge_scores s JOIN criteria c ON c.id = s.criterion_id "
                     "WHERE s.event_id = ?", (event["id"],)):
-        got = sums.setdefault((r["judge_email"], r["team_id"]), [0.0, 0.0])
+        got = sums.setdefault((r["judge_email"], r["team_id"]), [0.0, 0.0, 0])
         got[0] += r["weight"] * r["score"]
         got[1] += r["weight"]
+        got[2] += 1                                             # criteria this judge scored for this team
     totals: dict[str, dict[str, int]] = {}                      # {judge: {team: total out of 100, rounded as the judge sees it}}
-    for (email, tid), (num, w) in sums.items():
-        if w and tid in team_ids:
+    partial: dict[str, set] = {}                                # 11 Dec (audit BUG-005): teams a judge scored only in part
+    for (email, tid), (num, w, n) in sums.items():
+        if tid not in team_ids:
+            continue
+        if n < n_criteria:
+            partial.setdefault(email, set()).add(tid)
+        if w:
             totals.setdefault(email, {})[tid] = round(10 * num / w)
     after = event.get("status") in ("results", "closed")
     rows = db.all("SELECT email, name, submitted_at, skipped_at FROM event_judges WHERE event_id = ? ORDER BY created_at, email",
@@ -116,8 +125,9 @@ def panel(db: DB, event: dict, team_ids: set | None = None) -> dict:
     legacy = after and not any(r["submitted_at"] or r["skipped_at"] for r in rows)
     judges = []
     for r in rows:
-        scored = len(totals.get(r["email"], {}))
-        judges.append({"email": r["email"], "name": r["name"] or r["email"].split("@")[0], "scored": scored,
+        half = partial.get(r["email"], set())
+        scored = len(set(totals.get(r["email"], {})) - half)          # a team counts as scored only with EVERY criterion scored
+        judges.append({"email": r["email"], "name": r["name"] or r["email"].split("@")[0], "scored": scored, "partial": sorted(half),
                        "all_scored": bool(team_ids) and scored >= len(team_ids), "submitted": bool(r["submitted_at"]),
                        "submitted_at": r["submitted_at"], "skipped": bool(r["skipped_at"]),
                        "counted": not r["skipped_at"] and (bool(r["submitted_at"]) or legacy)})
@@ -144,6 +154,13 @@ def submit(db: DB, event: dict, email: str) -> dict:
     if me["skipped"]:
         raise ValueError("The organizers are continuing without your scores. Ask them to count you again first.")
     if not me["all_scored"]:
+        if me["partial"]:                                       # 11 Dec (audit BUG-005): a blank criterion is never counted as done
+            names = [t["project_name"] or t["name"] for t in db.all(
+                f"SELECT name, project_name FROM teams WHERE id IN ({','.join('?' * len(me['partial'][:5]))}) ORDER BY name",
+                tuple(me["partial"][:5]))]
+            more = len(me["partial"]) - len(names)
+            raise ValueError("Some teams still have a criterion without a score: " + ", ".join(names)
+                             + (f" and {more} more" if more > 0 else "") + ". Score every criterion of every team, then submit.")
         raise ValueError(f"Score every team first: {p['teams'] - me['scored']} still to score.")
     if not me["submitted"]:
         db.run("UPDATE event_judges SET submitted_at = ? WHERE event_id = ? AND email = ?", (now(), event["id"], email))
@@ -302,8 +319,10 @@ def follow_judges(db: DB, event: dict, by_email: str, role: str) -> bool:
 
 
 def scored_by(db: DB, event: dict, email: str) -> set[str]:
-    return {r["team_id"] for r in db.all("SELECT DISTINCT team_id FROM judge_scores WHERE event_id = ? AND judge_email = ?",
-                                          (event["id"], email))}
+    """The teams this judge has scored on EVERY criterion (11 Dec, audit BUG-005: a team with a blank criterion is not done)."""
+    n = db.value("SELECT COUNT(*) AS n FROM criteria WHERE event_id = ?", (event["id"],), 0) or 0
+    return {r["team_id"] for r in db.all("SELECT team_id, COUNT(*) AS n FROM judge_scores WHERE event_id = ? AND judge_email = ? "
+                                          "GROUP BY team_id", (event["id"], email)) if r["n"] >= n}
 
 
 def judges_done(db: DB, event: dict) -> tuple[int, int]:

@@ -5,7 +5,7 @@
 {% block crumbs %}<span>{{ event.name }}</span><span aria-hidden="true">/</span><b>Judging progress</b> <span id="live-dot" class="live-dot" data-state="on">● Live</span>{% endblock %}
 {% block content %}
 <div id="board" data-live="/progress/{{ event.slug }}/live">{{ board_html|safe }}</div>
-<script>
+<script nonce="{{ csp_nonce }}">
 (function () {
   // Asks for the board every 5 seconds (15 after a failure), sending the fingerprint of what it shows; 204 = nothing changed.
   var box = document.getElementById('board'), dot = document.getElementById('live-dot');

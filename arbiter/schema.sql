@@ -513,3 +513,13 @@ CREATE TABLE IF NOT EXISTS certificates (
   award TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL
 );
+
+-- 11 Dec (audit BUG-020): rate-limit counters, shared by every web process (they were in each process's memory, so two
+-- processes allowed twice the tries and every deploy reset them). One row per person, form and time window.
+CREATE TABLE IF NOT EXISTS rate_hits (
+  key TEXT NOT NULL,                            -- form | person (account or address)
+  slot INTEGER NOT NULL,                        -- which window: unix time // window length
+  n INTEGER NOT NULL DEFAULT 0,                 -- tries in that window
+  expires_at INTEGER NOT NULL DEFAULT 0,        -- unix time the window ends (old rows are cleared)
+  PRIMARY KEY (key, slot)
+);

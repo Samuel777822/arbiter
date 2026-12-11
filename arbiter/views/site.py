@@ -52,6 +52,11 @@ def register(app):
                  "Disallow: /e/", "Disallow: /files/", "Disallow: /screens/", f"Sitemap: {mail.base_url()}/sitemap.xml"]
         return "\n".join(lines) + "\n", 200, {"Content-Type": "text/plain; charset=utf-8"}
 
+    @app.get("/favicon.ico")
+    def favicon():
+        """11 Dec (audit BUG-024): browsers and bots ask for /favicon.ico by habit; send them to Arbiter's mark."""
+        return redirect("/static/art/mark.svg?v=1", code=301)
+
     @app.get("/sitemap.xml")
     def sitemap():
         base = mail.base_url()

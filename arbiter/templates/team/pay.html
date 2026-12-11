@@ -12,7 +12,7 @@
 {% endblock %}
 {% block scripts %}
 <script type="application/javascript" src="{{ script }}" crossorigin="anonymous"></script>
-<script>
+<script nonce="{{ csp_nonce }}">
 (function () {
   var config = {
     root: "", flow: "DEFAULT",

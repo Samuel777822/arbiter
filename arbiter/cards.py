@@ -57,6 +57,14 @@ def wordmark(height: int, colour: str = FG) -> Image.Image:
 
 
 def stage_background(W: int, H: int, beams_from: float = 0.45) -> Image.Image:
+    """The site's dark stage (a fresh copy, safe to draw on). 11 Dec (audit): drawing it took about 2 seconds of CPU (the
+    beams' blur on a 3,800-pixel square), and every certificate download drew it again. It depends only on its size, so it is
+    drawn once per size and kept (memoization); each caller gets its own copy, in a few milliseconds."""
+    return _stage_background(W, H, beams_from).copy()
+
+
+@lru_cache(maxsize=4)
+def _stage_background(W: int, H: int, beams_from: float = 0.45) -> Image.Image:
     """The site's dark stage: near-black, drifting Crimson light beams on the right, a faint grid, darker where the words sit."""
     from PIL import ImageChops, ImageFilter
     base = Image.new("RGB", (W, H), STAGE)
@@ -159,7 +167,7 @@ def rounded(draw, box, radius, fill, outline=None, width=1):
 
 def png(im: Image.Image) -> bytes:
     buf = io.BytesIO()
-    im.convert("RGB").save(buf, "PNG", optimize=True)
+    im.convert("RGB").save(buf, "PNG", compress_level=3)   # 11 Dec (audit): optimize=True took 1.8 s; this 0.14 s, 16% bigger
     return buf.getvalue()
 
 

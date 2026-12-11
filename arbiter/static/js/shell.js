@@ -15,6 +15,22 @@
     b.addEventListener("click", function () { setTheme(root.getAttribute("data-theme") === "dark" ? "light" : "dark"); });
   });
 
+  /* ── 11 Dec (audit BUG-018): the CSP allows no inline handlers, so pages say what they want with data- attributes ──
+     <form data-confirm="Sure?">  asks first;  <button data-copy data-t="text" data-done="Copied ✓">  copies;
+     data-copy-from="id" copies that field's value;  <button data-print>  prints. */
+  document.addEventListener("submit", function (e) {
+    var q = e.target && e.target.getAttribute && e.target.getAttribute("data-confirm");
+    if (q && !window.confirm(q)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-copy],[data-print]");
+    if (!b) return;
+    if (b.hasAttribute("data-print")) { window.print(); return; }
+    var from = b.getAttribute("data-copy-from"), el = from && document.getElementById(from);
+    var text = el ? (el.value || el.textContent) : (b.getAttribute("data-t") || "");
+    navigator.clipboard.writeText(text).then(function () { var d = b.getAttribute("data-done"); if (d) b.textContent = d; });
+  });
+
   /* ── menus: one open at a time; close on a click elsewhere or Escape ── */
   var MENUS = "details.drop[open], details.acct[open], details.site-menu[open]";
   document.addEventListener("click", function (e) {

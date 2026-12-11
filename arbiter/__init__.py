@@ -14,7 +14,10 @@ from . import db as dbmod
 # (inline ones too: the pages use small inline scripts); nothing may frame us or send forms elsewhere.
 SUPPORT_API_BASE = os.getenv("SUPPORT_API_BASE", "https://agentdaemon.xyz").strip().rstrip("/")
 _SUPPORT_SRC = f" {SUPPORT_API_BASE}" if SUPPORT_API_BASE else ""
-CSP = (f"default-src 'self'; script-src 'self' 'unsafe-inline'{_SUPPORT_SRC}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+# 11 Dec (audit BUG-018): scripts run only from our own files or from a <script nonce="..."> this response wrote: an injected
+# <script> or onclick= can't run. {nonce} is filled per response. Styles keep 'unsafe-inline' (300+ style= attributes; a
+# style can't run code).
+CSP = (f"default-src 'self'; script-src 'self'{{nonce}}{_SUPPORT_SRC}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
        f"font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self'; connect-src 'self'{_SUPPORT_SRC}; "
        "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
 
@@ -40,9 +43,15 @@ def create_app(test_config: dict | None = None) -> Flask:
     @app.before_request
     def _open_db_and_check_forms():
         g.t0 = time.perf_counter()
-        if request.endpoint in ("alive", "static"):
+        if request.endpoint in ("alive", "static", "favicon"):
             return                                      # no database: a keep-awake ping must let the free database sleep
-        g.db = dbmod.DB()
+        try:
+            g.db = dbmod.DB()
+        except Exception as exc:                        # 11 Dec (audit BUG-028): no connection within 5 s, or the database is down
+            if not _db_unavailable(exc):
+                raise
+            app.logger.warning("database unavailable: %s", type(exc).__name__)
+            return _busy_page()
         if request.method == "GET":
             g.db.memo = {}                      # a page reads the same rows many times: one trip to the database each
         if request.method == "POST" and request.endpoint != "paytm_callback":    # Paytm signs its own post instead
@@ -67,13 +76,39 @@ def create_app(test_config: dict | None = None) -> Flask:
                 from .engine import WAKE
                 WAKE.set()                              # a form may have queued work: a resting worker starts at once
 
+    def _db_unavailable(exc: Exception) -> bool:
+        name = type(exc).__name__
+        return name in ("PoolTimeout", "OperationalError", "TooManyConnections") or "psycopg" in type(exc).__module__
+
+    def _busy_page():
+        """A small page that needs no database: fail fast, so a database hiccup never holds every page thread for 30 s."""
+        from markupsafe import escape
+        body = ("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">"
+                "<title>One moment · Arbiter</title><body style=\"font-family:system-ui,sans-serif;background:#0b0a0c;color:#f3eee9;"
+                "display:grid;place-items:center;min-height:100vh;margin:0\"><main style=\"max-width:30rem;padding:2rem\">"
+                "<h1 style=\"font-weight:600\">Arbiter is very busy for a moment.</h1><p>Nothing you saved is lost. Please try again "
+                f"in a few seconds.</p><p><a style=\"color:#ff4d63\" href=\"{escape(request.path)}\">Try again</a></p></main>")
+        return body, 503, {"Retry-After": "5", "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store"}
+
+    def _show_timing() -> bool:
+        """11 Dec (audit BUG-023): the page's database time and query count are for us, not the public: shown on a laptop,
+        and in production only to founders (so we can still measure the live site)."""
+        if not production:
+            return True
+        me = getattr(g, "user", None)
+        if not me:
+            return False
+        from .people import is_founder
+        return is_founder(me.get("email", ""))
+
     @app.after_request
     def _security_headers(resp):
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("X-Frame-Options", "DENY")
         resp.headers.setdefault("Referrer-Policy", "same-origin")
         resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-        resp.headers.setdefault("Content-Security-Policy", CSP)
+        nonce = getattr(g, "csp_nonce", "")
+        resp.headers.setdefault("Content-Security-Policy", CSP.replace("{nonce}", f" 'nonce-{nonce}'" if nonce else ""))
         if production:
             resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         if request.endpoint == "static":
@@ -81,7 +116,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             # A versioned link (?v=) never changes, so browsers and Cloudflare keep it a year; the rest for a day.
             resp.headers["Cache-Control"] = ("public, max-age=31536000, immutable" if request.args.get("v")
                                              else "public, max-age=86400")
-        elif hasattr(g, "t0"):
+        elif hasattr(g, "t0") and _show_timing():
             total = (time.perf_counter() - g.t0) * 1000
             resp.headers["Server-Timing"] = (f'db;dur={getattr(g, "db_ms", 0.0):.0f};desc="{getattr(g, "db_n", 0)} queries", '
                                              f"app;dur={total:.0f}")
@@ -101,11 +136,16 @@ def create_app(test_config: dict | None = None) -> Flask:
                     here["back"] = {"label": "All your places", "url": "/choose"}
             except Exception:                                    # wayfinding must never break a page
                 pass
+        if not getattr(g, "csp_nonce", ""):
+            g.csp_nonce = secrets.token_urlsafe(16)     # a new one for every page: a script copied from an old page won't run
         return {
+            "csp_nonce": g.csp_nonce,
             "csrf": session["csrf"],
             "me": me,
             "here": here,
-            "support_api_base": os.getenv("SUPPORT_API_BASE", "https://agentdaemon.xyz").strip().rstrip("/"),
+            # 11 Dec (audit BUG-025): the support widget and analytics beacon run on the live site only, never on a laptop,
+            # a test server or an audit (ARBITER_SUPPORT_WIDGET=1 turns them on elsewhere, to try the widget)
+            "support_api_base": SUPPORT_API_BASE if (production or os.getenv("ARBITER_SUPPORT_WIDGET") == "1") else "",
         }
 
     import json as _json

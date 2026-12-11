@@ -73,6 +73,8 @@ def register(app):
 
     @app.post("/logout")
     def logout():
+        if session.get("uid"):
+            auth.end_sessions(g.db, session["uid"])       # 11 Dec (audit BUG-015): a copied cookie dies with this sign-out
         session.clear()
         return redirect("/")
 

@@ -90,14 +90,14 @@
         Copy it to send yourself, or press the button: Arbiter emails exactly what is in this box to {{ event.contact_email or 'them' }}.</p></div></div>
     <textarea id="org-message" name="message" rows="16" class="message-box">{{ message }}</textarea>
     <div class="share-actions">
-      <button class="btn quiet" type="button" onclick="navigator.clipboard.writeText(document.getElementById('org-message').value).then(()=>{this.textContent='Message copied ✓'})">Copy the message</button>
+      <button class="btn quiet" type="button" data-copy data-copy-from="org-message" data-done="Message copied ✓">Copy the message</button>
       <button class="btn" type="submit">Save the price and email it to the organizer</button>
     </div>
     {% if last %}<p class="small muted" style="margin-top:12px">Last price sent: ₹{{ last.final_per_team_paise // 100 }} per team · {{ last.status }}</p>{% endif %}
   </form>
 </section>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 (function () {
   var f = document.getElementById('quote-form'); if (!f) return;
   var n = function (k) { return parseFloat(f.getAttribute('data-' + k)); };

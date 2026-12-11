@@ -35,7 +35,7 @@
 </section>
 
 <form class="sj-start spot" method="post" action="/org/{{ org.slug }}/e/{{ event.slug }}/start-judging"
-      onsubmit="return confirm('Start judging now? Arbiter will read, test and rank every team with the code you chose.')">
+      data-confirm="Start judging now? Arbiter will read, test and rank every team with the code you chose.">
   <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirm" value="yes">
   <div class="sechead"><div><div class="lbl"><b>§ 01</b> &nbsp;Which code should Arbiter judge?</div>
     <h2>Choose once. <span class="serif">It is the same for every team.</span></h2></div></div>

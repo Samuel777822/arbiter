@@ -9,6 +9,17 @@
   <p class="lede">The engine is the part of Arbiter that reads, tests and reports on teams. When one of its steps fails, the team still
     gets a report from what Arbiter could see. Here you see each failure in plain words, and can try it again once the cause is fixed.</p>
 </div>
+{% if skipped_rules %}{# 11 Dec: a database rule the last deploy could not add, because existing rows already break it #}
+<section class="block"><h2 class="block-title">Database rules not in place <small>{{ skipped_rules|length }}</small></h2>
+  <p class="muted" style="margin:-6px 0 14px">Some existing rows already break these rules, so the database could not add them. Arbiter
+    still checks them in its own code; the rows were left exactly as they are. Ask Claude to look at the rows before fixing them.</p>
+  <ul>{% for r in skipped_rules %}<li>{{ r }}</li>{% endfor %}</ul></section>
+{% endif %}
+{% if mail_failed %}
+<section class="block"><h2 class="block-title">Emails that could not be delivered <small>{{ mail_failed }}</small></h2>
+  <p class="muted" style="margin:-6px 0 14px">Tried up to four times, or refused for good (a wrong address).
+    <a href="/founders/outbox">Open the outbox</a> to read each one and send it again.</p></section>
+{% endif %}
 {% if not failed and not stuck %}
 <div class="all-clear block"><span aria-hidden="true">✓</span><div><b>All quiet.</b><p>Nothing failed and nothing is stuck.</p></div></div>
 {% endif %}

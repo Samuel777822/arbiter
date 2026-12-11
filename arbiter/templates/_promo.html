@@ -28,7 +28,7 @@
   <p class="promo-d" id="promo-d"></p>
   <a class="btn sm promo-go" id="promo-go" href="#" target="_blank" rel="noopener"><span id="promo-c"></span> <span class="arr" aria-hidden="true">→</span></a>
 </aside>
-<script>
+<script nonce="{{ csp_nonce }}">
 (function () {
   var box = document.getElementById("promo"), data = document.getElementById("promo-data");
   if (!box || !data) return;

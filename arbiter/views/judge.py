@@ -6,7 +6,7 @@ import json
 
 from flask import abort, flash, g, jsonify, redirect, render_template, request, send_file
 
-from .. import certdesign, events as ev, files, people, ranking, reports, student
+from .. import certdesign, events as ev, files, mail, people, ranking, reports, student
 from ..auth import login_required
 from ..db import new_id, now
 
@@ -33,8 +33,7 @@ def register(app):
         return team
 
     def my_scored(event):
-        return {r["team_id"] for r in g.db.all("SELECT DISTINCT team_id FROM judge_scores WHERE event_id = ? AND judge_email = ?",
-                                                (event["id"], g.user["email"]))}
+        return ranking.scored_by(g.db, event, g.user["email"])     # every criterion scored (a blank one is not done)
 
     @app.get("/judge/<slug>")
     @login_required
@@ -134,13 +133,15 @@ def register(app):
             abort(403, "You've submitted your scores, so they're locked. Ask an organizer to reopen them if you need to change one.")
         if me and me["skipped_at"]:
             abort(403, "The organizers are continuing without your scores. Ask them to count you again to score.")
-        for c in g.db.all("SELECT * FROM criteria WHERE event_id = ?", (event["id"],)):
-            raw = request.form.get(f"s_{c['id']}", "")
+        bad = []
+        for c in g.db.all("SELECT * FROM criteria WHERE event_id = ? ORDER BY position", (event["id"],)):
+            raw = request.form.get(f"s_{c['id']}", "").strip()
             if raw == "":
                 continue
             try:
                 value = max(0, min(10, int(raw)))
-            except ValueError:
+            except ValueError:                                 # 11 Dec (audit BUG-012): never dropped silently
+                bad.append(c["name"])
                 continue
             note = request.form.get(f"n_{c['id']}", "").strip()[:1000]
             old = g.db.one("SELECT id FROM judge_scores WHERE event_id = ? AND team_id = ? AND judge_email = ? AND criterion_id = ?",
@@ -150,6 +151,9 @@ def register(app):
             else:
                 g.db.insert("judge_scores", {"id": new_id(), "event_id": event["id"], "team_id": team["id"], "judge_email": g.user["email"],
                                              "criterion_id": c["id"], "score": value, "note": note, "created_at": now(), "updated_at": now()})
+        if bad:
+            flash(f"Not saved: {', '.join(bad)}. A score is a whole number from 0 to 10. Your other scores for this team are saved.")
+            return redirect(f"/judge/{slug}/t/{team_slug}#score")
         flash("Your scores for this team are saved.")
         done = my_scored(event)
         teams = [r["team"] for r in ranking.order(g.db, event)]
@@ -217,7 +221,7 @@ def register(app):
         org = g.db.one("SELECT * FROM organizations WHERE id = ?", (event["org_id"],))
         made, sent = student.publish(g.db, event, org, g.user["email"], "judge")
         flash("The results are published. The leaderboard is live and every participant can see their result"
-              + (f"; {sent} participant{'s were' if sent != 1 else ' was'} emailed" if sent else "")
+              + (f"; {sent} participant{'s are' if sent != 1 else ' is'} being emailed" if sent else "")
               + ". Last step: publish the certificates.")
         return redirect(f"/judge/{slug}#certificates")
 
@@ -234,7 +238,8 @@ def register(app):
                                cert_teams=student.certificate_teams(g.db, event) if student.certs_out(event) else [],
                                files_base=f"/judge/{slug}/certificates", judge_mode=bool(g.as_judge),
                                people=len(student.participants(g.db, event)),
-                               samples=student.final_samples(g.db, event) if cert.get("template_key") and not student.certs_out(event) else [])
+                               samples=student.final_samples(g.db, event) if cert.get("template_key") and not student.certs_out(event) else [],
+                               mailp=mail.progress(g.db, event["id"], ("certificate",)) if cert.get("published_at") else None)
 
     @app.post("/judge/<slug>/certificates")
     @login_required
@@ -284,8 +289,9 @@ def register(app):
         except ValueError as e:
             flash(str(e))
         else:
-            flash(f"Certificates published: {made} issued, one for every participant in their own name. Every participant ({sent}) has "
-                  "been emailed their results and their certificate, and anyone can verify one by its code or QR. The hackathon is over.")
+            flash(f"Certificates published: {made} issued, one for every participant in their own name. {sent} participant"
+                  f"{'s are' if sent != 1 else ' is'} being emailed their certificate, and anyone can verify one by its code or QR. "
+                  "The hackathon is over.")
         return redirect(back + "#issued")
 
     @app.get("/judge/<slug>/certificates/t/<team_slug>")

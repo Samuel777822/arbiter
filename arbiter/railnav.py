@@ -82,6 +82,9 @@ def links(nav_html: str) -> list[dict]:
     return out
 
 
+PHONE_SHORT = {"Overview": "Home", "Leaderboard": "Ranks", "The hackathon": "Event", "Certificates": "Certs"}
+
+
 def render(nav_html: str, phone: bool = False) -> Markup:
     """Icon buttons for the rail (or, with phone=True, the bottom tab bar: same markup, its CSS shows the label)."""
     parts = []
@@ -98,6 +101,9 @@ def render(nav_html: str, phone: bool = False) -> Markup:
             badge = ""
         ext = ' target="_blank" rel="noopener"' if ln["external"] else ""
         label = ln["label"] if not (phone and ln["num"]) else f'{ln["num"]}. {ln["label"]}'
+        if phone and label in PHONE_SHORT:                  # 11 Dec (audit BUG-026): 7 tabs share a 390 px phone
+            ext += f' aria-label="{escape(label)}"'
+            label = PHONE_SHORT[label]
         parts.append(f'<a class="ri" href="{escape(ln["href"])}"{current}{ext}>{glyph}'
                      f'<span class="tip">{escape(label)}</span>{badge}</a>')
     return Markup("".join(parts))
